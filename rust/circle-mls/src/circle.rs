@@ -1,0 +1,814 @@
+//! The CDA-MLS-001 facade. Every public operation runs in one IMMEDIATE SQLite
+//! transaction: load the Circle row and engine snapshot, operate, then write
+//! engine snapshot, cursor, outbox and events together, or roll back.
+
+use std::collections::BTreeSet;
+use std::sync::Mutex;
+
+use openmls::prelude::{tls_codec::*, *};
+use openmls_basic_credential::SignatureKeyPair;
+use rusqlite::{params, Connection, Transaction, TransactionBehavior};
+use sha2::{Digest, Sha256};
+
+use crate::error::{engine, CircleMlsError, Result};
+use crate::profile::*;
+use crate::provider::CircleProvider;
+use crate::store::{self, dec, CircleRow, OutboxRow};
+use crate::types::*;
+
+/// Durable multi-Circle MLS client state in one SQLite database.
+pub struct CircleMls {
+    conn: Mutex<Connection>,
+}
+
+fn formation(msg: impl Into<String>) -> CircleMlsError {
+    CircleMlsError::Formation(msg.into())
+}
+
+fn not_permitted(msg: impl Into<String>) -> CircleMlsError {
+    CircleMlsError::NotPermitted(msg.into())
+}
+
+struct Loaded {
+    row: CircleRow,
+    provider: CircleProvider,
+}
+
+impl Loaded {
+    fn signer(&self) -> Result<SignatureKeyPair> {
+        SignatureKeyPair::read(self.provider.storage(), &self.row.signature_key, SUITE.signature_algorithm())
+            .ok_or_else(|| CircleMlsError::Storage("signature key missing".into()))
+    }
+
+    fn credential(&self) -> Result<CredentialWithKey> {
+        Ok(CredentialWithKey {
+            credential: BasicCredential::new(identifier(&self.row.member_id)?.to_vec()).into(),
+            signature_key: self.row.signature_key.clone().into(),
+        })
+    }
+
+    fn group(&self) -> Result<MlsGroup> {
+        let gid = GroupId::from_slice(&identifier(&self.row.circle_id)?);
+        MlsGroup::load(self.provider.storage(), &gid)
+            .map_err(engine)?
+            .ok_or_else(|| CircleMlsError::Storage("group state missing".into()))
+    }
+
+    fn roster(&self) -> Result<&Vec<RosterEntry>> {
+        self.row.roster.as_ref().ok_or_else(|| CircleMlsError::Storage("roster missing".into()))
+    }
+
+    fn persist(&mut self, tx: &Transaction) -> Result<()> {
+        self.row.engine = self.provider.snapshot();
+        store::save(tx, &self.row)
+    }
+}
+
+/// Exact (identity, signature key) set of the group's leaves.
+fn leaf_set(group: &MlsGroup) -> Result<BTreeSet<(Vec<u8>, Vec<u8>)>> {
+    group
+        .members()
+        .map(|m| {
+            let basic = BasicCredential::try_from(m.credential.clone()).map_err(|_| formation("non-basic credential"))?;
+            Ok((basic.identity().to_vec(), m.signature_key.clone()))
+        })
+        .collect()
+}
+
+fn roster_set(roster: &[RosterEntry]) -> Result<BTreeSet<(Vec<u8>, Vec<u8>)>> {
+    roster.iter().map(|e| Ok((identifier(&e.member_id)?.to_vec(), e.signature_key.clone()))).collect()
+}
+
+fn check_roster(roster: &[RosterEntry], self_id: &str, self_key: &[u8]) -> Result<()> {
+    if !(2..=8).contains(&roster.len()) {
+        return Err(CircleMlsError::InvalidInput("roster must have 2..8 members".into()));
+    }
+    let mut ids = BTreeSet::new();
+    let mut keys = BTreeSet::new();
+    for e in roster {
+        identifier(&e.member_id)?;
+        if e.signature_key.len() != 32 {
+            return Err(CircleMlsError::InvalidInput("signature key must be 32 octets".into()));
+        }
+        if !ids.insert(e.member_id.clone()) || !keys.insert(e.signature_key.clone()) {
+            return Err(CircleMlsError::InvalidInput("duplicate roster member or key".into()));
+        }
+    }
+    if !roster.iter().any(|e| e.member_id == self_id && e.signature_key == self_key) {
+        return Err(CircleMlsError::InvalidInput("roster does not contain this endpoint's bound key".into()));
+    }
+    Ok(())
+}
+
+/// Formation postconditions (CDA-MLS-001 §2): epoch 1, group_id, suite,
+/// exact pinned roster, empty GroupContext extensions.
+fn verify_formed(group: &MlsGroup, row: &CircleRow, roster: &[RosterEntry]) -> Result<FormationResult> {
+    if group.group_id().as_slice() != identifier(&row.circle_id)? {
+        return Err(formation("group_id differs from CircleID"));
+    }
+    if group.epoch().as_u64() != 1 {
+        return Err(formation("formation must end at epoch 1"));
+    }
+    if group.ciphersuite() != SUITE {
+        return Err(formation("ciphersuite"));
+    }
+    if leaf_set(group)? != roster_set(roster)? || group.members().count() != roster.len() {
+        return Err(formation("group leaves differ from the pinned roster"));
+    }
+    let context = group.public_group().group_context();
+    if context.extensions().iter().count() != 0 {
+        return Err(formation("initial GroupContext extensions must be empty"));
+    }
+    Ok(FormationResult {
+        welcome: None,
+        epoch: 1,
+        epoch_authenticator: group.epoch_authenticator().as_slice().to_vec(),
+        group_context: context.tls_serialize_detached().map_err(engine)?,
+    })
+}
+
+fn sha256(bytes: &[u8]) -> Vec<u8> {
+    Sha256::digest(bytes).to_vec()
+}
+
+impl CircleMls {
+    /// Opens (or creates) the database at `path`.
+    pub fn open(path: &str) -> Result<Self> {
+        let conn = Connection::open(path)?;
+        store::open(&conn)?;
+        Ok(CircleMls { conn: Mutex::new(conn) })
+    }
+
+    pub fn open_in_memory() -> Result<Self> {
+        let conn = Connection::open_in_memory()?;
+        store::open(&conn)?;
+        Ok(CircleMls { conn: Mutex::new(conn) })
+    }
+
+    fn with_tx<T>(&self, f: impl FnOnce(&Transaction) -> Result<T>) -> Result<T> {
+        let mut conn = self.conn.lock().map_err(|_| CircleMlsError::Storage("lock poisoned".into()))?;
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let out = f(&tx)?;
+        tx.commit()?;
+        Ok(out)
+    }
+
+    fn load(tx: &Transaction, circle_id: &str) -> Result<Loaded> {
+        let row = store::load(tx, circle_id)?;
+        if row.phase == Phase::Erased {
+            return Err(not_permitted("operational state erased"));
+        }
+        let provider = CircleProvider::from_snapshot(&row.engine)?;
+        Ok(Loaded { row, provider })
+    }
+
+    // MARK: Formation (CDA-MLS-001 §2, CDA-FP-001)
+
+    /// Starts this endpoint's membership of a Circle attempt: generates a fresh
+    /// MLS signature key pair, never reused across Circles or attempts.
+    /// Returns the raw 32-octet signature public key to bind in formation.
+    pub fn begin_formation(&self, circle_id: &str, member_id: &str, origin: &str) -> Result<Vec<u8>> {
+        identifier(circle_id)?;
+        identifier(member_id)?;
+        check_origin(origin)?;
+        self.with_tx(|tx| {
+            let provider = CircleProvider::new();
+            let signer = SignatureKeyPair::new(SUITE.signature_algorithm()).map_err(engine)?;
+            signer.store(provider.storage()).map_err(engine)?;
+            let key = signer.to_public_vec();
+            store::insert(
+                tx,
+                &CircleRow {
+                    circle_id: circle_id.into(),
+                    member_id: member_id.into(),
+                    origin: origin.into(),
+                    signature_key: key.clone(),
+                    phase: Phase::Forming,
+                    roster: None,
+                    engine: provider.snapshot(),
+                    cursor: 0,
+                    epoch: 0,
+                    final_head: None,
+                    blocked: None,
+                    key_package_issued: false,
+                    lane_records: 0,
+                    lane_unechoed: 0,
+                },
+            )?;
+            Ok(key)
+        })
+    }
+
+    /// Noncreator: the single fresh, non-last-resort KeyPackage of this
+    /// attempt, as a complete TLS MLSMessage (mls_key_package). The lifetime
+    /// is exactly `not_before..not_after` (UTC seconds, at most 86400).
+    pub fn create_key_package(&self, circle_id: &str, not_before: u64, not_after: u64) -> Result<Vec<u8>> {
+        if not_after <= not_before || not_after - not_before > MAX_KEY_PACKAGE_LIFETIME {
+            return Err(CircleMlsError::InvalidInput("KeyPackage lifetime must be 1..86400 seconds".into()));
+        }
+        self.with_tx(|tx| {
+            let mut l = Self::load(tx, circle_id)?;
+            if l.row.phase != Phase::Forming || l.row.key_package_issued {
+                return Err(not_permitted("one KeyPackage per attempt, before formation"));
+            }
+            let bundle = KeyPackage::builder()
+                .key_package_lifetime(Lifetime::init(not_before, not_after))
+                .build(SUITE, &l.provider, &l.signer()?, l.credential()?)
+                .map_err(engine)?;
+            let bytes = MlsMessageOut::from(bundle.key_package().clone()).to_bytes().map_err(engine)?;
+            l.row.key_package_issued = true;
+            l.persist(tx)?;
+            Ok(bytes)
+        })
+    }
+
+    /// Creator: verifies every noncreator KeyPackage against the pinned
+    /// roster, creates epoch 0 and the single Add Commit with populated
+    /// UpdatePath, merges to epoch 1 and returns the Welcome.
+    pub fn create_group(&self, circle_id: &str, roster: Vec<RosterEntry>, key_packages: Vec<Vec<u8>>) -> Result<FormationResult> {
+        self.with_tx(|tx| {
+            let mut l = Self::load(tx, circle_id)?;
+            if l.row.phase != Phase::Forming || l.row.key_package_issued {
+                return Err(not_permitted("creator formation requires a fresh attempt"));
+            }
+            check_roster(&roster, &l.row.member_id, &l.row.signature_key)?;
+            if key_packages.len() != roster.len() - 1 {
+                return Err(formation("exactly one KeyPackage per noncreator"));
+            }
+            let mut covered = BTreeSet::new();
+            let mut kps = Vec::new();
+            for bytes in &key_packages {
+                if mls_header(bytes) != Some((MLS10, WIRE_KEY_PACKAGE)) {
+                    return Err(formation("not an mls10 mls_key_package"));
+                }
+                let msg = MlsMessageIn::tls_deserialize_exact(bytes.as_slice()).map_err(|_| formation("KeyPackage framing"))?;
+                let MlsMessageBodyIn::KeyPackage(kp_in) = msg.extract() else {
+                    return Err(formation("not a KeyPackage"));
+                };
+                let kp = kp_in
+                    .validate(l.provider.crypto(), ProtocolVersion::Mls10)
+                    .map_err(|e| formation(format!("KeyPackage invalid: {e:?}")))?;
+                if kp.ciphersuite() != SUITE {
+                    return Err(formation("KeyPackage ciphersuite"));
+                }
+                if kp.last_resort() {
+                    return Err(formation("last-resort KeyPackage"));
+                }
+                let life = kp.life_time();
+                if life.not_after().saturating_sub(life.not_before()) > MAX_KEY_PACKAGE_LIFETIME {
+                    return Err(formation("KeyPackage lifetime exceeds 86400 seconds"));
+                }
+                let basic = BasicCredential::try_from(kp.leaf_node().credential().clone())
+                    .map_err(|_| formation("KeyPackage credential is not basic"))?;
+                let member = encode_b64url(basic.identity());
+                let entry = roster
+                    .iter()
+                    .find(|e| e.member_id == member && e.member_id != l.row.member_id)
+                    .ok_or_else(|| formation("KeyPackage identity is not a noncreator roster member"))?;
+                if kp.leaf_node().signature_key().as_slice() != entry.signature_key.as_slice() {
+                    return Err(formation("KeyPackage signature key differs from the bound key"));
+                }
+                if !covered.insert(member) {
+                    return Err(formation("two KeyPackages for one member"));
+                }
+                kps.push(kp);
+            }
+
+            let signer = l.signer()?;
+            let mut group = MlsGroup::new_with_group_id(
+                &l.provider,
+                &signer,
+                &create_config(),
+                GroupId::from_slice(&identifier(circle_id)?),
+                l.credential()?,
+            )
+            .map_err(engine)?;
+            if group.epoch().as_u64() != 0 {
+                return Err(formation("creator must start at epoch 0"));
+            }
+            let bundle = group
+                .commit_builder()
+                .propose_adds(kps)
+                .force_self_update(true)
+                .load_psks(l.provider.storage())
+                .map_err(engine)?
+                .build(l.provider.rand(), l.provider.crypto(), &signer, |_| true)
+                .map_err(engine)?
+                .stage_commit(&l.provider)
+                .map_err(engine)?;
+            if group.pending_commit().and_then(|c| c.update_path_leaf_node()).is_none() {
+                return Err(formation("initial Add Commit lacks an UpdatePath"));
+            }
+            let welcome = bundle
+                .to_welcome_msg()
+                .ok_or_else(|| formation("no Welcome"))?
+                .to_bytes()
+                .map_err(engine)?;
+            group.merge_pending_commit(&l.provider).map_err(engine)?;
+            let mut result = verify_formed(&group, &l.row, &roster)?;
+            result.welcome = Some(welcome);
+            l.row.phase = Phase::Active;
+            l.row.roster = Some(roster);
+            l.row.epoch = 1;
+            l.persist(tx)?;
+            Ok(result)
+        })
+    }
+
+    /// Noncreator: consumes the Welcome with embedded ratchet_tree and verifies
+    /// epoch 1 against the locally pinned roster. One-use: the KeyPackage
+    /// private material is consumed by the engine.
+    pub fn join_group(&self, circle_id: &str, roster: Vec<RosterEntry>, welcome: Vec<u8>) -> Result<FormationResult> {
+        self.with_tx(|tx| {
+            let mut l = Self::load(tx, circle_id)?;
+            if l.row.phase != Phase::Forming || !l.row.key_package_issued {
+                return Err(not_permitted("join requires this attempt's KeyPackage"));
+            }
+            check_roster(&roster, &l.row.member_id, &l.row.signature_key)?;
+            if mls_header(&welcome) != Some((MLS10, WIRE_WELCOME)) {
+                return Err(formation("not an mls10 mls_welcome"));
+            }
+            let msg = MlsMessageIn::tls_deserialize_exact(welcome.as_slice()).map_err(|_| formation("Welcome framing"))?;
+            let MlsMessageBodyIn::Welcome(w) = msg.extract() else {
+                return Err(formation("not a Welcome"));
+            };
+            let group = StagedWelcome::new_from_welcome(&l.provider, &join_config(), w, None)
+                .map_err(|e| formation(format!("Welcome rejected: {e:?}")))?
+                .into_group(&l.provider)
+                .map_err(engine)?;
+            let result = verify_formed(&group, &l.row, &roster)?;
+            l.row.phase = Phase::Active;
+            l.row.roster = Some(roster);
+            l.row.epoch = 1;
+            l.persist(tx)?;
+            Ok(result)
+        })
+    }
+
+    /// Purpose-bound readiness exporter (CDA-FP-001 §5.4.1). Does not consume
+    /// message generations and changes no durable state.
+    pub fn readiness_exporter(&self, circle_id: &str, context: Vec<u8>) -> Result<Vec<u8>> {
+        self.with_tx(|tx| {
+            let l = Self::load(tx, circle_id)?;
+            if l.row.phase != Phase::Active {
+                return Err(not_permitted("readiness requires a formed group"));
+            }
+            l.group()?.export_secret(l.provider.crypto(), READINESS_LABEL, &context, 32).map_err(engine)
+        })
+    }
+
+    // MARK: Sending (CDA-MLS-001 §3, §4, §6, §9)
+
+    fn check_can_prepare(l: &Loaded, tx: &Transaction, at_head: u64, message_id: &str) -> Result<()> {
+        if l.row.phase != Phase::Active {
+            return Err(not_permitted("sending requires an active, unclosed Circle"));
+        }
+        if let Some(b) = &l.row.blocked {
+            return Err(not_permitted(format!("blocked: {b}")));
+        }
+        if store::load_outbox(tx, &l.row.circle_id)?.is_some() {
+            return Err(not_permitted("one unresolved attempt per Circle"));
+        }
+        if l.row.cursor != at_head {
+            return Err(not_permitted("reconcile to the current head before preparing"));
+        }
+        if at_head >= MAX_SEQUENCE {
+            return Err(not_permitted("no assignable sequence left"));
+        }
+        check_message_id(message_id)?;
+        if store::load_attempt(tx, &l.row.circle_id, message_id)?.is_some() {
+            return Err(CircleMlsError::InvalidInput("MessageID already used".into()));
+        }
+        Ok(())
+    }
+
+    /// Prepares one application record for exactly `at_head`. The bytes,
+    /// burned generation and outbox entry are durable before this returns;
+    /// transmit them unchanged (with a fresh HTTP proof per try).
+    pub fn prepare_application(
+        &self,
+        circle_id: &str,
+        at_head: u64,
+        message_id: &str,
+        plaintext: Vec<u8>,
+        intent_ref: Option<String>,
+    ) -> Result<PreparedRecord> {
+        self.with_tx(|tx| {
+            let mut l = Self::load(tx, circle_id)?;
+            Self::check_can_prepare(&l, tx, at_head, message_id)?;
+            if l.row.lane_records >= MAX_RECORDS_PER_LANE || l.row.lane_unechoed >= MAX_FORWARD_STEPS {
+                return Err(not_permitted("sending lane exhausted; a self-update is required"));
+            }
+            let aad = log_aad(&l.row.origin, circle_id, &l.row.member_id, message_id, at_head)?;
+            let mut group = l.group()?;
+            group.set_aad(aad);
+            let bytes = group
+                .create_message(&l.provider, &l.signer()?, &plaintext)
+                .map_err(engine)?
+                .to_bytes()
+                .map_err(engine)?;
+            if bytes.len() > MAX_RECORD_BYTES {
+                // Nothing was exposed; the transaction rolls back the generation.
+                return Err(CircleMlsError::InvalidInput("record exceeds 65536 octets".into()));
+            }
+            debug_assert_eq!(mls_header(&bytes), Some((MLS10, WIRE_PRIVATE_MESSAGE)));
+            let record = PreparedRecord {
+                message_id: message_id.into(),
+                at_head,
+                kind: RecordKind::Application,
+                bytes,
+                intent_ref,
+                cancelled: false,
+            };
+            l.row.lane_records += 1;
+            l.row.lane_unechoed += 1;
+            store::insert_outbox(tx, circle_id, &record, l.row.epoch)?;
+            l.persist(tx)?;
+            Ok(record)
+        })
+    }
+
+    /// Prepares an empty-proposal self-update Commit with a fresh UpdatePath.
+    /// The Commit stays staged until its exact own echo is next in the log.
+    pub fn prepare_self_update(&self, circle_id: &str, at_head: u64, message_id: &str) -> Result<PreparedRecord> {
+        self.with_tx(|tx| {
+            let mut l = Self::load(tx, circle_id)?;
+            Self::check_can_prepare(&l, tx, at_head, message_id)?;
+            let aad = log_aad(&l.row.origin, circle_id, &l.row.member_id, message_id, at_head)?;
+            let signer = l.signer()?;
+            let mut group = l.group()?;
+            group.set_aad(aad);
+            let bundle = group
+                .commit_builder()
+                .force_self_update(true)
+                .load_psks(l.provider.storage())
+                .map_err(engine)?
+                .build(l.provider.rand(), l.provider.crypto(), &signer, |_| true)
+                .map_err(engine)?
+                .stage_commit(&l.provider)
+                .map_err(engine)?;
+            let pending = group.pending_commit().ok_or_else(|| engine("no staged commit"))?;
+            if pending.queued_proposals().count() != 0 || pending.update_path_leaf_node().is_none() {
+                return Err(engine("self-update must be an empty-proposal Commit with a path"));
+            }
+            let bytes = bundle.into_commit().to_bytes().map_err(engine)?;
+            if bytes.len() > MAX_RECORD_BYTES || mls_header(&bytes) != Some((MLS10, WIRE_PRIVATE_MESSAGE)) {
+                return Err(engine("Commit is not a bounded PrivateMessage"));
+            }
+            let record = PreparedRecord {
+                message_id: message_id.into(),
+                at_head,
+                kind: RecordKind::SelfUpdate,
+                bytes,
+                intent_ref: None,
+                cancelled: false,
+            };
+            store::insert_outbox(tx, circle_id, &record, l.row.epoch)?;
+            l.persist(tx)?;
+            Ok(record)
+        })
+    }
+
+    /// The unresolved prepared record, if any.
+    pub fn pending_record(&self, circle_id: &str) -> Result<Option<PreparedRecord>> {
+        self.with_tx(|tx| {
+            store::load(tx, circle_id)?;
+            Ok(store::load_outbox(tx, circle_id)?.map(|o| o.record))
+        })
+    }
+
+    /// User cancellation: the record is never transmitted again but stays
+    /// pending until the log resolves it.
+    pub fn cancel_pending(&self, circle_id: &str) -> Result<()> {
+        self.with_tx(|tx| {
+            store::load(tx, circle_id)?;
+            let n = tx.execute("UPDATE outbox SET cancelled = 1 WHERE circle_id = ?1", params![circle_id])?;
+            if n == 0 {
+                return Err(not_permitted("no pending record"));
+            }
+            Ok(())
+        })
+    }
+
+    /// Records a verified AppendReceipt. A receipt that contradicts the
+    /// pending record or an earlier resolution blocks the Circle.
+    pub fn record_receipt(&self, circle_id: &str, message_id: &str, sequence: u64, digest: Vec<u8>) -> Result<()> {
+        if digest.len() != 32 {
+            return Err(CircleMlsError::InvalidInput("digest must be 32 octets".into()));
+        }
+        self.with_tx(|tx| {
+            store::load(tx, circle_id)?;
+            if let Some(o) = store::load_outbox(tx, circle_id)?.filter(|o| o.record.message_id == message_id) {
+                if sequence != o.record.at_head + 1 || digest != sha256(&o.record.bytes) {
+                    store::block(tx, circle_id, "receipt_conflict: receipt contradicts the prepared record")?;
+                    return Ok(());
+                }
+                tx.execute(
+                    "UPDATE outbox SET receipt_sequence = ?2, receipt_digest = ?3 WHERE circle_id = ?1",
+                    params![circle_id, dec(sequence), digest],
+                )?;
+                return Ok(());
+            }
+            match store::load_attempt(tx, circle_id, message_id)? {
+                Some((d, s, g)) if d == "accepted" && s == sequence && g == digest => Ok(()),
+                Some(_) => {
+                    store::block(tx, circle_id, "receipt_conflict: late receipt contradicts a resolved attempt")?;
+                    Ok(())
+                }
+                None => Err(CircleMlsError::InvalidInput("receipt for an unknown MessageID".into())),
+            }
+        })
+    }
+
+    // MARK: Receiving (CDA-MLS-001 §5)
+
+    /// Processes the next contiguous log entry (`cursor + 1`). On success the
+    /// engine state, cursor, outbox resolution and app events commit together.
+    pub fn receive(&self, circle_id: &str, entry: LogEntry) -> Result<ReceiveOutcome> {
+        self.with_tx(|tx| {
+            let mut l = Self::load(tx, circle_id)?;
+            match l.row.phase {
+                Phase::Active | Phase::Closed => {}
+                _ => return Err(not_permitted("receiving requires a formed group")),
+            }
+            if let Some(b) = &l.row.blocked {
+                return Err(not_permitted(format!("blocked: {b}")));
+            }
+            if entry.sequence == 0 || entry.sequence != l.row.cursor.wrapping_add(1) || entry.sequence > MAX_SEQUENCE {
+                return Err(CircleMlsError::InvalidInput("entry is not the next sequence".into()));
+            }
+            if let Some(f) = l.row.final_head {
+                if entry.sequence > f {
+                    return Err(CircleMlsError::InvalidInput("entry beyond the frozen final head".into()));
+                }
+            }
+            identifier(&entry.sender_member_id)?;
+            check_message_id(&entry.message_id)?;
+            let outbox = store::load_outbox(tx, circle_id)?;
+            let slot = outbox.filter(|o| o.record.at_head + 1 == entry.sequence);
+            match Self::integrate(tx, &mut l, &entry, slot)? {
+                Ok(outcome) => Ok(outcome),
+                Err((reason, detail)) => {
+                    store::block(tx, circle_id, &format!("{}: {detail}", reason.as_str()))?;
+                    Ok(ReceiveOutcome::Blocked { reason, detail })
+                }
+            }
+        })
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn integrate(
+        tx: &Transaction,
+        l: &mut Loaded,
+        entry: &LogEntry,
+        slot: Option<OutboxRow>,
+    ) -> Result<std::result::Result<ReceiveOutcome, (BlockReason, String)>> {
+        use BlockReason::*;
+        let block = |r: BlockReason, d: &str| Ok(Err((r, d.to_string())));
+        let circle_id = l.row.circle_id.clone();
+
+        if entry.payload.is_empty()
+            || entry.payload.len() > MAX_RECORD_BYTES
+            || mls_header(&entry.payload) != Some((MLS10, WIRE_PRIVATE_MESSAGE))
+        {
+            return block(BadFraming, "not one mls10 PrivateMessage");
+        }
+
+        // Own sender: only the exact durable attempt at this slot is an echo.
+        if entry.sender_member_id == l.row.member_id {
+            let Some(o) = slot.filter(|o| o.record.message_id == entry.message_id && o.record.bytes == entry.payload) else {
+                return block(UnwitnessedOwnRecord, "own-attributed record without a matching attempt");
+            };
+            let digest = sha256(&entry.payload);
+            if let Some((s, d)) = &o.receipt {
+                if *s != entry.sequence || *d != digest {
+                    return block(ReceiptConflict, "receipt differs from the own echo");
+                }
+            }
+            if o.record.kind == RecordKind::SelfUpdate {
+                let mut group = l.group()?;
+                if group.pending_commit().is_none() {
+                    return block(InvalidRecord, "staged own Commit missing");
+                }
+                group.merge_pending_commit(&l.provider).map_err(engine)?;
+                if leaf_set(&group)? != roster_set(l.roster()?)? {
+                    return block(PolicyViolation, "own Commit changed the roster");
+                }
+                l.row.epoch = group.epoch().as_u64();
+                l.row.lane_records = 0;
+            }
+            l.row.lane_unechoed = 0;
+            l.row.cursor = entry.sequence;
+            store::delete_outbox(tx, &circle_id)?;
+            store::record_attempt(tx, &circle_id, &entry.message_id, "accepted", entry.sequence, &digest)?;
+            store::insert_event(
+                tx,
+                &circle_id,
+                &CircleEvent {
+                    sequence: entry.sequence,
+                    kind: EventKind::OwnEcho,
+                    sender_member_id: Some(entry.sender_member_id.clone()),
+                    message_id: Some(entry.message_id.clone()),
+                    plaintext: None,
+                    intent_ref: o.record.intent_ref.clone(),
+                    epoch: l.row.epoch,
+                },
+            )?;
+            l.persist(tx)?;
+            return Ok(Ok(ReceiveOutcome::OwnEcho { message_id: o.record.message_id, kind: o.record.kind, epoch: l.row.epoch }));
+        }
+
+        // A receipt for our attempt at this slot contradicts a peer record here.
+        if slot.as_ref().is_some_and(|o| o.receipt.is_some()) {
+            return block(ReceiptConflict, "known receipt for this slot names our record");
+        }
+
+        let Ok(msg) = MlsMessageIn::tls_deserialize_exact(entry.payload.as_slice()) else {
+            return block(BadFraming, "MLSMessage does not parse exactly");
+        };
+        let Ok(protocol) = msg.try_into_protocol_message() else {
+            return block(BadFraming, "not a protocol message");
+        };
+        let mut group = l.group()?;
+        let current = group.epoch().as_u64();
+        let epoch = protocol.epoch().as_u64();
+        if epoch < current {
+            return block(StaleEpoch, "record of an earlier epoch");
+        }
+        if epoch > current {
+            return block(FutureEpoch, "record of a later epoch");
+        }
+        let processed = match group.process_message(&l.provider, protocol) {
+            Ok(p) => p,
+            Err(e) => return block(InvalidRecord, &format!("{e:?}")),
+        };
+
+        // Verified MLS sender must be the log sender with its pinned key.
+        let Sender::Member(index) = processed.sender() else {
+            return block(SenderMismatch, "sender is not a member");
+        };
+        let Some(member) = group.members().find(|m| m.index == *index) else {
+            return block(SenderMismatch, "unknown leaf");
+        };
+        let identity = BasicCredential::try_from(member.credential.clone()).map(|b| b.identity().to_vec()).ok();
+        let pinned = l.roster()?.iter().find(|e| e.member_id == entry.sender_member_id).cloned();
+        match (identity, pinned) {
+            (Some(id), Some(p)) if id == identifier(&entry.sender_member_id)? && member.signature_key == p.signature_key => {}
+            _ => return block(SenderMismatch, "MLS sender differs from log sender or pinned key"),
+        }
+
+        let expected = log_aad(&l.row.origin, &circle_id, &entry.sender_member_id, &entry.message_id, entry.sequence - 1)?;
+        if processed.aad() != expected.as_slice() {
+            return block(AadMismatch, "authenticated_data differs from the expected binding");
+        }
+
+        let mut events = Vec::new();
+        let outcome = match processed.into_content() {
+            ProcessedMessageContent::ApplicationMessage(app) => {
+                let plaintext = app.into_bytes();
+                events.push(CircleEvent {
+                    sequence: entry.sequence,
+                    kind: EventKind::Application,
+                    sender_member_id: Some(entry.sender_member_id.clone()),
+                    message_id: Some(entry.message_id.clone()),
+                    plaintext: Some(plaintext.clone()),
+                    intent_ref: None,
+                    epoch: current,
+                });
+                if slot.as_ref().is_some_and(|o| o.record.kind == RecordKind::SelfUpdate) {
+                    group.clear_pending_commit(l.provider.storage()).map_err(engine)?;
+                }
+                ReceiveOutcome::Application {
+                    sender_member_id: entry.sender_member_id.clone(),
+                    plaintext,
+                    not_accepted_message_id: slot.as_ref().map(|o| o.record.message_id.clone()),
+                }
+            }
+            ProcessedMessageContent::StagedCommitMessage(staged) => {
+                if staged.queued_proposals().count() != 0 || staged.update_path_leaf_node().is_none() {
+                    return block(PolicyViolation, "Commit is not an empty-proposal self-update with a path");
+                }
+                if group.pending_commit().is_some() {
+                    group.clear_pending_commit(l.provider.storage()).map_err(engine)?;
+                }
+                group.merge_staged_commit(&l.provider, *staged).map_err(engine)?;
+                let next = group.epoch().as_u64();
+                if next != current + 1 || leaf_set(&group)? != roster_set(l.roster()?)? {
+                    return block(PolicyViolation, "Commit changed the roster or epoch unexpectedly");
+                }
+                l.row.epoch = next;
+                l.row.lane_records = 0;
+                l.row.lane_unechoed = 0;
+                events.push(CircleEvent {
+                    sequence: entry.sequence,
+                    kind: EventKind::PeerCommit,
+                    sender_member_id: Some(entry.sender_member_id.clone()),
+                    message_id: Some(entry.message_id.clone()),
+                    plaintext: None,
+                    intent_ref: None,
+                    epoch: next,
+                });
+                ReceiveOutcome::PeerCommit {
+                    sender_member_id: entry.sender_member_id.clone(),
+                    epoch: next,
+                    not_accepted_message_id: slot.as_ref().map(|o| o.record.message_id.clone()),
+                }
+            }
+            _ => return block(PolicyViolation, "content type not admitted"),
+        };
+
+        // A verified peer record at our attempt's slot proves nonacceptance.
+        if let Some(o) = &slot {
+            store::delete_outbox(tx, &circle_id)?;
+            store::record_attempt(tx, &circle_id, &o.record.message_id, "not_accepted", entry.sequence, &sha256(&o.record.bytes))?;
+            events.insert(
+                0,
+                CircleEvent {
+                    sequence: entry.sequence,
+                    kind: EventKind::AttemptNotAccepted,
+                    sender_member_id: None,
+                    message_id: Some(o.record.message_id.clone()),
+                    plaintext: None,
+                    intent_ref: if o.record.cancelled { None } else { o.record.intent_ref.clone() },
+                    epoch: l.row.epoch,
+                },
+            );
+        }
+        for e in &events {
+            store::insert_event(tx, &circle_id, e)?;
+        }
+        l.row.cursor = entry.sequence;
+        l.persist(tx)?;
+        Ok(Ok(outcome))
+    }
+
+    // MARK: State, events and closure
+
+    pub fn status(&self, circle_id: &str) -> Result<CircleStatus> {
+        self.with_tx(|tx| {
+            let row = store::load(tx, circle_id)?;
+            Ok(CircleStatus {
+                phase: row.phase,
+                cursor: row.cursor,
+                epoch: row.epoch,
+                final_head: row.final_head,
+                blocked: row.blocked,
+                pending: store::load_outbox(tx, circle_id)?.map(|o| o.record),
+            })
+        })
+    }
+
+    /// Unacknowledged app-visible events in log order.
+    pub fn events(&self, circle_id: &str) -> Result<Vec<CircleEvent>> {
+        self.with_tx(|tx| {
+            store::load(tx, circle_id)?;
+            store::events(tx, circle_id)
+        })
+    }
+
+    /// The app integrated every event through `through_sequence` durably.
+    pub fn acknowledge_events(&self, circle_id: &str, through_sequence: u64) -> Result<()> {
+        self.with_tx(|tx| {
+            store::load(tx, circle_id)?;
+            tx.execute("DELETE FROM event WHERE circle_id = ?1 AND sequence <= ?2", params![circle_id, dec(through_sequence)])?;
+            Ok(())
+        })
+    }
+
+    /// Verified closure (CDA-CL-001): sticky no-send; entries through
+    /// `final_head` may still be processed.
+    pub fn mark_closed(&self, circle_id: &str, final_head: u64) -> Result<()> {
+        self.with_tx(|tx| {
+            let mut row = store::load(tx, circle_id)?;
+            match row.phase {
+                Phase::Active => {}
+                Phase::Closed if row.final_head == Some(final_head) => return Ok(()),
+                _ => return Err(not_permitted("only an active Circle can close")),
+            }
+            if final_head < row.cursor {
+                return Err(CircleMlsError::InvalidInput("final head behind the local cursor".into()));
+            }
+            row.phase = Phase::Closed;
+            row.final_head = Some(final_head);
+            store::save(tx, &row)
+        })
+    }
+
+    /// Erases live operational MLS secrets and staged state (logical
+    /// deletion). Allowed once a closed Circle is drained, or on explicit
+    /// abandonment. Unacknowledged events are kept.
+    pub fn erase(&self, circle_id: &str, abandon: bool) -> Result<()> {
+        self.with_tx(|tx| {
+            let mut row = store::load(tx, circle_id)?;
+            let drained = row.phase == Phase::Closed && row.final_head == Some(row.cursor);
+            if !(drained || abandon) {
+                return Err(not_permitted("erase requires a drained closed Circle or explicit abandonment"));
+            }
+            row.engine = Vec::new();
+            row.phase = Phase::Erased;
+            store::delete_outbox(tx, circle_id)?;
+            store::save(tx, &row)
+        })
+    }
+}
+
