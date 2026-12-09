@@ -30,6 +30,8 @@ Native SDK for accountless, local-first, end-to-end encrypted Circles on the Cir
 swift test
 ```
 
+On a Mac, the package also has a `CircleMLS` product (Swift API of `rust/circle-mls`) once `scripts/build-xcframework.sh` has built `build/xcframework/CircleMLSFFI.xcframework`. Until then, and on Linux, the package has `CircleSDK` only. An app such as EquiVetica uses it as a local package (`.package(path: "../Circle-SDK")`) until a hosted, checksummed XCFramework release exists.
+
 ```bash
 cargo test --manifest-path rust/circle-mls/Cargo.toml
 ```
@@ -42,7 +44,7 @@ On a Mac, `scripts/build-xcframework.sh` builds `build/xcframework/CircleMLSFFI.
 
 ## Verified so far
 
-- **Swift: 50/50 tests pass on Linux (Swift 6.4.3).** They include:
+- **Swift: 51/51 tests pass on Linux (Swift 6.4.3), on macOS 27.3 and on the iOS 27.2 simulator (Xcode 27.2).** They include:
   - a byte-exact reproduction of the specification's RFC 9421 Ed25519 signature vector (same signature base and, on Linux, the same signature bytes);
   - parity of the generated wire contract with the F1 `wire-contract.json`;
   - response-contract cases: no-store, content coding, redirects, unknown status or code, media type, Problem status and cursor fields, the 401 challenge and `Retry-After`;
@@ -56,7 +58,7 @@ On a Mac, `scripts/build-xcframework.sh` builds `build/xcframework/CircleMLSFFI.
   - losing attempts and competing commits resolved by log order, and self-update merged on its own echo;
   - sticky blocks on stale epochs, relabelled positions (AAD), forged metadata and framing;
   - receipt checks, state surviving a reopen with a staged commit, and closure through erase.
-- **Swift bindings: 3/3 smoke tests pass on Linux and natively on macOS 27.3 (Apple Swift 6.4.2).** They cover formation plus a message round trip, error mapping across the FFI, and a file-backed reopen with a staged self-update.
+- **Swift bindings: 3/3 smoke tests pass on Linux, natively on macOS 27.3 (Apple Swift 6.4.2) and, through the `CircleMLS` product and the XCFramework, on the iOS 27.2 simulator.** They cover formation plus a message round trip, error mapping across the FFI, and a file-backed reopen with a staged self-update.
 
 This is local evidence only. It is not CDA conformance, not native-device evidence and not an independent review.
 
@@ -65,7 +67,7 @@ This is local evidence only. It is not CDA conformance, not native-device eviden
 | Step | Content | State |
 |---|---|---|
 | S00 | Package, transport-independent CDA signing and encoding, MLS engine decision | done |
-| S01 | URLSession transport (no-store, no redirects, bounded bodies), response contract and error mapping, typed client for all 12 operations | done (Linux); Apple-device run pending |
+| S01 | URLSession transport (no-store, no redirects, bounded bodies), response contract and error mapping, typed client for all 12 operations | done; Linux, macOS and iOS simulator; iPhone run pending |
 | S02 | `circle-mls` facade: formation, framed log records, ordered receive, staged commits; transactional SQLite storage; UniFFI bindings and XCFramework script | done; XCFramework built on macOS 27.3 / Xcode 27.2 (iOS arm64, iOS simulator arm64+x86_64, macOS arm64+x86_64); iPhone run pending |
 | S03 | Asynchronous formation (CDA-FP-001): QR/OOB transfer, JCS commitments, activation | planned |
 | S04 | Two-endpoint Core/Pull interop against a local reference provider | planned |

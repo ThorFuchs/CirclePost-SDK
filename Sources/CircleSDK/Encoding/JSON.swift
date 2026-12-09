@@ -37,7 +37,7 @@ public enum StrictJSON {
 
         mutating func parseDocument() throws -> JSONValue {
             if bytes.starts(with: [0xEF, 0xBB, 0xBF]) { throw fail("byte order mark") }
-            guard String(validating: bytes, as: UTF8.self) != nil else { throw fail("invalid UTF-8") }
+            guard isWellFormedUTF8(bytes) else { throw fail("invalid UTF-8") }
             skipWhitespace()
             let value = try parseValue(depth: 1)
             skipWhitespace()
@@ -244,4 +244,36 @@ public enum JCS {
         }
         out += "\""
     }
+}
+
+/// RFC 3629 well-formedness: shortest form only, no surrogates, at most
+/// U+10FFFF. Implemented here because `String(validating:as:)` needs
+/// iOS 18 / macOS 15 and Foundation's decoders differ across platforms.
+func isWellFormedUTF8(_ bytes: [UInt8]) -> Bool {
+    var i = 0
+    let n = bytes.count
+    while i < n {
+        let b0 = bytes[i]
+        if b0 < 0x80 { i += 1; continue }
+        let count: Int
+        var lower: UInt8 = 0x80
+        var upper: UInt8 = 0xBF
+        switch b0 {
+        case 0xC2...0xDF: count = 1
+        case 0xE0: count = 2; lower = 0xA0
+        case 0xE1...0xEC, 0xEE...0xEF: count = 2
+        case 0xED: count = 2; upper = 0x9F
+        case 0xF0: count = 3; lower = 0x90
+        case 0xF1...0xF3: count = 3
+        case 0xF4: count = 3; upper = 0x8F
+        default: return false
+        }
+        guard n - i > count else { return false }
+        guard (lower...upper).contains(bytes[i + 1]) else { return false }
+        for k in stride(from: 2, through: count, by: 1) {
+            guard (0x80...0xBF).contains(bytes[i + k]) else { return false }
+        }
+        i += count + 1
+    }
+    return true
 }

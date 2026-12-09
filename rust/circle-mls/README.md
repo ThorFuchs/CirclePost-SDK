@@ -46,7 +46,7 @@ scripts/circle-mls-swift-smoke.sh       # Swift smoke tests against the static l
 scripts/build-xcframework.sh            # macOS only: CircleMLSFFI.xcframework + zip checksum
 ```
 
-The XCFramework holds static libraries for `aarch64-apple-ios`, the iOS simulator (`arm64` + `x86_64`) and macOS (`arm64` + `x86_64`). Deployment targets are iOS 17 and macOS 14, matching `Package.swift`. The first build ran on 2026-12-09 on macOS 27.3 with Xcode 27.2 and rustc 1.94.1. The 86 MB zip is not committed. Wiring it into the `CircleSDK` package as a `binaryTarget` needs a place to host the zip and is the next step.
+The XCFramework holds static libraries for `aarch64-apple-ios`, the iOS simulator (`arm64` + `x86_64`) and macOS (`arm64` + `x86_64`). Deployment targets are iOS 17 and macOS 14, matching `Package.swift`. The first build ran on 2026-12-09 on macOS 27.3 with Xcode 27.2 and rustc 1.94.1. The 86 MB zip is not committed. The root `Package.swift` picks it up from `build/xcframework` as the binary target `CircleMLSFFI` behind the `CircleMLS` product. A hosted, checksummed zip replaces the local path once distribution is decided.
 
 ## Evidence
 
