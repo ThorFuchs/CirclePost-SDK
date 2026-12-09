@@ -66,3 +66,6 @@ target/
 
 # XCFramework output (scripts/build-xcframework.sh)
 /build/
+
+# AppleDouble metadata files that macOS writes on exFAT/FAT volumes
+._*
