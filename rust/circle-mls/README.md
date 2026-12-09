@@ -46,8 +46,8 @@ scripts/circle-mls-swift-smoke.sh       # Swift smoke tests against the static l
 scripts/build-xcframework.sh            # macOS only: CircleMLSFFI.xcframework + zip checksum
 ```
 
-The XCFramework holds static libraries for `aarch64-apple-ios`, the iOS simulator (`arm64` + `x86_64`) and macOS (`arm64` + `x86_64`). Deployment targets are iOS 17 and macOS 14, matching `Package.swift`. Wiring it into the `CircleSDK` package as a `binaryTarget` comes once a Mac build exists.
+The XCFramework holds static libraries for `aarch64-apple-ios`, the iOS simulator (`arm64` + `x86_64`) and macOS (`arm64` + `x86_64`). Deployment targets are iOS 17 and macOS 14, matching `Package.swift`. The first build ran on 2026-12-09 on macOS 27.3 with Xcode 27.2 and rustc 1.94.1. The 86 MB zip is not committed. Wiring it into the `CircleSDK` package as a `binaryTarget` needs a place to host the zip and is the next step.
 
 ## Evidence
 
-The evidence is the 14 facade tests (`tests/facade.rs`), the 6 OpenMLS spike tests (`tests/openmls_profile_spike.rs`) and the 3 Swift smoke tests, all on Linux. This is local engine evidence only. It is not CDA conformance, interop or native-device evidence.
+The evidence is the 14 facade tests (`tests/facade.rs`), the 6 OpenMLS spike tests (`tests/openmls_profile_spike.rs`) and the 3 Swift smoke tests on Linux and macOS. This is local engine evidence only. It is not CDA conformance, interop or iPhone-device evidence.
