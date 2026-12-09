@@ -58,6 +58,13 @@ On a Mac, `scripts/build-xcframework.sh` builds `build/xcframework/CircleMLSFFI.
   - losing attempts and competing commits resolved by log order, and self-update merged on its own echo;
   - sticky blocks on stale epochs, relabelled positions (AAD), forged metadata and framing;
   - receipt checks, state surviving a reopen with a staged commit, and closure through erase.
+- **Formation primitives (CDA-FP-001): 12/12 tests pass** (`rust/circle-mls/tests/formation.rs`, clippy `-D warnings` clean). The Rust core reproduces the frozen F02A and F02B review vectors of `cda-f1` byte-exactly:
+  - the commitment graph for 2, 3, 5 and 8 members;
+  - both QR texts, the pairing transcript, every transfer and envelope digest, the relay and the full fixture digest;
+  - RFC 9180 A.1.1;
+  - the 12 raw-JSON and 14 envelope negatives.
+
+  It also covers strict Ed25519 and X25519 admission. The formation state machine is not built yet ([SDK-D02](docs/decisions/SDK-D02-formation-in-rust-core.md), proposed).
 - **Swift bindings: 3/3 smoke tests pass on Linux, natively on macOS 27.3 (Apple Swift 6.4.2) and, through the `CircleMLS` product and the XCFramework, on the iOS 27.2 simulator.** They cover formation plus a message round trip, error mapping across the FFI, and a file-backed reopen with a staged self-update.
 
 This is local evidence only. It is not CDA conformance, not native-device evidence and not an independent review.
@@ -69,7 +76,7 @@ This is local evidence only. It is not CDA conformance, not native-device eviden
 | S00 | Package, transport-independent CDA signing and encoding, MLS engine decision | done |
 | S01 | URLSession transport (no-store, no redirects, bounded bodies), response contract and error mapping, typed client for all 12 operations | done; Linux, macOS and iOS simulator; iPhone run pending |
 | S02 | `circle-mls` facade: formation, framed log records, ordered receive, staged commits; transactional SQLite storage; UniFFI bindings and XCFramework script | done; XCFramework built on macOS 27.3 / Xcode 27.2 (iOS arm64, iOS simulator arm64+x86_64, macOS arm64+x86_64); iPhone run pending |
-| S03 | Asynchronous formation (CDA-FP-001): QR/OOB transfer, JCS commitments, activation | planned |
+| S03 | Asynchronous formation (CDA-FP-001): QR/OOB transfer, JCS commitments, activation | S03a done: formation primitives in the Rust core match the F02A/F02B vectors. S03b (state machine, persistence, UniFFI API) is next. |
 | S04 | Two-endpoint Core/Pull interop against a local reference provider | planned |
 
 ## Consumer independence
