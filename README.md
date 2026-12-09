@@ -2,7 +2,7 @@
 
 Native SDK for accountless, local-first, end-to-end encrypted Circles on the Circle Delivery API (CDA).
 
-**Status:** CIR-S00 bootstrap. The owner authorized SDK implementation on 2026-12-09. The SDK targets CDA edition **0.1.0-draft.20**. There is no supported release yet, and no conformance or security claim.
+**Status:** CIR-S00 bootstrap. The owner authorized SDK implementation on 2026-12-09. The SDK targets the frozen CDA baseline **F1** (edition `0.1.0-draft.20`, frozen 2026-12-09). There is no supported release yet, and no conformance or security claim.
 
 ## One specification, multiple implementations
 
