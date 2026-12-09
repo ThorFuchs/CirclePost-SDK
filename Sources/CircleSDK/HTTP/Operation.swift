@@ -47,6 +47,36 @@ public enum CDAOperation: Sendable, Equatable {
         }
     }
 
+    /// OpenAPI operationId, the key into `WireContract.operations`.
+    public var operationID: String {
+        switch self {
+        case .getCapabilities: "getCapabilities"
+        case .provisionCircle: "provisionCircle"
+        case .confirmCircleActivation: "confirmCircleActivation"
+        case .getCircleHead: "getCircleHead"
+        case .appendMessage: "appendMessage"
+        case .fetchMessages: "fetchMessages"
+        case .leaveCircle: "leaveCircle"
+        case .registerPushSubscription: "registerPushSubscription"
+        case .unregisterPushSubscription: "unregisterPushSubscription"
+        case .registerAuthorizationKeyRotation: "registerAuthorizationKeyRotation"
+        case .confirmAuthorizationKeyRotation: "confirmAuthorizationKeyRotation"
+        case .abortCircleFormation: "abortCircleFormation"
+        }
+    }
+
+    /// The operation's entry in the generated wire contract.
+    public var contract: OperationContract { WireContract.operations[operationID]! }
+
+    /// Whether a lost response leaves the server-side effect unknown. Every
+    /// operation except the three reads can change provider state.
+    public var isMutating: Bool {
+        switch self {
+        case .getCapabilities, .getCircleHead, .fetchMessages: false
+        default: true
+        }
+    }
+
     /// Public discovery is the only unauthenticated operation.
     public var isProtected: Bool { self != .getCapabilities }
 
