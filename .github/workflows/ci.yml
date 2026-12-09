@@ -8,18 +8,46 @@ on:
 permissions:
   contents: read
 
+# This repository uses the SHA-256 object format. actions/checkout@v4 only
+# recognises 40-character SHA-1 commit IDs, so it treats the 64-character
+# GITHUB_SHA as a ref name and fails. Both jobs therefore check out with
+# plain git: fetch GITHUB_REF and require that it resolves to GITHUB_SHA.
+
 jobs:
   swift-linux:
     runs-on: ubuntu-24.04
     container: swift:6.2-noble
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout (SHA-256 repository)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          git config --global --add safe.directory "$PWD"
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c http.extraHeader="Authorization: basic $auth" fetch -q --depth=1 origin "+${GITHUB_REF}:refs/remotes/origin/ci"
+          git checkout -q --detach refs/remotes/origin/ci
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git log -1 --format='%H %s'
       - run: swift --version
       - run: swift test
 
   circle-mls-engine-spike:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout (SHA-256 repository)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c http.extraHeader="Authorization: basic $auth" fetch -q --depth=1 origin "+${GITHUB_REF}:refs/remotes/origin/ci"
+          git checkout -q --detach refs/remotes/origin/ci
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git log -1 --format='%H %s'
       - run: cargo --version
       - run: cargo test --locked --manifest-path rust/circle-mls/Cargo.toml
