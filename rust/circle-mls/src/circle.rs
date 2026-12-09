@@ -17,6 +17,7 @@ use crate::store::{self, dec, CircleRow, OutboxRow};
 use crate::types::*;
 
 /// Durable multi-Circle MLS client state in one SQLite database.
+#[derive(uniffi::Object)]
 pub struct CircleMls {
     conn: Mutex<Connection>,
 }
@@ -132,19 +133,6 @@ fn sha256(bytes: &[u8]) -> Vec<u8> {
 }
 
 impl CircleMls {
-    /// Opens (or creates) the database at `path`.
-    pub fn open(path: &str) -> Result<Self> {
-        let conn = Connection::open(path)?;
-        store::open(&conn)?;
-        Ok(CircleMls { conn: Mutex::new(conn) })
-    }
-
-    pub fn open_in_memory() -> Result<Self> {
-        let conn = Connection::open_in_memory()?;
-        store::open(&conn)?;
-        Ok(CircleMls { conn: Mutex::new(conn) })
-    }
-
     fn with_tx<T>(&self, f: impl FnOnce(&Transaction) -> Result<T>) -> Result<T> {
         let mut conn = self.conn.lock().map_err(|_| CircleMlsError::Storage("lock poisoned".into()))?;
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -160,6 +148,234 @@ impl CircleMls {
         }
         let provider = CircleProvider::from_snapshot(&row.engine)?;
         Ok(Loaded { row, provider })
+    }
+
+    fn check_can_prepare(l: &Loaded, tx: &Transaction, at_head: u64, message_id: &str) -> Result<()> {
+        if l.row.phase != Phase::Active {
+            return Err(not_permitted("sending requires an active, unclosed Circle"));
+        }
+        if let Some(b) = &l.row.blocked {
+            return Err(not_permitted(format!("blocked: {b}")));
+        }
+        if store::load_outbox(tx, &l.row.circle_id)?.is_some() {
+            return Err(not_permitted("one unresolved attempt per Circle"));
+        }
+        if l.row.cursor != at_head {
+            return Err(not_permitted("reconcile to the current head before preparing"));
+        }
+        if at_head >= MAX_SEQUENCE {
+            return Err(not_permitted("no assignable sequence left"));
+        }
+        check_message_id(message_id)?;
+        if store::load_attempt(tx, &l.row.circle_id, message_id)?.is_some() {
+            return Err(CircleMlsError::InvalidInput("MessageID already used".into()));
+        }
+        Ok(())
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn integrate(
+        tx: &Transaction,
+        l: &mut Loaded,
+        entry: &LogEntry,
+        slot: Option<OutboxRow>,
+    ) -> Result<std::result::Result<ReceiveOutcome, (BlockReason, String)>> {
+        use BlockReason::*;
+        let block = |r: BlockReason, d: &str| Ok(Err((r, d.to_string())));
+        let circle_id = l.row.circle_id.clone();
+
+        if entry.payload.is_empty()
+            || entry.payload.len() > MAX_RECORD_BYTES
+            || mls_header(&entry.payload) != Some((MLS10, WIRE_PRIVATE_MESSAGE))
+        {
+            return block(BadFraming, "not one mls10 PrivateMessage");
+        }
+
+        // Own sender: only the exact durable attempt at this slot is an echo.
+        if entry.sender_member_id == l.row.member_id {
+            let Some(o) = slot.filter(|o| o.record.message_id == entry.message_id && o.record.bytes == entry.payload) else {
+                return block(UnwitnessedOwnRecord, "own-attributed record without a matching attempt");
+            };
+            let digest = sha256(&entry.payload);
+            if let Some((s, d)) = &o.receipt {
+                if *s != entry.sequence || *d != digest {
+                    return block(ReceiptConflict, "receipt differs from the own echo");
+                }
+            }
+            if o.record.kind == RecordKind::SelfUpdate {
+                let mut group = l.group()?;
+                if group.pending_commit().is_none() {
+                    return block(InvalidRecord, "staged own Commit missing");
+                }
+                group.merge_pending_commit(&l.provider).map_err(engine)?;
+                if leaf_set(&group)? != roster_set(l.roster()?)? {
+                    return block(PolicyViolation, "own Commit changed the roster");
+                }
+                l.row.epoch = group.epoch().as_u64();
+                l.row.lane_records = 0;
+            }
+            l.row.lane_unechoed = 0;
+            l.row.cursor = entry.sequence;
+            store::delete_outbox(tx, &circle_id)?;
+            store::record_attempt(tx, &circle_id, &entry.message_id, "accepted", entry.sequence, &digest)?;
+            store::insert_event(
+                tx,
+                &circle_id,
+                &CircleEvent {
+                    sequence: entry.sequence,
+                    kind: EventKind::OwnEcho,
+                    sender_member_id: Some(entry.sender_member_id.clone()),
+                    message_id: Some(entry.message_id.clone()),
+                    plaintext: None,
+                    intent_ref: o.record.intent_ref.clone(),
+                    epoch: l.row.epoch,
+                },
+            )?;
+            l.persist(tx)?;
+            return Ok(Ok(ReceiveOutcome::OwnEcho { message_id: o.record.message_id, kind: o.record.kind, epoch: l.row.epoch }));
+        }
+
+        // A receipt for our attempt at this slot contradicts a peer record here.
+        if slot.as_ref().is_some_and(|o| o.receipt.is_some()) {
+            return block(ReceiptConflict, "known receipt for this slot names our record");
+        }
+
+        let Ok(msg) = MlsMessageIn::tls_deserialize_exact(entry.payload.as_slice()) else {
+            return block(BadFraming, "MLSMessage does not parse exactly");
+        };
+        let Ok(protocol) = msg.try_into_protocol_message() else {
+            return block(BadFraming, "not a protocol message");
+        };
+        let mut group = l.group()?;
+        let current = group.epoch().as_u64();
+        let epoch = protocol.epoch().as_u64();
+        if epoch < current {
+            return block(StaleEpoch, "record of an earlier epoch");
+        }
+        if epoch > current {
+            return block(FutureEpoch, "record of a later epoch");
+        }
+        let processed = match group.process_message(&l.provider, protocol) {
+            Ok(p) => p,
+            Err(e) => return block(InvalidRecord, &format!("{e:?}")),
+        };
+
+        // Verified MLS sender must be the log sender with its pinned key.
+        let Sender::Member(index) = processed.sender() else {
+            return block(SenderMismatch, "sender is not a member");
+        };
+        let Some(member) = group.members().find(|m| m.index == *index) else {
+            return block(SenderMismatch, "unknown leaf");
+        };
+        let identity = BasicCredential::try_from(member.credential.clone()).map(|b| b.identity().to_vec()).ok();
+        let pinned = l.roster()?.iter().find(|e| e.member_id == entry.sender_member_id).cloned();
+        match (identity, pinned) {
+            (Some(id), Some(p)) if id == identifier(&entry.sender_member_id)? && member.signature_key == p.signature_key => {}
+            _ => return block(SenderMismatch, "MLS sender differs from log sender or pinned key"),
+        }
+
+        let expected = log_aad(&l.row.origin, &circle_id, &entry.sender_member_id, &entry.message_id, entry.sequence - 1)?;
+        if processed.aad() != expected.as_slice() {
+            return block(AadMismatch, "authenticated_data differs from the expected binding");
+        }
+
+        let mut events = Vec::new();
+        let outcome = match processed.into_content() {
+            ProcessedMessageContent::ApplicationMessage(app) => {
+                let plaintext = app.into_bytes();
+                events.push(CircleEvent {
+                    sequence: entry.sequence,
+                    kind: EventKind::Application,
+                    sender_member_id: Some(entry.sender_member_id.clone()),
+                    message_id: Some(entry.message_id.clone()),
+                    plaintext: Some(plaintext.clone()),
+                    intent_ref: None,
+                    epoch: current,
+                });
+                if slot.as_ref().is_some_and(|o| o.record.kind == RecordKind::SelfUpdate) {
+                    group.clear_pending_commit(l.provider.storage()).map_err(engine)?;
+                }
+                ReceiveOutcome::Application {
+                    sender_member_id: entry.sender_member_id.clone(),
+                    plaintext,
+                    not_accepted_message_id: slot.as_ref().map(|o| o.record.message_id.clone()),
+                }
+            }
+            ProcessedMessageContent::StagedCommitMessage(staged) => {
+                if staged.queued_proposals().count() != 0 || staged.update_path_leaf_node().is_none() {
+                    return block(PolicyViolation, "Commit is not an empty-proposal self-update with a path");
+                }
+                if group.pending_commit().is_some() {
+                    group.clear_pending_commit(l.provider.storage()).map_err(engine)?;
+                }
+                group.merge_staged_commit(&l.provider, *staged).map_err(engine)?;
+                let next = group.epoch().as_u64();
+                if next != current + 1 || leaf_set(&group)? != roster_set(l.roster()?)? {
+                    return block(PolicyViolation, "Commit changed the roster or epoch unexpectedly");
+                }
+                l.row.epoch = next;
+                l.row.lane_records = 0;
+                l.row.lane_unechoed = 0;
+                events.push(CircleEvent {
+                    sequence: entry.sequence,
+                    kind: EventKind::PeerCommit,
+                    sender_member_id: Some(entry.sender_member_id.clone()),
+                    message_id: Some(entry.message_id.clone()),
+                    plaintext: None,
+                    intent_ref: None,
+                    epoch: next,
+                });
+                ReceiveOutcome::PeerCommit {
+                    sender_member_id: entry.sender_member_id.clone(),
+                    epoch: next,
+                    not_accepted_message_id: slot.as_ref().map(|o| o.record.message_id.clone()),
+                }
+            }
+            _ => return block(PolicyViolation, "content type not admitted"),
+        };
+
+        // A verified peer record at our attempt's slot proves nonacceptance.
+        if let Some(o) = &slot {
+            store::delete_outbox(tx, &circle_id)?;
+            store::record_attempt(tx, &circle_id, &o.record.message_id, "not_accepted", entry.sequence, &sha256(&o.record.bytes))?;
+            events.insert(
+                0,
+                CircleEvent {
+                    sequence: entry.sequence,
+                    kind: EventKind::AttemptNotAccepted,
+                    sender_member_id: None,
+                    message_id: Some(o.record.message_id.clone()),
+                    plaintext: None,
+                    intent_ref: if o.record.cancelled { None } else { o.record.intent_ref.clone() },
+                    epoch: l.row.epoch,
+                },
+            );
+        }
+        for e in &events {
+            store::insert_event(tx, &circle_id, e)?;
+        }
+        l.row.cursor = entry.sequence;
+        l.persist(tx)?;
+        Ok(Ok(outcome))
+    }
+
+}
+
+#[uniffi::export]
+impl CircleMls {
+    /// Opens (or creates) the database at `path`.
+    #[uniffi::constructor]
+    pub fn open(path: &str) -> Result<Self> {
+        let conn = Connection::open(path)?;
+        store::open(&conn)?;
+        Ok(CircleMls { conn: Mutex::new(conn) })
+    }
+
+    #[uniffi::constructor]
+    pub fn open_in_memory() -> Result<Self> {
+        let conn = Connection::open_in_memory()?;
+        store::open(&conn)?;
+        Ok(CircleMls { conn: Mutex::new(conn) })
     }
 
     // MARK: Formation (CDA-MLS-001 §2, CDA-FP-001)
@@ -359,29 +575,6 @@ impl CircleMls {
 
     // MARK: Sending (CDA-MLS-001 §3, §4, §6, §9)
 
-    fn check_can_prepare(l: &Loaded, tx: &Transaction, at_head: u64, message_id: &str) -> Result<()> {
-        if l.row.phase != Phase::Active {
-            return Err(not_permitted("sending requires an active, unclosed Circle"));
-        }
-        if let Some(b) = &l.row.blocked {
-            return Err(not_permitted(format!("blocked: {b}")));
-        }
-        if store::load_outbox(tx, &l.row.circle_id)?.is_some() {
-            return Err(not_permitted("one unresolved attempt per Circle"));
-        }
-        if l.row.cursor != at_head {
-            return Err(not_permitted("reconcile to the current head before preparing"));
-        }
-        if at_head >= MAX_SEQUENCE {
-            return Err(not_permitted("no assignable sequence left"));
-        }
-        check_message_id(message_id)?;
-        if store::load_attempt(tx, &l.row.circle_id, message_id)?.is_some() {
-            return Err(CircleMlsError::InvalidInput("MessageID already used".into()));
-        }
-        Ok(())
-    }
-
     /// Prepares one application record for exactly `at_head`. The bytes,
     /// burned generation and outbox entry are durable before this returns;
     /// transmit them unchanged (with a fresh HTTP proof per try).
@@ -554,192 +747,6 @@ impl CircleMls {
                 }
             }
         })
-    }
-
-    #[allow(clippy::type_complexity)]
-    fn integrate(
-        tx: &Transaction,
-        l: &mut Loaded,
-        entry: &LogEntry,
-        slot: Option<OutboxRow>,
-    ) -> Result<std::result::Result<ReceiveOutcome, (BlockReason, String)>> {
-        use BlockReason::*;
-        let block = |r: BlockReason, d: &str| Ok(Err((r, d.to_string())));
-        let circle_id = l.row.circle_id.clone();
-
-        if entry.payload.is_empty()
-            || entry.payload.len() > MAX_RECORD_BYTES
-            || mls_header(&entry.payload) != Some((MLS10, WIRE_PRIVATE_MESSAGE))
-        {
-            return block(BadFraming, "not one mls10 PrivateMessage");
-        }
-
-        // Own sender: only the exact durable attempt at this slot is an echo.
-        if entry.sender_member_id == l.row.member_id {
-            let Some(o) = slot.filter(|o| o.record.message_id == entry.message_id && o.record.bytes == entry.payload) else {
-                return block(UnwitnessedOwnRecord, "own-attributed record without a matching attempt");
-            };
-            let digest = sha256(&entry.payload);
-            if let Some((s, d)) = &o.receipt {
-                if *s != entry.sequence || *d != digest {
-                    return block(ReceiptConflict, "receipt differs from the own echo");
-                }
-            }
-            if o.record.kind == RecordKind::SelfUpdate {
-                let mut group = l.group()?;
-                if group.pending_commit().is_none() {
-                    return block(InvalidRecord, "staged own Commit missing");
-                }
-                group.merge_pending_commit(&l.provider).map_err(engine)?;
-                if leaf_set(&group)? != roster_set(l.roster()?)? {
-                    return block(PolicyViolation, "own Commit changed the roster");
-                }
-                l.row.epoch = group.epoch().as_u64();
-                l.row.lane_records = 0;
-            }
-            l.row.lane_unechoed = 0;
-            l.row.cursor = entry.sequence;
-            store::delete_outbox(tx, &circle_id)?;
-            store::record_attempt(tx, &circle_id, &entry.message_id, "accepted", entry.sequence, &digest)?;
-            store::insert_event(
-                tx,
-                &circle_id,
-                &CircleEvent {
-                    sequence: entry.sequence,
-                    kind: EventKind::OwnEcho,
-                    sender_member_id: Some(entry.sender_member_id.clone()),
-                    message_id: Some(entry.message_id.clone()),
-                    plaintext: None,
-                    intent_ref: o.record.intent_ref.clone(),
-                    epoch: l.row.epoch,
-                },
-            )?;
-            l.persist(tx)?;
-            return Ok(Ok(ReceiveOutcome::OwnEcho { message_id: o.record.message_id, kind: o.record.kind, epoch: l.row.epoch }));
-        }
-
-        // A receipt for our attempt at this slot contradicts a peer record here.
-        if slot.as_ref().is_some_and(|o| o.receipt.is_some()) {
-            return block(ReceiptConflict, "known receipt for this slot names our record");
-        }
-
-        let Ok(msg) = MlsMessageIn::tls_deserialize_exact(entry.payload.as_slice()) else {
-            return block(BadFraming, "MLSMessage does not parse exactly");
-        };
-        let Ok(protocol) = msg.try_into_protocol_message() else {
-            return block(BadFraming, "not a protocol message");
-        };
-        let mut group = l.group()?;
-        let current = group.epoch().as_u64();
-        let epoch = protocol.epoch().as_u64();
-        if epoch < current {
-            return block(StaleEpoch, "record of an earlier epoch");
-        }
-        if epoch > current {
-            return block(FutureEpoch, "record of a later epoch");
-        }
-        let processed = match group.process_message(&l.provider, protocol) {
-            Ok(p) => p,
-            Err(e) => return block(InvalidRecord, &format!("{e:?}")),
-        };
-
-        // Verified MLS sender must be the log sender with its pinned key.
-        let Sender::Member(index) = processed.sender() else {
-            return block(SenderMismatch, "sender is not a member");
-        };
-        let Some(member) = group.members().find(|m| m.index == *index) else {
-            return block(SenderMismatch, "unknown leaf");
-        };
-        let identity = BasicCredential::try_from(member.credential.clone()).map(|b| b.identity().to_vec()).ok();
-        let pinned = l.roster()?.iter().find(|e| e.member_id == entry.sender_member_id).cloned();
-        match (identity, pinned) {
-            (Some(id), Some(p)) if id == identifier(&entry.sender_member_id)? && member.signature_key == p.signature_key => {}
-            _ => return block(SenderMismatch, "MLS sender differs from log sender or pinned key"),
-        }
-
-        let expected = log_aad(&l.row.origin, &circle_id, &entry.sender_member_id, &entry.message_id, entry.sequence - 1)?;
-        if processed.aad() != expected.as_slice() {
-            return block(AadMismatch, "authenticated_data differs from the expected binding");
-        }
-
-        let mut events = Vec::new();
-        let outcome = match processed.into_content() {
-            ProcessedMessageContent::ApplicationMessage(app) => {
-                let plaintext = app.into_bytes();
-                events.push(CircleEvent {
-                    sequence: entry.sequence,
-                    kind: EventKind::Application,
-                    sender_member_id: Some(entry.sender_member_id.clone()),
-                    message_id: Some(entry.message_id.clone()),
-                    plaintext: Some(plaintext.clone()),
-                    intent_ref: None,
-                    epoch: current,
-                });
-                if slot.as_ref().is_some_and(|o| o.record.kind == RecordKind::SelfUpdate) {
-                    group.clear_pending_commit(l.provider.storage()).map_err(engine)?;
-                }
-                ReceiveOutcome::Application {
-                    sender_member_id: entry.sender_member_id.clone(),
-                    plaintext,
-                    not_accepted_message_id: slot.as_ref().map(|o| o.record.message_id.clone()),
-                }
-            }
-            ProcessedMessageContent::StagedCommitMessage(staged) => {
-                if staged.queued_proposals().count() != 0 || staged.update_path_leaf_node().is_none() {
-                    return block(PolicyViolation, "Commit is not an empty-proposal self-update with a path");
-                }
-                if group.pending_commit().is_some() {
-                    group.clear_pending_commit(l.provider.storage()).map_err(engine)?;
-                }
-                group.merge_staged_commit(&l.provider, *staged).map_err(engine)?;
-                let next = group.epoch().as_u64();
-                if next != current + 1 || leaf_set(&group)? != roster_set(l.roster()?)? {
-                    return block(PolicyViolation, "Commit changed the roster or epoch unexpectedly");
-                }
-                l.row.epoch = next;
-                l.row.lane_records = 0;
-                l.row.lane_unechoed = 0;
-                events.push(CircleEvent {
-                    sequence: entry.sequence,
-                    kind: EventKind::PeerCommit,
-                    sender_member_id: Some(entry.sender_member_id.clone()),
-                    message_id: Some(entry.message_id.clone()),
-                    plaintext: None,
-                    intent_ref: None,
-                    epoch: next,
-                });
-                ReceiveOutcome::PeerCommit {
-                    sender_member_id: entry.sender_member_id.clone(),
-                    epoch: next,
-                    not_accepted_message_id: slot.as_ref().map(|o| o.record.message_id.clone()),
-                }
-            }
-            _ => return block(PolicyViolation, "content type not admitted"),
-        };
-
-        // A verified peer record at our attempt's slot proves nonacceptance.
-        if let Some(o) = &slot {
-            store::delete_outbox(tx, &circle_id)?;
-            store::record_attempt(tx, &circle_id, &o.record.message_id, "not_accepted", entry.sequence, &sha256(&o.record.bytes))?;
-            events.insert(
-                0,
-                CircleEvent {
-                    sequence: entry.sequence,
-                    kind: EventKind::AttemptNotAccepted,
-                    sender_member_id: None,
-                    message_id: Some(o.record.message_id.clone()),
-                    plaintext: None,
-                    intent_ref: if o.record.cancelled { None } else { o.record.intent_ref.clone() },
-                    epoch: l.row.epoch,
-                },
-            );
-        }
-        for e in &events {
-            store::insert_event(tx, &circle_id, e)?;
-        }
-        l.row.cursor = entry.sequence;
-        l.persist(tx)?;
-        Ok(Ok(outcome))
     }
 
     // MARK: State, events and closure

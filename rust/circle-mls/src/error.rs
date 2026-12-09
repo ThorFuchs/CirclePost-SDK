@@ -1,6 +1,7 @@
 /// Errors of the circle-mls facade. None of them changes durable state: every
 /// operation runs in one SQLite transaction that is rolled back on error.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, uniffi::Error)]
+#[uniffi(flat_error)]
 pub enum CircleMlsError {
     /// An argument violates a CDA or CDA-MLS-001 domain rule.
     #[error("invalid input: {0}")]

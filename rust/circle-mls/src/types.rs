@@ -6,7 +6,7 @@ use crate::error::{CircleMlsError, Result};
 
 /// A pinned roster entry: raw-MemberID identity bound to the locally verified
 /// MLS signature public key (CDA-MLS-001 §2, CDA-FP-001).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 pub struct RosterEntry {
     /// Canonical base64url MemberID (22 characters).
     pub member_id: String,
@@ -15,7 +15,7 @@ pub struct RosterEntry {
 }
 
 /// Verified formation result at epoch 1.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct FormationResult {
     /// Complete TLS MLSMessage (mls_welcome) with ratchet_tree; creator only.
     pub welcome: Option<Vec<u8>>,
@@ -27,7 +27,7 @@ pub struct FormationResult {
     pub group_context: Vec<u8>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum RecordKind {
     Application,
     SelfUpdate,
@@ -51,7 +51,7 @@ impl RecordKind {
 
 /// The single unresolved prepared outbound record of a Circle. Its bytes,
 /// MessageID and atHead are immutable: retransmission sends exactly these.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct PreparedRecord {
     pub message_id: String,
     pub at_head: u64,
@@ -64,7 +64,7 @@ pub struct PreparedRecord {
 }
 
 /// One retained CDA log entry, already validated by the transport layer.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct LogEntry {
     pub sequence: u64,
     pub sender_member_id: String,
@@ -74,7 +74,7 @@ pub struct LogEntry {
 
 /// Why processing stopped. A block is sticky: the cursor stays at the prior
 /// durable value and sends are refused (CDA-MLS-001 §5).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum BlockReason {
     /// Not exactly one complete MLSMessage, wrong version or wire format.
     BadFraming,
@@ -113,7 +113,7 @@ impl BlockReason {
 }
 
 /// Result of processing the next log entry.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum ReceiveOutcome {
     /// A peer application record was integrated.
     Application { sender_member_id: String, plaintext: Vec<u8>, not_accepted_message_id: Option<String> },
@@ -125,7 +125,7 @@ pub enum ReceiveOutcome {
     Blocked { reason: BlockReason, detail: String },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum Phase {
     Forming,
     Active,
@@ -153,7 +153,7 @@ impl Phase {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct CircleStatus {
     pub phase: Phase,
     pub cursor: u64,
@@ -163,7 +163,7 @@ pub struct CircleStatus {
     pub pending: Option<PreparedRecord>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum EventKind {
     /// Peer application plaintext to integrate into the app.
     Application,
@@ -198,7 +198,7 @@ impl EventKind {
 
 /// App-visible effect, written atomically with the cursor advance. The app
 /// integrates events and then acknowledges them.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct CircleEvent {
     pub sequence: u64,
     pub kind: EventKind,

@@ -63,3 +63,6 @@ fastlane/test_output
 
 # Rust
 target/
+
+# XCFramework output (scripts/build-xcframework.sh)
+/build/
