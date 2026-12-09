@@ -18,11 +18,8 @@ export MACOSX_DEPLOYMENT_TARGET=14.0
 
 [ "$(uname -s)" = "Darwin" ] || { echo "build-xcframework.sh requires macOS" >&2; exit 1; }
 
-# Build outside the checkout by default. rustc can fail to load freshly built
-# proc-macro crates (E0463 "can't find crate for `thiserror_impl`") when the
-# target directory is on an external exFAT/FAT volume, where macOS also adds
-# AppleDouble ._ files. An internal APFS cache directory avoids that.
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/Library/Caches/circle-sdk/cargo-target}"
+# CARGO_TARGET_DIR may point anywhere with room for about 2 GB of artifacts.
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$crate/target}"
 mkdir -p "$CARGO_TARGET_DIR"
 echo "cargo target dir: $CARGO_TARGET_DIR"
 
