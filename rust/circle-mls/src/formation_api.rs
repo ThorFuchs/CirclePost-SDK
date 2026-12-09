@@ -1,4 +1,5 @@
-//! UniFFI API of the CDA-FP-001 pairing and binding state machine
+//! UniFFI API of the CDA-FP-001 formation state machine (pairing, binding,
+//! finalization to G03)
 //! (SDK-D02). Every call is one IMMEDIATE SQLite transaction on the same
 //! database as the MLS facade: state, replay facts and prepared outbound
 //! envelopes are durable before any output is returned to the app.
@@ -10,12 +11,38 @@ use serde_json::{json, Value};
 
 use crate::circle::{insert_forming, new_mls_identity};
 use crate::error::{CircleMlsError, Result};
+use crate::formation::finalize::{members, Engine};
 use crate::formation::pairing::{self, Disposition, FormationState, NewCreator, NewInvitee, Output, Role};
 use crate::formation::records::HUMAN_WINDOW;
 use crate::formation::keys::random_bytes;
 use crate::profile::{check_origin, encode_b64url};
 use crate::store;
+use crate::types::{FormationResult, RosterEntry};
 use crate::CircleMls;
+
+/// Engine operations on the attempt's Circle inside the caller's transaction.
+struct TxEngine<'a> {
+    tx: &'a rusqlite::Transaction<'a>,
+    circle_id: String,
+}
+
+impl Engine for TxEngine<'_> {
+    fn key_package(&mut self, not_before: u64, not_after: u64) -> Result<Vec<u8>> {
+        CircleMls::create_key_package_tx(self.tx, &self.circle_id, not_before, not_after)
+    }
+    fn check_key_package(&mut self, key_package: &[u8], member_id: &str, signature_key: &[u8], max_not_after: u64) -> Result<()> {
+        CircleMls::check_key_package_tx(self.tx, &self.circle_id, key_package, member_id, signature_key, max_not_after)
+    }
+    fn create_group(&mut self, roster: Vec<RosterEntry>, key_packages: Vec<Vec<u8>>, max_not_after: u64) -> Result<FormationResult> {
+        CircleMls::create_group_tx(self.tx, &self.circle_id, roster, key_packages, Some(max_not_after))
+    }
+    fn join_group(&mut self, roster: Vec<RosterEntry>, welcome: Vec<u8>) -> Result<FormationResult> {
+        CircleMls::join_group_tx(self.tx, &self.circle_id, roster, welcome)
+    }
+    fn exporter(&mut self, context: &[u8]) -> Result<Vec<u8>> {
+        CircleMls::readiness_exporter_tx(self.tx, &self.circle_id, context.to_vec())
+    }
+}
 
 /// The member's CDA HTTP authorization key, bound in its acceptance.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -48,6 +75,18 @@ pub enum FormationStage {
     AwaitingAttestation,
     /// Invitee: own slot attested (provisional until the full bound roster).
     Bound,
+    /// Creator: FStart sent; collecting one KeyPackage offer per noncreator.
+    Finalizing,
+    /// Invitee: B and FStart verified, own offer sent; waiting for the group.
+    OfferSent,
+    /// The one initial group is established at epoch 1 and C/R are fixed;
+    /// collecting verified readiness statements.
+    GroupEstablished,
+    /// G03: a verified ready statement from every member for one context.
+    /// Application records stay blocked until CDA activation.
+    ReadinessComplete,
+    /// CDA activation recorded for exactly this roster commitment.
+    Activated,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -85,8 +124,37 @@ pub struct FormationStatus {
     pub provider_origin: Option<String>,
     pub human_expires_at: Option<u64>,
     pub slots: Vec<FormationSlot>,
-    /// B, once every slot is bound (creator).
+    /// B, once every slot is bound (creator) or admitted with FStart.
     pub bound_roster_commitment: Option<String>,
+    /// F, once FStart is fixed.
+    pub finalization_issued_at: Option<u64>,
+    /// E = F + 86400: deadline for the complete readiness set.
+    pub finalization_expires_at: Option<u64>,
+    /// C, once the initial group is established.
+    pub formation_context_commitment: Option<String>,
+    /// R, once the initial group is established.
+    pub roster_commitment: Option<String>,
+    /// Verified ready statements held (own included).
+    pub readiness_count: u32,
+    pub member_count: u32,
+}
+
+/// What the app needs to activate the formed Circle at the CDA provider
+/// (available after G03).
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct FormationActivation {
+    pub formation_id: String,
+    pub circle_id: String,
+    pub provider_origin: String,
+    pub roster_commitment: String,
+    pub formation_context_commitment: String,
+    /// F.
+    pub issued_at: u64,
+    /// E.
+    pub expires_at: u64,
+    /// Creator only: the exact JCS bytes of the ten-field CDA provision body
+    /// (routing descriptor D plus C and R). None on a noncreator device.
+    pub provision_body: Option<Vec<u8>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -133,7 +201,9 @@ fn save(tx: &rusqlite::Transaction, state: &FormationState, engine: Option<&[u8]
 fn status(state: &FormationState) -> Result<FormationStatus> {
     let manifest = state.manifest.as_ref();
     let initiator = manifest.and_then(|m| m["initiatorSlotID"].as_str()).unwrap_or_default();
-    let (stage, slots) = match state.role {
+    let fin = state.finalization.as_ref();
+    let bound: Vec<_> = fin.map(|f| members(&f.bound_roster)).unwrap_or_default();
+    let (stage, mut slots) = match state.role {
         Role::Creator => {
             let slots: Vec<FormationSlot> = state
                 .slots
@@ -196,6 +266,25 @@ fn status(state: &FormationState) -> Result<FormationStatus> {
             (stage, slots)
         }
     };
+    // With B admitted, every slot is known bound.
+    for slot in &mut slots {
+        if let Some(m) = bound.iter().find(|m| m.slot_id == slot.slot_id) {
+            slot.state = SlotState::Bound;
+            slot.member_id = Some(m.member_id.clone());
+        }
+    }
+    let stage = match fin {
+        None => stage,
+        Some(f) if f.activated => FormationStage::Activated,
+        Some(_) if state.readiness_complete() => FormationStage::ReadinessComplete,
+        Some(f) if f.r.is_some() => FormationStage::GroupEstablished,
+        Some(_) if state.role == Role::Creator => FormationStage::Finalizing,
+        Some(_) => FormationStage::OfferSent,
+    };
+    let bound_roster_commitment = match fin {
+        Some(f) => Some(crate::formation::commitment::commit(crate::formation::commitment::BOUND_ROSTER, &f.bound_roster)?),
+        None => state.bound_roster_commitment()?,
+    };
     Ok(FormationStatus {
         formation_id: state.formation_id.clone(),
         circle_id: state.circle_id.clone(),
@@ -206,7 +295,13 @@ fn status(state: &FormationState) -> Result<FormationStatus> {
         provider_origin: manifest.and_then(|m| m["providerOrigin"].as_str()).map(String::from),
         human_expires_at: manifest.and_then(|m| m["humanIssuedAt"].as_u64()).map(|h| h + HUMAN_WINDOW),
         slots,
-        bound_roster_commitment: state.bound_roster_commitment()?,
+        bound_roster_commitment,
+        finalization_issued_at: fin.map(|f| f.f()),
+        finalization_expires_at: fin.map(|f| f.e()),
+        formation_context_commitment: fin.and_then(|f| f.c.clone()),
+        roster_commitment: fin.and_then(|f| f.r.clone()),
+        readiness_count: fin.map_or(0, |f| f.readiness.len() as u32),
+        member_count: manifest.and_then(|m| m["slots"].as_array()).map_or(0, |a| a.len() as u32),
     })
 }
 
@@ -329,6 +424,7 @@ impl CircleMls {
             state.tick(now)?;
             let had_manifest = state.manifest.is_some();
             let admitted = store::formation_input_count(tx, &formation_id)?;
+            let mut engine_ops = TxEngine { tx, circle_id: state.circle_id.clone() };
             let (out, fact) = pairing::receive(
                 &mut state,
                 &envelope,
@@ -336,6 +432,7 @@ impl CircleMls {
                 &|id| store::formation_input(tx, &formation_id, id),
                 &|key| store::formation_semantic_seen(tx, &formation_id, key),
                 admitted,
+                &mut engine_ops,
             )?;
             if let Some(f) = &fact {
                 let response = serde_json::to_string(&f.response).map_err(|e| CircleMlsError::Storage(e.to_string()))?;
@@ -392,7 +489,70 @@ impl CircleMls {
         })
     }
 
+    // MARK: Finalization (CDA-FP-001 §3.2, §4)
+
+    /// Creator: fixes the one FStart at F = `now` (every slot bound, inside
+    /// the human window) and returns one finalization-start envelope per
+    /// noncreator. There is never a second FStart for this attempt.
+    pub fn formation_finalize(&self, formation_id: String, now: u64) -> Result<FormationOutput> {
+        self.with_tx(|tx| {
+            let (mut state, engine) = load(tx, &formation_id)?;
+            state.check_live()?;
+            state.tick(now)?;
+            let outbound = state.finalize(now)?;
+            save(tx, &state, engine.as_deref())?;
+            output(Output { disposition: Disposition::Accepted, outbound }, &state)
+        })
+    }
+
+    /// After G03: the values for CDA activation. The Circle stays blocked for
+    /// application records until [`Self::formation_mark_activated`].
+    pub fn formation_activation(&self, formation_id: String) -> Result<FormationActivation> {
+        self.with_tx(|tx| {
+            let (state, _) = load(tx, &formation_id)?;
+            state.check_live()?;
+            if !state.readiness_complete() {
+                return Err(CircleMlsError::NotPermitted("activation requires the complete readiness set (G03)".into()));
+            }
+            let f = state.fin()?;
+            Ok(FormationActivation {
+                formation_id: state.formation_id.clone(),
+                circle_id: state.circle_id.clone(),
+                provider_origin: state.manifest.as_ref().and_then(|m| m["providerOrigin"].as_str()).unwrap_or_default().into(),
+                roster_commitment: f.r.clone().expect("G03"),
+                formation_context_commitment: f.c.clone().expect("G03"),
+                issued_at: f.f(),
+                expires_at: f.e(),
+                provision_body: state.provision_body()?,
+            })
+        })
+    }
+
+    /// Records that the CDA provider confirmed activation of exactly this
+    /// roster commitment R; from now on application records may be prepared.
+    /// The app calls this only after the provider's verified confirmation.
+    pub fn formation_mark_activated(&self, formation_id: String, roster_commitment: String) -> Result<FormationStatus> {
+        self.with_tx(|tx| {
+            let (mut state, engine) = load(tx, &formation_id)?;
+            state.check_live()?;
+            if !state.readiness_complete() {
+                return Err(CircleMlsError::NotPermitted("activation requires the complete readiness set (G03)".into()));
+            }
+            let f = state.finalization.as_mut().expect("G03");
+            if f.r.as_deref() != Some(roster_commitment.as_str()) {
+                return Err(CircleMlsError::Formation("activation is for another roster commitment".into()));
+            }
+            f.activated = true;
+            save(tx, &state, engine.as_deref())?;
+            status(&state)
+        })
+    }
+
     pub fn formation_status(&self, formation_id: String) -> Result<FormationStatus> {
         self.with_tx(|tx| status(&load(tx, &formation_id)?.0))
     }
 }
+
+#[cfg(test)]
+#[path = "formation_api_tests.rs"]
+mod tests;

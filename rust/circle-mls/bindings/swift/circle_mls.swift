@@ -487,6 +487,22 @@ fileprivate final class UniffiHandleMap<T>: @unchecked Sendable {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterUInt32: FfiConverterPrimitive {
+    typealias FfiType = UInt32
+    typealias SwiftType = UInt32
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UInt32 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterUInt64: FfiConverterPrimitive {
     typealias FfiType = UInt64
     typealias SwiftType = UInt64
@@ -692,6 +708,12 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
     func status(circleId: String) throws  -> CircleStatus
     
     /**
+     * After G03: the values for CDA activation. The Circle stays blocked for
+     * application records until [`Self::formation_mark_activated`].
+     */
+    func formationActivation(formationId: String) throws  -> FormationActivation
+    
+    /**
      * Invitee: the person's explicit consent after the verified challenge
      * exchange. Returns the acceptance envelope for the creator.
      */
@@ -705,6 +727,20 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
      * be the participant-approved canonical HTTPS origin.
      */
     func formationCreate(providerOrigin: String, ownLabel: String, otherLabels: [String], authorizationKey: AuthorizationKey, now: UInt64) throws  -> FormationStatus
+    
+    /**
+     * Creator: fixes the one FStart at F = `now` (every slot bound, inside
+     * the human window) and returns one finalization-start envelope per
+     * noncreator. There is never a second FStart for this attempt.
+     */
+    func formationFinalize(formationId: String, now: UInt64) throws  -> FormationOutput
+    
+    /**
+     * Records that the CDA provider confirmed activation of exactly this
+     * roster commitment R; from now on application records may be prepared.
+     * The app calls this only after the provider's verified confirmation.
+     */
+    func formationMarkActivated(formationId: String, rosterCommitment: String) throws  -> FormationStatus
     
     /**
      * Creator: the Q1 text (`CIR1:`) to show for one unbound slot. Shows the
@@ -1066,6 +1102,20 @@ open func status(circleId: String)throws  -> CircleStatus  {
 }
     
     /**
+     * After G03: the values for CDA activation. The Circle stays blocked for
+     * application records until [`Self::formation_mark_activated`].
+     */
+open func formationActivation(formationId: String)throws  -> FormationActivation  {
+    return try  FfiConverterTypeFormationActivation_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_method_circlemls_formation_activation(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),uniffiCallStatus
+    )
+})
+}
+    
+    /**
      * Invitee: the person's explicit consent after the verified challenge
      * exchange. Returns the acceptance envelope for the creator.
      */
@@ -1097,6 +1147,38 @@ open func formationCreate(providerOrigin: String, ownLabel: String, otherLabels:
         FfiConverterSequenceString.lower(otherLabels),
         FfiConverterTypeAuthorizationKey_lower(authorizationKey),
         FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Creator: fixes the one FStart at F = `now` (every slot bound, inside
+     * the human window) and returns one finalization-start envelope per
+     * noncreator. There is never a second FStart for this attempt.
+     */
+open func formationFinalize(formationId: String, now: UInt64)throws  -> FormationOutput  {
+    return try  FfiConverterTypeFormationOutput_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_method_circlemls_formation_finalize(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Records that the CDA provider confirmed activation of exactly this
+     * roster commitment R; from now on application records may be prepared.
+     * The app calls this only after the provider's verified confirmation.
+     */
+open func formationMarkActivated(formationId: String, rosterCommitment: String)throws  -> FormationStatus  {
+    return try  FfiConverterTypeFormationStatus_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_method_circlemls_formation_mark_activated(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),
+        FfiConverterString.lower(rosterCommitment),uniffiCallStatus
     )
 })
 }
@@ -1473,6 +1555,108 @@ public func FfiConverterTypeCircleStatus_lift(_ buf: RustBuffer) throws -> Circl
 }
 
 
+/**
+ * What the app needs to activate the formed Circle at the CDA provider
+ * (available after G03).
+ */
+public struct FormationActivation: Equatable, Hashable {
+    public var formationId: String
+    public var circleId: String
+    public var providerOrigin: String
+    public var rosterCommitment: String
+    public var formationContextCommitment: String
+    /**
+     * F.
+     */
+    public var issuedAt: UInt64
+    /**
+     * E.
+     */
+    public var expiresAt: UInt64
+    /**
+     * Creator only: the exact JCS bytes of the ten-field CDA provision body
+     * (routing descriptor D plus C and R). None on a noncreator device.
+     */
+    public var provisionBody: Data?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(formationId: String, circleId: String, providerOrigin: String, rosterCommitment: String, formationContextCommitment: String, 
+        /**
+         * F.
+         */issuedAt: UInt64, 
+        /**
+         * E.
+         */expiresAt: UInt64, 
+        /**
+         * Creator only: the exact JCS bytes of the ten-field CDA provision body
+         * (routing descriptor D plus C and R). None on a noncreator device.
+         */provisionBody: Data?) {
+        self.formationId = formationId
+        self.circleId = circleId
+        self.providerOrigin = providerOrigin
+        self.rosterCommitment = rosterCommitment
+        self.formationContextCommitment = formationContextCommitment
+        self.issuedAt = issuedAt
+        self.expiresAt = expiresAt
+        self.provisionBody = provisionBody
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension FormationActivation: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFormationActivation: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FormationActivation {
+        return
+            try FormationActivation(
+                formationId: FfiConverterString.read(from: &buf), 
+                circleId: FfiConverterString.read(from: &buf), 
+                providerOrigin: FfiConverterString.read(from: &buf), 
+                rosterCommitment: FfiConverterString.read(from: &buf), 
+                formationContextCommitment: FfiConverterString.read(from: &buf), 
+                issuedAt: FfiConverterUInt64.read(from: &buf), 
+                expiresAt: FfiConverterUInt64.read(from: &buf), 
+                provisionBody: FfiConverterOptionData.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FormationActivation, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.formationId, into: &buf)
+        FfiConverterString.write(value.circleId, into: &buf)
+        FfiConverterString.write(value.providerOrigin, into: &buf)
+        FfiConverterString.write(value.rosterCommitment, into: &buf)
+        FfiConverterString.write(value.formationContextCommitment, into: &buf)
+        FfiConverterUInt64.write(value.issuedAt, into: &buf)
+        FfiConverterUInt64.write(value.expiresAt, into: &buf)
+        FfiConverterOptionData.write(value.provisionBody, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFormationActivation_lift(_ buf: RustBuffer) throws -> FormationActivation {
+    return try FfiConverterTypeFormationActivation.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeFormationActivation_lower(_ value: FormationActivation) -> RustBuffer {
+    return FfiConverterTypeFormationActivation.lower(value)
+}
+
+
 public struct FormationOutput: Equatable, Hashable {
     public var disposition: TransferDisposition
     /**
@@ -1715,9 +1899,30 @@ public struct FormationStatus: Equatable, Hashable {
     public var humanExpiresAt: UInt64?
     public var slots: [FormationSlot]
     /**
-     * B, once every slot is bound (creator).
+     * B, once every slot is bound (creator) or admitted with FStart.
      */
     public var boundRosterCommitment: String?
+    /**
+     * F, once FStart is fixed.
+     */
+    public var finalizationIssuedAt: UInt64?
+    /**
+     * E = F + 86400: deadline for the complete readiness set.
+     */
+    public var finalizationExpiresAt: UInt64?
+    /**
+     * C, once the initial group is established.
+     */
+    public var formationContextCommitment: String?
+    /**
+     * R, once the initial group is established.
+     */
+    public var rosterCommitment: String?
+    /**
+     * Verified ready statements held (own included).
+     */
+    public var readinessCount: UInt32
+    public var memberCount: UInt32
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -1729,8 +1934,23 @@ public struct FormationStatus: Equatable, Hashable {
          * Known once the manifest is admitted.
          */providerOrigin: String?, humanExpiresAt: UInt64?, slots: [FormationSlot], 
         /**
-         * B, once every slot is bound (creator).
-         */boundRosterCommitment: String?) {
+         * B, once every slot is bound (creator) or admitted with FStart.
+         */boundRosterCommitment: String?, 
+        /**
+         * F, once FStart is fixed.
+         */finalizationIssuedAt: UInt64?, 
+        /**
+         * E = F + 86400: deadline for the complete readiness set.
+         */finalizationExpiresAt: UInt64?, 
+        /**
+         * C, once the initial group is established.
+         */formationContextCommitment: String?, 
+        /**
+         * R, once the initial group is established.
+         */rosterCommitment: String?, 
+        /**
+         * Verified ready statements held (own included).
+         */readinessCount: UInt32, memberCount: UInt32) {
         self.formationId = formationId
         self.circleId = circleId
         self.memberId = memberId
@@ -1741,6 +1961,12 @@ public struct FormationStatus: Equatable, Hashable {
         self.humanExpiresAt = humanExpiresAt
         self.slots = slots
         self.boundRosterCommitment = boundRosterCommitment
+        self.finalizationIssuedAt = finalizationIssuedAt
+        self.finalizationExpiresAt = finalizationExpiresAt
+        self.formationContextCommitment = formationContextCommitment
+        self.rosterCommitment = rosterCommitment
+        self.readinessCount = readinessCount
+        self.memberCount = memberCount
     }
 
     
@@ -1768,7 +1994,13 @@ public struct FfiConverterTypeFormationStatus: FfiConverterRustBuffer {
                 providerOrigin: FfiConverterOptionString.read(from: &buf), 
                 humanExpiresAt: FfiConverterOptionUInt64.read(from: &buf), 
                 slots: FfiConverterSequenceTypeFormationSlot.read(from: &buf), 
-                boundRosterCommitment: FfiConverterOptionString.read(from: &buf)
+                boundRosterCommitment: FfiConverterOptionString.read(from: &buf), 
+                finalizationIssuedAt: FfiConverterOptionUInt64.read(from: &buf), 
+                finalizationExpiresAt: FfiConverterOptionUInt64.read(from: &buf), 
+                formationContextCommitment: FfiConverterOptionString.read(from: &buf), 
+                rosterCommitment: FfiConverterOptionString.read(from: &buf), 
+                readinessCount: FfiConverterUInt32.read(from: &buf), 
+                memberCount: FfiConverterUInt32.read(from: &buf)
         )
     }
 
@@ -1783,6 +2015,12 @@ public struct FfiConverterTypeFormationStatus: FfiConverterRustBuffer {
         FfiConverterOptionUInt64.write(value.humanExpiresAt, into: &buf)
         FfiConverterSequenceTypeFormationSlot.write(value.slots, into: &buf)
         FfiConverterOptionString.write(value.boundRosterCommitment, into: &buf)
+        FfiConverterOptionUInt64.write(value.finalizationIssuedAt, into: &buf)
+        FfiConverterOptionUInt64.write(value.finalizationExpiresAt, into: &buf)
+        FfiConverterOptionString.write(value.formationContextCommitment, into: &buf)
+        FfiConverterOptionString.write(value.rosterCommitment, into: &buf)
+        FfiConverterUInt32.write(value.readinessCount, into: &buf)
+        FfiConverterUInt32.write(value.memberCount, into: &buf)
     }
 }
 
@@ -2557,6 +2795,28 @@ public enum FormationStage: Equatable, Hashable {
      * Invitee: own slot attested (provisional until the full bound roster).
      */
     case bound
+    /**
+     * Creator: FStart sent; collecting one KeyPackage offer per noncreator.
+     */
+    case finalizing
+    /**
+     * Invitee: B and FStart verified, own offer sent; waiting for the group.
+     */
+    case offerSent
+    /**
+     * The one initial group is established at epoch 1 and C/R are fixed;
+     * collecting verified readiness statements.
+     */
+    case groupEstablished
+    /**
+     * G03: a verified ready statement from every member for one context.
+     * Application records stay blocked until CDA activation.
+     */
+    case readinessComplete
+    /**
+     * CDA activation recorded for exactly this roster commitment.
+     */
+    case activated
 
 
 
@@ -2592,6 +2852,16 @@ public struct FfiConverterTypeFormationStage: FfiConverterRustBuffer {
         
         case 7: return .bound
         
+        case 8: return .finalizing
+        
+        case 9: return .offerSent
+        
+        case 10: return .groupEstablished
+        
+        case 11: return .readinessComplete
+        
+        case 12: return .activated
+        
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -2626,6 +2896,26 @@ public struct FfiConverterTypeFormationStage: FfiConverterRustBuffer {
         
         case .bound:
             writeInt(&buf, Int32(7))
+        
+        
+        case .finalizing:
+            writeInt(&buf, Int32(8))
+        
+        
+        case .offerSent:
+            writeInt(&buf, Int32(9))
+        
+        
+        case .groupEstablished:
+            writeInt(&buf, Int32(10))
+        
+        
+        case .readinessComplete:
+            writeInt(&buf, Int32(11))
+        
+        
+        case .activated:
+            writeInt(&buf, Int32(12))
         
         }
     }
@@ -3363,10 +3653,19 @@ private let initializationResult: InitializationResult = {
     if (uniffi_circle_mls_checksum_method_circlemls_status() != 23573) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_activation() != 17676) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_circle_mls_checksum_method_circlemls_formation_consent() != 45360) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circle_mls_checksum_method_circlemls_formation_create() != 42453) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_finalize() != 23921) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_mark_activated() != 24345) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circle_mls_checksum_method_circlemls_formation_pairing_qr() != 59551) {

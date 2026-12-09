@@ -146,6 +146,64 @@ final class CircleMLSSmokeTests: XCTestCase {
         XCTAssertEqual(replay.disposition, .duplicate)
         XCTAssertEqual(replay.outbound, attestation.outbound)
     }
+
+    func testFinalizationToReadinessAndActivationAcrossFFI() throws {
+        // OpenMLS checks KeyPackage lifetimes against the system clock: H lies
+        // two hours back and every logical time stays before the real time.
+        let h = UInt64(Date().timeIntervalSince1970) - 7200
+        let creatorKey = AuthorizationKey(
+            keyId: memberID(7),
+            publicKey: Data(hex: "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"))
+        let inviteeKey = AuthorizationKey(
+            keyId: memberID(8),
+            publicKey: Data(hex: "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"))
+        let a = try CircleMls.openInMemory()
+        let b = try CircleMls.openInMemory()
+        let created = try a.formationCreate(
+            providerOrigin: origin, ownLabel: "Anna", otherLabels: ["Eva"], authorizationKey: creatorKey, now: h)
+        let slot = try XCTUnwrap(created.slots.first { !$0.own })
+        let q1 = try a.formationPairingQr(formationId: created.formationId, slotId: slot.slotId, now: h)
+        let scan = try b.formationScanInvitation(qrText: q1, authorizationKey: inviteeKey, now: h)
+        let challenge = try a.formationScanResponse(formationId: created.formationId, qrText: scan.responseQr, now: h)
+        let response = try b.formationReceive(envelope: XCTUnwrap(challenge.outbound.first), now: h + 1)
+        let confirm = try a.formationReceive(envelope: XCTUnwrap(response.outbound.first), now: h + 2)
+        _ = try b.formationReceive(envelope: XCTUnwrap(confirm.outbound.first), now: h + 3)
+        let acceptance = try b.formationConsent(formationId: scan.status.formationId, now: h + 4)
+        let attestation = try a.formationReceive(envelope: XCTUnwrap(acceptance.outbound.first), now: h + 5)
+        _ = try b.formationReceive(envelope: XCTUnwrap(attestation.outbound.first), now: h + 6)
+
+        let f = h + 600
+        let start = try a.formationFinalize(formationId: created.formationId, now: f)
+        XCTAssertEqual(start.status.stage, .finalizing)
+        XCTAssertEqual(start.status.finalizationExpiresAt, f + 86_400)
+        let offer = try b.formationReceive(envelope: XCTUnwrap(start.outbound.first), now: f + 10)
+        XCTAssertEqual(offer.status.stage, .offerSent)
+        let group = try a.formationReceive(envelope: XCTUnwrap(offer.outbound.first), now: f + 20)
+        XCTAssertEqual(group.status.stage, .groupEstablished)
+        XCTAssertEqual(group.outbound.count, 2)
+        let joined = try b.formationReceive(envelope: group.outbound[0], now: f + 30)
+        let complete = try b.formationReceive(envelope: group.outbound[1], now: f + 31)
+        XCTAssertEqual(complete.status.stage, .readinessComplete)
+        let done = try a.formationReceive(envelope: XCTUnwrap(joined.outbound.first), now: f + 40)
+        XCTAssertEqual(done.status.stage, .readinessComplete)
+        XCTAssertEqual(done.status.rosterCommitment, complete.status.rosterCommitment)
+        XCTAssertEqual(done.status.readinessCount, 2)
+
+        let circle = created.circleId
+        XCTAssertEqual(try a.status(circleId: circle).epoch, 1)
+        XCTAssertThrowsError(try a.prepareApplication(
+            circleId: circle, atHead: 0, messageId: messageID(1), plaintext: Data("x".utf8), intentRef: nil))
+        let activation = try a.formationActivation(formationId: created.formationId)
+        let body = try XCTUnwrap(activation.provisionBody)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(json.count, 10)
+        XCTAssertEqual(json["rosterCommitment"] as? String, activation.rosterCommitment)
+        let activated = try a.formationMarkActivated(
+            formationId: created.formationId, rosterCommitment: activation.rosterCommitment)
+        XCTAssertEqual(activated.stage, .activated)
+        _ = try a.prepareApplication(
+            circleId: circle, atHead: 0, messageId: messageID(1), plaintext: Data("x".utf8), intentRef: nil)
+    }
 }
 
 private extension Data {
