@@ -18,6 +18,18 @@ export MACOSX_DEPLOYMENT_TARGET=14.0
 
 [ "$(uname -s)" = "Darwin" ] || { echo "build-xcframework.sh requires macOS" >&2; exit 1; }
 
+# Build outside the checkout by default. rustc can fail to load freshly built
+# proc-macro crates (E0463 "can't find crate for `thiserror_impl`") when the
+# target directory is on an external exFAT/FAT volume, where macOS also adds
+# AppleDouble ._ files. An internal APFS cache directory avoids that.
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/Library/Caches/circle-sdk/cargo-target}"
+mkdir -p "$CARGO_TARGET_DIR"
+echo "cargo target dir: $CARGO_TARGET_DIR"
+
+# Remove AppleDouble files that an exFAT volume may have added to the checkout.
+strip_appledouble() { find "$1" -name '._*' -type f -delete 2>/dev/null || true; }
+strip_appledouble "$root"
+
 targets=(aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-apple-darwin x86_64-apple-darwin)
 rustup target add "${targets[@]}"
 for t in "${targets[@]}"; do
@@ -30,7 +42,7 @@ cargo build --locked --manifest-path "$crate/Cargo.toml"
 
 rm -rf "$out"
 mkdir -p "$out/lib/ios" "$out/lib/ios-sim" "$out/lib/macos" "$out/headers/circle_mlsFFI"
-lib() { echo "$crate/target/$1/release/libcircle_mls.a"; }
+lib() { echo "$CARGO_TARGET_DIR/$1/release/libcircle_mls.a"; }
 cp "$(lib aarch64-apple-ios)" "$out/lib/ios/"
 lipo -create "$(lib aarch64-apple-ios-sim)" "$(lib x86_64-apple-ios)" -output "$out/lib/ios-sim/libcircle_mls.a"
 lipo -create "$(lib aarch64-apple-darwin)" "$(lib x86_64-apple-darwin)" -output "$out/lib/macos/libcircle_mls.a"
@@ -46,8 +58,9 @@ xcodebuild -create-xcframework \
   -library "$out/lib/macos/libcircle_mls.a" -headers "$out/headers" \
   -output "$out/CircleMLSFFI.xcframework"
 cp "$crate/bindings/swift/circle_mls.swift" "$out/"
+strip_appledouble "$out"
 
-(cd "$out" && ditto -c -k --sequesterRsrc --keepParent CircleMLSFFI.xcframework CircleMLSFFI.xcframework.zip)
+(cd "$out" && ditto -c -k --norsrc --noextattr --keepParent CircleMLSFFI.xcframework CircleMLSFFI.xcframework.zip)
 echo "xcframework: $out/CircleMLSFFI.xcframework"
 echo "zip:         $out/CircleMLSFFI.xcframework.zip"
 echo "checksum:    $(swift package compute-checksum "$out/CircleMLSFFI.xcframework.zip")"

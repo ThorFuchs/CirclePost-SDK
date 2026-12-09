@@ -6,8 +6,9 @@ set -euo pipefail
 crate="$(cd "$(dirname "$0")/../rust/circle-mls" && pwd)"
 cargo build --locked --lib --manifest-path "$crate/Cargo.toml"
 # Link the static archive only: a shared library next to it would win.
-link="$crate/target/swift-link"
+target="${CARGO_TARGET_DIR:-$crate/target}"
+link="$target/swift-link"
 rm -rf "$link" && mkdir -p "$link"
-cp "$crate/target/debug/libcircle_mls.a" "$link/"
+cp "$target/debug/libcircle_mls.a" "$link/"
 cd "$crate/swift-smoke"
 swift test -Xlinker -L"$link"
