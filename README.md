@@ -19,7 +19,10 @@ Native SDK for accountless, local-first, end-to-end encrypted Circles on the Cir
 | `Sources/CircleSDK/Encoding` | Canonical base64url, 16-octet identifiers, `m1` message IDs, exact UInt64 decimals, strict bounded JSON parser, RFC 8785 JCS |
 | `Sources/CircleSDK/Model` | Strict response models for all success schemas (Capabilities with edition compatibility and offer pin, CircleStatus, LogHead, AppendReceipt, LogMessage, MessagePage, LeaveReceipt, AuthorizationKeyRotationStatus) and Problem |
 | `Tests/CircleSDKTests` | Tests against byte-exact specification fixtures (see `Fixtures/README.md`) |
-| `rust/circle-mls` | CDA-MLS-001 engine facade over OpenMLS; to be bound to Swift with UniFFI ([SDK-D01](docs/decisions/SDK-D01-mls-engine.md), accepted) |
+| `rust/circle-mls` | CDA-MLS-001 engine facade over OpenMLS 0.9.2 with transactional SQLite state ([SDK-D01](docs/decisions/SDK-D01-mls-engine.md), accepted); see its [README](rust/circle-mls/README.md) |
+| `rust/circle-mls/bindings/swift` | Committed UniFFI 0.33 Swift bindings (generated; CI fails if they drift from the Rust interface) |
+| `rust/circle-mls/swift-smoke` | Swift smoke test of the bindings against the static library |
+| `scripts/` | Wire-contract generator, bindings generator/check, Swift smoke runner, macOS XCFramework build |
 
 ## Build and test
 
@@ -31,6 +34,12 @@ swift test
 cargo test --manifest-path rust/circle-mls/Cargo.toml
 ```
 
+```bash
+scripts/circle-mls-swift-smoke.sh
+```
+
+On a Mac, `scripts/build-xcframework.sh` builds `build/xcframework/CircleMLSFFI.xcframework` (iOS device, iOS simulator and macOS; arm64 and x86_64) with its zip checksum.
+
 ## Verified so far
 
 - **Swift: 50/50 tests pass on Linux (Swift 6.4.3).** They include:
@@ -40,6 +49,14 @@ cargo test --manifest-path rust/circle-mls/Cargo.toml
   - discovery compatibility and request-consistency checks on receipts, pages and rotation status;
   - URLSession against a loopback server: redirect not followed, oversize body refused (declared and streamed), cookies neither stored nor sent, `Accept-Encoding: identity`.
 - **OpenMLS engine-fit spike: 6/6 tests pass.** They cover formation to epoch 1, the readiness exporter, exact AAD, staged commit with crash reload and own echo, a lost commit race, and no retained past-epoch secrets.
+- **`circle-mls` facade: 14/14 tests pass** (`tests/facade.rs`, clippy `-D warnings` clean). They cover:
+  - formation with bound roster, KeyPackage lifetime and Welcome checks, and rollback of failed formation;
+  - application records, own echo, delivery and the event queue;
+  - the single unresolved attempt and the reconciled-head rule;
+  - losing attempts and competing commits resolved by log order, and self-update merged on its own echo;
+  - sticky blocks on stale epochs, relabelled positions (AAD), forged metadata and framing;
+  - receipt checks, state surviving a reopen with a staged commit, and closure through erase.
+- **Swift bindings: 3/3 smoke tests pass on Linux.** They cover formation plus a message round trip, error mapping across the FFI, and a file-backed reopen with a staged self-update.
 
 This is local evidence only. It is not CDA conformance, not native-device evidence and not an independent review.
 
@@ -49,7 +66,7 @@ This is local evidence only. It is not CDA conformance, not native-device eviden
 |---|---|---|
 | S00 | Package, transport-independent CDA signing and encoding, MLS engine decision | done |
 | S01 | URLSession transport (no-store, no redirects, bounded bodies), response contract and error mapping, typed client for all 12 operations | done (Linux); Apple-device run pending |
-| S02 | `circle-mls` facade: formation, framed log records, ordered receive, staged commits; transactional SQLite storage; UniFFI XCFramework | next |
+| S02 | `circle-mls` facade: formation, framed log records, ordered receive, staged commits; transactional SQLite storage; UniFFI bindings and XCFramework script | done (Linux); XCFramework build and Apple-device run pending (needs a Mac) |
 | S03 | Asynchronous formation (CDA-FP-001): QR/OOB transfer, JCS commitments, activation | planned |
 | S04 | Two-endpoint Core/Pull interop against a local reference provider | planned |
 

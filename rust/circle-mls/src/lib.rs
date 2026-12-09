@@ -13,3 +13,5 @@ mod types;
 pub use circle::CircleMls;
 pub use error::{CircleMlsError, Result};
 pub use types::*;
+
+uniffi::setup_scaffolding!();

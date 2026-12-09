@@ -1,0 +1,53 @@
+# circle-mls
+
+The CDA-MLS-001 engine facade of the Circle SDK. It wraps OpenMLS 0.9.2 (ciphersuite `0x0001`) and keeps all MLS and log state for any number of Circles in one SQLite database. The engine choice is recorded in [SDK-D01](../../docs/decisions/SDK-D01-mls-engine.md).
+
+## Contract
+
+- **Transactions.** Every operation runs in one `IMMEDIATE` SQLite transaction. The MLS provider snapshot, cursor, epoch, outbox, attempt record and event queue commit together or not at all. An error changes nothing. A blocked Circle stores only the block reason.
+- **Formation.**
+  - `begin_formation` returns the signature key for the roster.
+  - `create_key_package` makes the one KeyPackage, with a lifetime of at most 86 400 s.
+  - `create_group` / `join_group` check the pinned roster (MemberID as BasicCredential, signature key) and reach epoch 1.
+  - `readiness_exporter` derives the readiness value (`CIR/async/1/readiness`).
+- **Send.**
+  - `prepare_application` / `prepare_self_update` require the cursor to be at the head the caller states. They allow one unresolved attempt per Circle.
+  - The prepared record is durable before it is returned. A self-update is a staged commit with an empty proposal list and an UpdatePath.
+  - `record_receipt` checks the provider's Append receipt against the record.
+- **Receive.**
+  - `receive` takes log entries strictly in order. It checks framing (exactly one `PrivateMessage`), epoch, sender, and the log AAD `["CDA/1/MLS-log",origin,circleID,memberID,messageID,atHead]`.
+  - It merges staged commits on their own echo and peer commits on receipt.
+  - A slot taken by another record resolves the unresolved attempt as not accepted.
+  - Any violation blocks the Circle permanently (`ReceiveOutcome::Blocked`).
+- **Events.** Received plaintext stays queued until `acknowledge_events`.
+- **Closure.** `mark_closed` and `erase`.
+
+## Swift bindings
+
+The crate exports its API with UniFFI 0.33 (`#[uniffi::export]`). The generated Swift bindings are committed in `bindings/swift` (`circle_mls.swift`, `circle_mlsFFI.h`, `circle_mlsFFI.modulemap`).
+
+```bash
+cargo build --manifest-path rust/circle-mls/Cargo.toml
+```
+
+```bash
+scripts/circle-mls-bindings.sh          # regenerate
+```
+
+```bash
+scripts/circle-mls-bindings.sh --check  # CI: committed bindings match the interface
+```
+
+```bash
+scripts/circle-mls-swift-smoke.sh       # Swift smoke tests against the static library
+```
+
+```bash
+scripts/build-xcframework.sh            # macOS only: CircleMLSFFI.xcframework + zip checksum
+```
+
+The XCFramework holds static libraries for `aarch64-apple-ios`, the iOS simulator (`arm64` + `x86_64`) and macOS (`arm64` + `x86_64`). Deployment targets are iOS 17 and macOS 14, matching `Package.swift`. Wiring it into the `CircleSDK` package as a `binaryTarget` comes once a Mac build exists.
+
+## Evidence
+
+The evidence is the 14 facade tests (`tests/facade.rs`), the 6 OpenMLS spike tests (`tests/openmls_profile_spike.rs`) and the 3 Swift smoke tests, all on Linux. This is local engine evidence only. It is not CDA conformance, interop or native-device evidence.
