@@ -33,9 +33,9 @@ The `formation` module holds the byte-exact building blocks of `cda-formation-as
 | `keys` | Strict Ed25519 key and signature admission (subgroup, small order, canonical R, S < L, `verify_strict`), X25519 admission (canonical u < p, no high bit, no low-order point), per-attempt formation signer |
 | `qr` | `CIR1:` texts for `pair-qr-init` and `pair-qr-response` with closed shapes; Q1 link, credential, pair and transcript commitments |
 | `envelope` | `cir-oob-v1`: HPKE Base X25519/HKDF-SHA256/AES-128-GCM with exact info and empty AAD; closed transfer shape for the ten kinds; signer, manifest and time verification |
-
 | `records` | Closed shapes of the manifest and the six signed record types; label rules; H window |
 | `pairing` | The pairing and binding state machine for both roles (crate-internal) |
+| `finalize` | Finalization up to G03: FStart, offers, selection lock and initial group, T/C/R from engine state, readiness (crate-internal) |
 
 ### Pairing API (UniFFI)
 
@@ -49,9 +49,23 @@ The `formation` module holds the byte-exact building blocks of `cda-formation-as
 | Invitee | `formation_consent` | The person's explicit consent; returns the acceptance |
 | Both | `formation_retransmit`, `formation_stop`, `formation_status` | Exact cached retries, sticky stop, progress for the UI |
 
+### Finalization API (UniFFI)
+
+| Role | Call | Result |
+|---|---|---|
+| Creator | `formation_finalize` | Fixes the one FStart at F = now (all slots bound); one finalization-start envelope per noncreator. E = F + 86400 |
+| Invitee | `formation_receive` (finalization-start) | Verifies B completely and FStart, creates the one KeyPackage (lifetime now..E) and the signed offer |
+| Creator | `formation_receive` (keypackage-offer) | Verifies each offer and its KeyPackage at admission. The last offer locks the selection, creates the group at epoch 1 and returns initial-group plus the own readiness for every noncreator |
+| Invitee | `formation_receive` (initial-group) | Verifies the selection with its own exact offer, joins through the Welcome, derives T, C and R itself (a differing claim halts) and returns its readiness for every other member |
+| Both | `formation_receive` (readiness) | Verifies one original ready statement, directly or relayed, including the recomputed exporter witness. Readiness before the group is rejected without allocation and must be delivered again |
+| Both | `formation_activation` | After G03: R, C, F, E and, on the creator, the exact JCS bytes of the ten-field CDA provision body |
+| Both | `formation_mark_activated` | Records the provider's activation of exactly R. Until then `prepare_application` refuses application records |
+
+Engine work (KeyPackage, group creation, Welcome, exporter) runs in the same SQLite transaction as the formation state. If E passes without the complete readiness set, the attempt stops.
+
 Every call is one IMMEDIATE transaction: state, replay facts (envelope ID, digest, semantic key, cached response) and prepared envelopes are durable before the call returns. The app passes a trusted UTC `now`; a regressing clock fails closed.
 
-The tests in `tests/formation.rs` port the F02A and F02B recipes of `cda-f1` and compare every frozen value; the copied vectors are in `tests/fixtures/formation`.
+`tests/pairing.rs` and `tests/finalization.rs` run real devices end to end (2, 3 and 8 members up to G03); `src/formation_api_tests.rs` sends authentic but deviating transfers signed with real device keys. The tests in `tests/formation.rs` port the F02A and F02B recipes of `cda-f1` and compare every frozen value; the copied vectors are in `tests/fixtures/formation`.
 
 ## Swift bindings
 

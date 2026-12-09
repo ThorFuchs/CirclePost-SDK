@@ -9,6 +9,7 @@
 
 pub mod commitment;
 pub mod envelope;
+pub(crate) mod finalize;
 pub mod jcs;
 pub mod keys;
 pub(crate) mod pairing;

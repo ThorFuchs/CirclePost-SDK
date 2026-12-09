@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 
 use super::commitment::{commit, ACCEPTANCE, BOUND_ROSTER, INTENDED_MANIFEST, INVITATION, TRANSFER};
 use super::envelope::{self, Recipient, Scope};
+use super::finalize::{Engine, Finalization, Step};
 use super::jcs::{canonical, parse_exact};
 use super::keys::{admit_ed25519_public, random_bytes, x25519_public, FormationSigner};
 use super::qr::{self, QrKind};
@@ -107,6 +108,9 @@ pub(crate) struct FormationState {
     pub stopped: Option<String>,
     pub slots: Vec<CreatorSlot>,
     pub invitee: Option<InviteeSession>,
+    /// Finalization state once FStart is fixed (creator) or admitted.
+    #[serde(default)]
+    pub finalization: Option<Finalization>,
 }
 
 /// Effect of one admitted input or local action.
@@ -171,6 +175,10 @@ impl FormationState {
             return Err(not_permitted("trusted clock regressed; formation fails closed"));
         }
         self.clock = now;
+        // No readiness set by E: the attempt has failed (§4).
+        if self.stopped.is_none() && !self.readiness_complete() && self.finalization.as_ref().is_some_and(|f| now >= f.e()) {
+            self.stopped = Some("finalization deadline passed without the complete readiness set".into());
+        }
         Ok(())
     }
 
@@ -190,7 +198,7 @@ impl FormationState {
     }
 
     /// One signed transfer sealed to `recipient_key`, as exact envelope bytes.
-    fn emit(&self, kind: &str, payload: Value, recipient: &str, recipient_key: &str, expires_at: u64, now: u64) -> Result<(Value, Vec<u8>)> {
+    pub(crate) fn emit(&self, kind: &str, payload: Value, recipient: &str, recipient_key: &str, expires_at: u64, now: u64) -> Result<(Value, Vec<u8>)> {
         let key = decode_b64url(recipient_key, 32)?;
         let body = json!({
             "type": "transfer",
@@ -255,6 +263,7 @@ pub(crate) fn create(c: NewCreator) -> Result<FormationState> {
         stopped: None,
         slots: vec![],
         invitee: None,
+        finalization: None,
     };
     check_distinct_keys(&[&state.authorization_key["publicKey"], &json!(state.mls_signature_key), &json!(state.own_formation_key()?)])?;
     let own_slot = random_id()?;
@@ -577,6 +586,7 @@ pub(crate) fn scan_invitation(n: NewInvitee) -> Result<(FormationState, String)>
         stopped: None,
         slots: vec![],
         invitee: None,
+        finalization: None,
     };
     if state.member_id == q1["creatorMemberID"] {
         return Err(formation_error("MemberID collision with the creator"));
@@ -678,6 +688,11 @@ impl FormationState {
                 }
             }
         }
+        if let Some(f) = &self.finalization {
+            if now < f.e() {
+                out.extend(f.outbound.iter().map(|e| e.as_bytes().to_vec()));
+            }
+        }
         out
     }
 }
@@ -694,13 +709,25 @@ pub(crate) fn receive(
     seen: &SeenLookup,
     semantic_seen: &dyn Fn(&str) -> Result<bool>,
     admitted: u64,
+    engine: &mut dyn Engine,
 ) -> Result<(Output, Option<InputFact>)> {
     let secret = state.recipient_secret()?;
     let record = envelope::open(bytes, &state.scope(), &Recipient { member_id: &state.member_id, private_key: &secret })?;
     let body = record["body"].clone();
     let signer = body["signerMemberID"].as_str().expect("checked").to_string();
-    let (signer_key, q1, started_at) = state.expected_signer(&signer)?;
-    super::keys::verify_record(&record, &decode_b64url(&signer_key, 32)?)?;
+    let kind = body["kind"].as_str().expect("checked").to_string();
+    let finalization = FINALIZATION_KINDS.contains(&kind.as_str());
+    // Pairing kinds: the pinned direct counterpart. Finalization kinds: the
+    // manifest creator key or a member key from the verified B.
+    let pairing = if finalization {
+        let key = state.finalization_signer(&kind, &signer)?;
+        super::keys::verify_record(&record, &decode_b64url(&key, 32)?)?;
+        None
+    } else {
+        let (key, q1, started_at) = state.expected_signer(&signer)?;
+        super::keys::verify_record(&record, &decode_b64url(&key, 32)?)?;
+        Some((q1, started_at))
+    };
 
     // Replay custody: exact duplicate, authenticated conflict, or new.
     let envelope_id = body["envelopeID"].as_str().expect("checked").to_string();
@@ -715,14 +742,38 @@ pub(crate) fn receive(
         return Ok((Output { disposition: Disposition::Duplicate, outbound }, None));
     }
     state.check_live()?;
-    let kind = body["kind"].as_str().expect("checked").to_string();
-    let semantic_key = format!("pair/{}/{}/{}", q1["sessionID"].as_str().unwrap_or_default(), kind, signer);
+    let semantic_key = match &pairing {
+        Some((q1, _)) => format!("pair/{}/{}/{}", q1["sessionID"].as_str().unwrap_or_default(), kind, signer),
+        // Finalization semantics (one offer, one ready per member, one
+        // group) are enforced on the state itself.
+        None => format!("final/{kind}/{signer}/{envelope_id}"),
+    };
     if semantic_seen(&semantic_key)? {
         return Err(not_permitted("a different envelope for this step was already admitted"));
     }
     if admitted >= MAX_ADMITTED_ENVELOPES {
         return Err(not_permitted("admitted envelope budget exhausted"));
     }
+
+    let Some((q1, started_at)) = pairing else {
+        let step = state.on_finalization(&record, now, engine)?;
+        let (disposition, outbound) = match step {
+            Step::Out(out) => (Disposition::Accepted, out),
+            Step::Same => (Disposition::Duplicate, vec![]),
+            Step::Conflict(reason) => {
+                state.stopped = Some(format!("conflict: {reason}"));
+                return Ok((Output { disposition: Disposition::Conflict, outbound: vec![] }, None));
+            }
+        };
+        let fact = InputFact {
+            envelope_id,
+            digest,
+            semantic_key,
+            response: outbound.iter().map(|b| String::from_utf8(b.clone()).expect("JSON")).collect(),
+            response_expires: state.fin()?.e(),
+        };
+        return Ok((Output { disposition, outbound }, Some(fact)));
+    };
 
     // Fresh direct transfer time (§3.2.1).
     session_fresh(&q1, started_at, now)?;
@@ -748,6 +799,10 @@ pub(crate) fn receive(
     };
     Ok((Output::accepted(outbound), Some(fact)))
 }
+
+/// Transfer kinds of the finalization phase (§5.2). `abort` is not emitted
+/// or admitted by this core yet.
+const FINALIZATION_KINDS: [&str; 4] = ["finalization-start", "keypackage-offer", "initial-group", "readiness"];
 
 impl FormationState {
     /// (pinned formation key, Q1, local session start) of an authorized

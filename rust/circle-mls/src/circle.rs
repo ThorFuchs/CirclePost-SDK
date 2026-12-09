@@ -186,6 +186,9 @@ impl CircleMls {
         if l.row.phase != Phase::Active {
             return Err(not_permitted("sending requires an active, unclosed Circle"));
         }
+        if store::formation_awaiting_activation(tx, &l.row.circle_id)? {
+            return Err(not_permitted("formation not yet activated: no application records before CDA activation"));
+        }
         if let Some(b) = &l.row.blocked {
             return Err(not_permitted(format!("blocked: {b}")));
         }
@@ -391,6 +394,165 @@ impl CircleMls {
         Ok(Ok(outcome))
     }
 
+    pub(crate) fn create_key_package_tx(tx: &Transaction, circle_id: &str, not_before: u64, not_after: u64) -> Result<Vec<u8>> {
+        if not_after <= not_before || not_after - not_before > MAX_KEY_PACKAGE_LIFETIME {
+            return Err(CircleMlsError::InvalidInput("KeyPackage lifetime must be 1..86400 seconds".into()));
+        }
+        let mut l = Self::load(tx, circle_id)?;
+        if l.row.phase != Phase::Forming || l.row.key_package_issued {
+            return Err(not_permitted("one KeyPackage per attempt, before formation"));
+        }
+        let bundle = KeyPackage::builder()
+            .key_package_lifetime(Lifetime::init(not_before, not_after))
+            .build(SUITE, &l.provider, &l.signer()?, l.credential()?)
+            .map_err(engine)?;
+        let bytes = MlsMessageOut::from(bundle.key_package().clone()).to_bytes().map_err(engine)?;
+        l.row.key_package_issued = true;
+        l.persist(tx)?;
+        Ok(bytes)
+    }
+
+    /// Framing, signature, suite, last-resort and lifetime checks of one
+    /// complete KeyPackage MLSMessage; returns it with its MemberID.
+    fn admit_key_package(l: &Loaded, bytes: &[u8], max_not_after: Option<u64>) -> Result<(KeyPackage, String)> {
+        if mls_header(bytes) != Some((MLS10, WIRE_KEY_PACKAGE)) {
+            return Err(formation("not an mls10 mls_key_package"));
+        }
+        let msg = MlsMessageIn::tls_deserialize_exact(bytes).map_err(|_| formation("KeyPackage framing"))?;
+        let MlsMessageBodyIn::KeyPackage(kp_in) = msg.extract() else {
+            return Err(formation("not a KeyPackage"));
+        };
+        let kp = kp_in
+            .validate(l.provider.crypto(), ProtocolVersion::Mls10)
+            .map_err(|e| formation(format!("KeyPackage invalid: {e:?}")))?;
+        if kp.ciphersuite() != SUITE {
+            return Err(formation("KeyPackage ciphersuite"));
+        }
+        if kp.last_resort() {
+            return Err(formation("last-resort KeyPackage"));
+        }
+        let life = kp.life_time();
+        if life.not_after().saturating_sub(life.not_before()) > MAX_KEY_PACKAGE_LIFETIME {
+            return Err(formation("KeyPackage lifetime exceeds 86400 seconds"));
+        }
+        if max_not_after.is_some_and(|limit| life.not_after() > limit) {
+            return Err(formation("KeyPackage lifetime ends after the finalization deadline"));
+        }
+        let basic = BasicCredential::try_from(kp.leaf_node().credential().clone()).map_err(|_| formation("KeyPackage credential is not basic"))?;
+        let member = encode_b64url(basic.identity());
+        Ok((kp, member))
+    }
+
+    /// Creator, at offer admission: the KeyPackage is admissible, ends by
+    /// `max_not_after` and belongs to exactly `member_id` with the bound MLS
+    /// signature key.
+    pub(crate) fn check_key_package_tx(tx: &Transaction, circle_id: &str, bytes: &[u8], member_id: &str, signature_key: &[u8], max_not_after: u64) -> Result<()> {
+        let l = Self::load(tx, circle_id)?;
+        let (kp, member) = Self::admit_key_package(&l, bytes, Some(max_not_after))?;
+        if member != member_id || kp.leaf_node().signature_key().as_slice() != signature_key {
+            return Err(formation("KeyPackage is not the offering member's bound identity"));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn create_group_tx(tx: &Transaction, circle_id: &str, roster: Vec<RosterEntry>, key_packages: Vec<Vec<u8>>, max_not_after: Option<u64>) -> Result<FormationResult> {
+        let mut l = Self::load(tx, circle_id)?;
+        if l.row.phase != Phase::Forming || l.row.key_package_issued {
+            return Err(not_permitted("creator formation requires a fresh attempt"));
+        }
+        check_roster(&roster, &l.row.member_id, &l.row.signature_key)?;
+        if key_packages.len() != roster.len() - 1 {
+            return Err(formation("exactly one KeyPackage per noncreator"));
+        }
+        let mut covered = BTreeSet::new();
+        let mut kps = Vec::new();
+        for bytes in &key_packages {
+            let (kp, member) = Self::admit_key_package(&l, bytes, max_not_after)?;
+            let entry = roster
+                .iter()
+                .find(|e| e.member_id == member && e.member_id != l.row.member_id)
+                .ok_or_else(|| formation("KeyPackage identity is not a noncreator roster member"))?;
+            if kp.leaf_node().signature_key().as_slice() != entry.signature_key.as_slice() {
+                return Err(formation("KeyPackage signature key differs from the bound key"));
+            }
+            if !covered.insert(member) {
+                return Err(formation("two KeyPackages for one member"));
+            }
+            kps.push(kp);
+        }
+
+        let signer = l.signer()?;
+        let mut group = MlsGroup::new_with_group_id(
+            &l.provider,
+            &signer,
+            &create_config(),
+            GroupId::from_slice(&identifier(circle_id)?),
+            l.credential()?,
+        )
+        .map_err(engine)?;
+        if group.epoch().as_u64() != 0 {
+            return Err(formation("creator must start at epoch 0"));
+        }
+        let bundle = group
+            .commit_builder()
+            .propose_adds(kps)
+            .force_self_update(true)
+            .load_psks(l.provider.storage())
+            .map_err(engine)?
+            .build(l.provider.rand(), l.provider.crypto(), &signer, |_| true)
+            .map_err(engine)?
+            .stage_commit(&l.provider)
+            .map_err(engine)?;
+        if group.pending_commit().and_then(|c| c.update_path_leaf_node()).is_none() {
+            return Err(formation("initial Add Commit lacks an UpdatePath"));
+        }
+        let welcome = bundle
+            .to_welcome_msg()
+            .ok_or_else(|| formation("no Welcome"))?
+            .to_bytes()
+            .map_err(engine)?;
+        group.merge_pending_commit(&l.provider).map_err(engine)?;
+        let mut result = verify_formed(&group, &l.row, &roster)?;
+        result.welcome = Some(welcome);
+        l.row.phase = Phase::Active;
+        l.row.roster = Some(roster);
+        l.row.epoch = 1;
+        l.persist(tx)?;
+        Ok(result)
+    }
+
+    pub(crate) fn join_group_tx(tx: &Transaction, circle_id: &str, roster: Vec<RosterEntry>, welcome: Vec<u8>) -> Result<FormationResult> {
+        let mut l = Self::load(tx, circle_id)?;
+        if l.row.phase != Phase::Forming || !l.row.key_package_issued {
+            return Err(not_permitted("join requires this attempt's KeyPackage"));
+        }
+        check_roster(&roster, &l.row.member_id, &l.row.signature_key)?;
+        if mls_header(&welcome) != Some((MLS10, WIRE_WELCOME)) {
+            return Err(formation("not an mls10 mls_welcome"));
+        }
+        let msg = MlsMessageIn::tls_deserialize_exact(welcome.as_slice()).map_err(|_| formation("Welcome framing"))?;
+        let MlsMessageBodyIn::Welcome(w) = msg.extract() else {
+            return Err(formation("not a Welcome"));
+        };
+        let group = StagedWelcome::new_from_welcome(&l.provider, &join_config(), w, None)
+            .map_err(|e| formation(format!("Welcome rejected: {e:?}")))?
+            .into_group(&l.provider)
+            .map_err(engine)?;
+        let result = verify_formed(&group, &l.row, &roster)?;
+        l.row.phase = Phase::Active;
+        l.row.roster = Some(roster);
+        l.row.epoch = 1;
+        l.persist(tx)?;
+        Ok(result)
+    }
+
+    pub(crate) fn readiness_exporter_tx(tx: &Transaction, circle_id: &str, context: Vec<u8>) -> Result<Vec<u8>> {
+        let l = Self::load(tx, circle_id)?;
+        if l.row.phase != Phase::Active {
+            return Err(not_permitted("readiness requires a formed group"));
+        }
+        l.group()?.export_secret(l.provider.crypto(), READINESS_LABEL, &context, 32).map_err(engine)
+    }
 }
 
 #[uniffi::export]
@@ -430,158 +592,27 @@ impl CircleMls {
     /// attempt, as a complete TLS MLSMessage (mls_key_package). The lifetime
     /// is exactly `not_before..not_after` (UTC seconds, at most 86400).
     pub fn create_key_package(&self, circle_id: &str, not_before: u64, not_after: u64) -> Result<Vec<u8>> {
-        if not_after <= not_before || not_after - not_before > MAX_KEY_PACKAGE_LIFETIME {
-            return Err(CircleMlsError::InvalidInput("KeyPackage lifetime must be 1..86400 seconds".into()));
-        }
-        self.with_tx(|tx| {
-            let mut l = Self::load(tx, circle_id)?;
-            if l.row.phase != Phase::Forming || l.row.key_package_issued {
-                return Err(not_permitted("one KeyPackage per attempt, before formation"));
-            }
-            let bundle = KeyPackage::builder()
-                .key_package_lifetime(Lifetime::init(not_before, not_after))
-                .build(SUITE, &l.provider, &l.signer()?, l.credential()?)
-                .map_err(engine)?;
-            let bytes = MlsMessageOut::from(bundle.key_package().clone()).to_bytes().map_err(engine)?;
-            l.row.key_package_issued = true;
-            l.persist(tx)?;
-            Ok(bytes)
-        })
+        self.with_tx(|tx| Self::create_key_package_tx(tx, circle_id, not_before, not_after))
     }
 
     /// Creator: verifies every noncreator KeyPackage against the pinned
     /// roster, creates epoch 0 and the single Add Commit with populated
     /// UpdatePath, merges to epoch 1 and returns the Welcome.
     pub fn create_group(&self, circle_id: &str, roster: Vec<RosterEntry>, key_packages: Vec<Vec<u8>>) -> Result<FormationResult> {
-        self.with_tx(|tx| {
-            let mut l = Self::load(tx, circle_id)?;
-            if l.row.phase != Phase::Forming || l.row.key_package_issued {
-                return Err(not_permitted("creator formation requires a fresh attempt"));
-            }
-            check_roster(&roster, &l.row.member_id, &l.row.signature_key)?;
-            if key_packages.len() != roster.len() - 1 {
-                return Err(formation("exactly one KeyPackage per noncreator"));
-            }
-            let mut covered = BTreeSet::new();
-            let mut kps = Vec::new();
-            for bytes in &key_packages {
-                if mls_header(bytes) != Some((MLS10, WIRE_KEY_PACKAGE)) {
-                    return Err(formation("not an mls10 mls_key_package"));
-                }
-                let msg = MlsMessageIn::tls_deserialize_exact(bytes.as_slice()).map_err(|_| formation("KeyPackage framing"))?;
-                let MlsMessageBodyIn::KeyPackage(kp_in) = msg.extract() else {
-                    return Err(formation("not a KeyPackage"));
-                };
-                let kp = kp_in
-                    .validate(l.provider.crypto(), ProtocolVersion::Mls10)
-                    .map_err(|e| formation(format!("KeyPackage invalid: {e:?}")))?;
-                if kp.ciphersuite() != SUITE {
-                    return Err(formation("KeyPackage ciphersuite"));
-                }
-                if kp.last_resort() {
-                    return Err(formation("last-resort KeyPackage"));
-                }
-                let life = kp.life_time();
-                if life.not_after().saturating_sub(life.not_before()) > MAX_KEY_PACKAGE_LIFETIME {
-                    return Err(formation("KeyPackage lifetime exceeds 86400 seconds"));
-                }
-                let basic = BasicCredential::try_from(kp.leaf_node().credential().clone())
-                    .map_err(|_| formation("KeyPackage credential is not basic"))?;
-                let member = encode_b64url(basic.identity());
-                let entry = roster
-                    .iter()
-                    .find(|e| e.member_id == member && e.member_id != l.row.member_id)
-                    .ok_or_else(|| formation("KeyPackage identity is not a noncreator roster member"))?;
-                if kp.leaf_node().signature_key().as_slice() != entry.signature_key.as_slice() {
-                    return Err(formation("KeyPackage signature key differs from the bound key"));
-                }
-                if !covered.insert(member) {
-                    return Err(formation("two KeyPackages for one member"));
-                }
-                kps.push(kp);
-            }
-
-            let signer = l.signer()?;
-            let mut group = MlsGroup::new_with_group_id(
-                &l.provider,
-                &signer,
-                &create_config(),
-                GroupId::from_slice(&identifier(circle_id)?),
-                l.credential()?,
-            )
-            .map_err(engine)?;
-            if group.epoch().as_u64() != 0 {
-                return Err(formation("creator must start at epoch 0"));
-            }
-            let bundle = group
-                .commit_builder()
-                .propose_adds(kps)
-                .force_self_update(true)
-                .load_psks(l.provider.storage())
-                .map_err(engine)?
-                .build(l.provider.rand(), l.provider.crypto(), &signer, |_| true)
-                .map_err(engine)?
-                .stage_commit(&l.provider)
-                .map_err(engine)?;
-            if group.pending_commit().and_then(|c| c.update_path_leaf_node()).is_none() {
-                return Err(formation("initial Add Commit lacks an UpdatePath"));
-            }
-            let welcome = bundle
-                .to_welcome_msg()
-                .ok_or_else(|| formation("no Welcome"))?
-                .to_bytes()
-                .map_err(engine)?;
-            group.merge_pending_commit(&l.provider).map_err(engine)?;
-            let mut result = verify_formed(&group, &l.row, &roster)?;
-            result.welcome = Some(welcome);
-            l.row.phase = Phase::Active;
-            l.row.roster = Some(roster);
-            l.row.epoch = 1;
-            l.persist(tx)?;
-            Ok(result)
-        })
+        self.with_tx(|tx| Self::create_group_tx(tx, circle_id, roster, key_packages, None))
     }
 
     /// Noncreator: consumes the Welcome with embedded ratchet_tree and verifies
     /// epoch 1 against the locally pinned roster. One-use: the KeyPackage
     /// private material is consumed by the engine.
     pub fn join_group(&self, circle_id: &str, roster: Vec<RosterEntry>, welcome: Vec<u8>) -> Result<FormationResult> {
-        self.with_tx(|tx| {
-            let mut l = Self::load(tx, circle_id)?;
-            if l.row.phase != Phase::Forming || !l.row.key_package_issued {
-                return Err(not_permitted("join requires this attempt's KeyPackage"));
-            }
-            check_roster(&roster, &l.row.member_id, &l.row.signature_key)?;
-            if mls_header(&welcome) != Some((MLS10, WIRE_WELCOME)) {
-                return Err(formation("not an mls10 mls_welcome"));
-            }
-            let msg = MlsMessageIn::tls_deserialize_exact(welcome.as_slice()).map_err(|_| formation("Welcome framing"))?;
-            let MlsMessageBodyIn::Welcome(w) = msg.extract() else {
-                return Err(formation("not a Welcome"));
-            };
-            let group = StagedWelcome::new_from_welcome(&l.provider, &join_config(), w, None)
-                .map_err(|e| formation(format!("Welcome rejected: {e:?}")))?
-                .into_group(&l.provider)
-                .map_err(engine)?;
-            let result = verify_formed(&group, &l.row, &roster)?;
-            l.row.phase = Phase::Active;
-            l.row.roster = Some(roster);
-            l.row.epoch = 1;
-            l.persist(tx)?;
-            Ok(result)
-        })
+        self.with_tx(|tx| Self::join_group_tx(tx, circle_id, roster, welcome))
     }
 
     /// Purpose-bound readiness exporter (CDA-FP-001 §5.4.1). Does not consume
     /// message generations and changes no durable state.
     pub fn readiness_exporter(&self, circle_id: &str, context: Vec<u8>) -> Result<Vec<u8>> {
-        self.with_tx(|tx| {
-            let l = Self::load(tx, circle_id)?;
-            if l.row.phase != Phase::Active {
-                return Err(not_permitted("readiness requires a formed group"));
-            }
-            l.group()?.export_secret(l.provider.crypto(), READINESS_LABEL, &context, 32).map_err(engine)
-        })
+        self.with_tx(|tx| Self::readiness_exporter_tx(tx, circle_id, context))
     }
 
     // MARK: Sending (CDA-MLS-001 §3, §4, §6, §9)

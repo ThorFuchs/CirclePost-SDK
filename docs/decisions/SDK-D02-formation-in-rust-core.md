@@ -64,19 +64,33 @@ The pairing and binding state machine of CDA-FP-001 §3 and §5.3.1 is in `src/f
 
 Swift: `testAsynchronousPairingAcrossFFI` in the smoke package covers a complete pairing and a duplicate across the FFI. The package passes 4/4 on Linux.
 
+## Evidence (S03c, 2026-12-09, Linux x86_64): finalization to G03
+
+Finalization (CDA-FP-001 §3.2, §4, §5.2, §5.4) is in `src/formation/finalize.rs`; the UniFFI calls `formation_finalize`, `formation_activation` and `formation_mark_activated` are in `src/formation_api.rs`. KeyPackage creation, group creation, the Welcome join and the readiness exporter run in the same SQLite transaction as the formation state. The offer and its private KeyPackage state, the selection lock and the group, and the consumed Welcome and the own readiness statement therefore commit together or not at all.
+
+The transcript T, the descriptor D and the ready body use exactly the field sets of the F02A recipe that `tests/formation.rs` checks against the frozen vectors. The group context digest, Welcome digest and epoch authenticator come from the real engine state. Every device derives C and R itself.
+
+`tests/finalization.rs` has 8 tests and `src/formation_api_tests.rs` has 8. All pass. Clippy with `-D warnings` is clean. The full suite passes with `--locked`: 8 unit, 14 facade, 8 finalization, 12 formation, 6 spike and 18 pairing tests.
+
+| Area | Tests |
+|---|---|
+| Full runs | 2, 3 and 8 members, from pairing to G03 on every device: one R and one C everywhere, epoch 1, every slot bound, `readiness_count` = n. Real time is used because OpenMLS checks KeyPackage lifetimes against the system clock. |
+| Activation gate | No application record before activation. `formation_activation` gives F, E, R, C and, on the creator only, the exact JCS provision body (10 fields). Marking activation with another value than R is refused. After activation the creator may send; a device that has not marked activation still may not. |
+| Order and custody | There is never a second FStart. With one offer of two, the selection stays open and activation is refused. Exact duplicates return the cached offer, or the initial-group and readiness bundle. Retransmit returns the exact prepared envelopes. A replayed Welcome is only a duplicate. Readiness before the group is rejected without allocation and admitted later. Reopen from a file database at Finalizing and at G03. |
+| Creator negatives | Offers are rejected for: a wrong F0, a wrong digest, revision 2, offered before F, a transfer expiry other than E, or a package that is not the offered one. Rejection allocates nothing, and the genuine offer still completes. An identical offer in a new envelope is a duplicate; a second different offer is a sticky conflict halt. Another member's KeyPackage and a KeyPackage ending after E are refused at offer admission: nothing is stored and no group is created. |
+| Invitee negatives | FStart is rejected for: E ≠ F + 86400, a bound roster that does not match its commitment, or F before H. A damaged Welcome is rejected without allocation, and the genuine group is still admitted afterwards. A selection without the invitee's own exact offer is rejected. A wrong R claim next to a valid Welcome is a sticky conflict halt. |
+| Readiness | A ready statement relayed by another bound member is counted. The same statement directly is a duplicate. A wrong exporter witness is a conflict halt. A ready claiming another member's slot is rejected. |
+
+Swift: `testFinalizationToReadinessAndActivationAcrossFFI` runs pairing, FStart, offer, group, readiness, activation and the first application record across the FFI. The smoke package passes 5/5 on Linux.
+
 ## Not covered yet (NOT_RUN)
 
-- Finalization:
-  - FStart and the finalization-start transfer;
-  - the KeyPackage offer;
-  - selection lock and initial-group;
-  - transcript T, C and R from real engine state;
-  - readiness and G03, activation and the provider calls.
+- CDA activation itself: the Swift provider call with the provision body and the verification of the provider's answer (S03d). `formation_mark_activated` currently relies on the app calling it only after the provider's verified confirmation.
 - Advisory abort transfers (§5.2.1).
 - The local monotonic pairing timer. The core measures the 1800 s bound on the nonregressing trusted clock that the app passes in. A native monotonic timer remains an app-side qualification item.
-- Erasing temporary formation keys after the attempt ends.
-- Camera/QR UX, macOS/iOS runs of the new API, and iPhone device runs.
-- Independent cryptographic review and cross-implementation interop.
+- Erasing temporary formation keys and KeyPackage private state after the attempt ends or fails.
+- Camera/QR UX, macOS/iOS runs of the new API (the XCFramework must be rebuilt), and iPhone device runs.
+- Independent cryptographic review and cross-implementation interop. No conformance claim is made.
 
 ## Consequences
 

@@ -412,3 +412,14 @@ pub(crate) fn insert_formation_input(
     )?;
     Ok(())
 }
+
+/// True when the Circle was formed through CDA-FP-001 and the attempt has not
+/// recorded activation: no application or self-update records before then.
+pub(crate) fn formation_awaiting_activation(tx: &Transaction, circle_id: &str) -> Result<bool> {
+    let state: Option<String> = tx
+        .query_row("SELECT state FROM formation WHERE circle_id = ?1", params![circle_id], |r| r.get(0))
+        .optional()?;
+    let Some(state) = state else { return Ok(false) };
+    let value: serde_json::Value = serde_json::from_str(&state).map_err(|e| CircleMlsError::Storage(e.to_string()))?;
+    Ok(value["finalization"]["activated"] != serde_json::Value::Bool(true))
+}
