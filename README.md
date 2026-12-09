@@ -18,7 +18,7 @@ Native SDK for accountless, local-first, end-to-end encrypted Circles on the Cir
 | `Sources/CircleSDK/Encoding` | Canonical base64url, 16-octet identifiers, `m1` message IDs, exact UInt64 decimals, strict bounded JSON parser, RFC 8785 JCS |
 | `Sources/CircleSDK/Model` | Strict response models (LogHead, AppendReceipt, LogMessage, MessagePage, LeaveReceipt, Problem) |
 | `Tests/CircleSDKTests` | Tests against byte-exact specification fixtures (see `Fixtures/README.md`) |
-| `rust/circle-mls` | CDA-MLS-001 engine facade over OpenMLS; to be bound to Swift with UniFFI ([SDK-D01](docs/decisions/SDK-D01-mls-engine.md)) |
+| `rust/circle-mls` | CDA-MLS-001 engine facade over OpenMLS; to be bound to Swift with UniFFI ([SDK-D01](docs/decisions/SDK-D01-mls-engine.md), accepted) |
 
 ## Build and test
 
