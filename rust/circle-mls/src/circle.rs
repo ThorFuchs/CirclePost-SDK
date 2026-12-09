@@ -128,12 +128,44 @@ fn verify_formed(group: &MlsGroup, row: &CircleRow, roster: &[RosterEntry]) -> R
     })
 }
 
+/// A fresh MLS signature key pair in a new engine snapshot: (public key, snapshot).
+pub(crate) fn new_mls_identity() -> Result<(Vec<u8>, Vec<u8>)> {
+    let provider = CircleProvider::new();
+    let signer = SignatureKeyPair::new(SUITE.signature_algorithm()).map_err(engine)?;
+    signer.store(provider.storage()).map_err(engine)?;
+    Ok((signer.to_public_vec(), provider.snapshot()))
+}
+
+/// Inserts a Circle membership in the Forming phase with the given identity.
+pub(crate) fn insert_forming(tx: &Transaction, circle_id: &str, member_id: &str, origin: &str, key: &[u8], engine: Vec<u8>) -> Result<()> {
+    check_origin(origin)?;
+    store::insert(
+        tx,
+        &CircleRow {
+            circle_id: circle_id.into(),
+            member_id: member_id.into(),
+            origin: origin.into(),
+            signature_key: key.to_vec(),
+            phase: Phase::Forming,
+            roster: None,
+            engine,
+            cursor: 0,
+            epoch: 0,
+            final_head: None,
+            blocked: None,
+            key_package_issued: false,
+            lane_records: 0,
+            lane_unechoed: 0,
+        },
+    )
+}
+
 fn sha256(bytes: &[u8]) -> Vec<u8> {
     Sha256::digest(bytes).to_vec()
 }
 
 impl CircleMls {
-    fn with_tx<T>(&self, f: impl FnOnce(&Transaction) -> Result<T>) -> Result<T> {
+    pub(crate) fn with_tx<T>(&self, f: impl FnOnce(&Transaction) -> Result<T>) -> Result<T> {
         let mut conn = self.conn.lock().map_err(|_| CircleMlsError::Storage("lock poisoned".into()))?;
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let out = f(&tx)?;
@@ -388,29 +420,8 @@ impl CircleMls {
         identifier(member_id)?;
         check_origin(origin)?;
         self.with_tx(|tx| {
-            let provider = CircleProvider::new();
-            let signer = SignatureKeyPair::new(SUITE.signature_algorithm()).map_err(engine)?;
-            signer.store(provider.storage()).map_err(engine)?;
-            let key = signer.to_public_vec();
-            store::insert(
-                tx,
-                &CircleRow {
-                    circle_id: circle_id.into(),
-                    member_id: member_id.into(),
-                    origin: origin.into(),
-                    signature_key: key.clone(),
-                    phase: Phase::Forming,
-                    roster: None,
-                    engine: provider.snapshot(),
-                    cursor: 0,
-                    epoch: 0,
-                    final_head: None,
-                    blocked: None,
-                    key_package_issued: false,
-                    lane_records: 0,
-                    lane_unechoed: 0,
-                },
-            )?;
+            let (key, engine) = new_mls_identity()?;
+            insert_forming(tx, circle_id, member_id, origin, &key, engine)?;
             Ok(key)
         })
     }

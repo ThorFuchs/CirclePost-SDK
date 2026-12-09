@@ -55,6 +55,23 @@ CREATE TABLE IF NOT EXISTS event (
     epoch            TEXT NOT NULL,
     PRIMARY KEY (circle_id, sequence, ordinal)
 ) STRICT;
+CREATE TABLE IF NOT EXISTS formation (
+    formation_id         TEXT PRIMARY KEY,
+    circle_id            TEXT NOT NULL,
+    recipient_key_digest TEXT NOT NULL UNIQUE,
+    state                TEXT NOT NULL,
+    pending_engine       BLOB
+) STRICT;
+CREATE TABLE IF NOT EXISTS formation_input (
+    formation_id     TEXT NOT NULL REFERENCES formation(formation_id) ON DELETE CASCADE,
+    envelope_id      TEXT NOT NULL,
+    digest           TEXT NOT NULL,
+    semantic_key     TEXT NOT NULL,
+    response         TEXT NOT NULL,
+    response_expires INTEGER NOT NULL,
+    PRIMARY KEY (formation_id, envelope_id),
+    UNIQUE (formation_id, semantic_key)
+) STRICT;
 "#;
 
 pub(crate) fn open(conn: &Connection) -> Result<()> {
@@ -317,4 +334,81 @@ pub(crate) fn events(conn: &Connection, circle_id: &str) -> Result<Vec<CircleEve
         });
     }
     Ok(out)
+}
+
+// MARK: Formation (CDA-FP-001)
+
+pub(crate) fn formation_exists_for_circle(tx: &Transaction, circle_id: &str) -> Result<bool> {
+    let circle: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM circle WHERE circle_id = ?1)", params![circle_id], |r| r.get(0))?;
+    let formation: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM formation WHERE circle_id = ?1)", params![circle_id], |r| r.get(0))?;
+    Ok(circle || formation)
+}
+
+pub(crate) fn insert_formation(tx: &Transaction, formation_id: &str, circle_id: &str, digest: &str, state: &str, pending_engine: Option<&[u8]>) -> Result<()> {
+    tx.execute(
+        "INSERT INTO formation (formation_id, circle_id, recipient_key_digest, state, pending_engine) VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![formation_id, circle_id, digest, state, pending_engine],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn load_formation(tx: &Transaction, formation_id: &str) -> Result<(String, Option<Vec<u8>>)> {
+    tx.query_row("SELECT state, pending_engine FROM formation WHERE formation_id = ?1", params![formation_id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?
+        .ok_or_else(|| CircleMlsError::NotPermitted("unknown formation".into()))
+}
+
+pub(crate) fn formation_for_recipient(tx: &Transaction, digest: &str) -> Result<Option<String>> {
+    Ok(tx
+        .query_row("SELECT formation_id FROM formation WHERE recipient_key_digest = ?1", params![digest], |r| r.get(0))
+        .optional()?)
+}
+
+pub(crate) fn save_formation(tx: &Transaction, formation_id: &str, state: &str, pending_engine: Option<&[u8]>) -> Result<()> {
+    tx.execute(
+        "UPDATE formation SET state = ?2, pending_engine = ?3 WHERE formation_id = ?1",
+        params![formation_id, state, pending_engine],
+    )?;
+    Ok(())
+}
+
+/// A previously admitted input: (digest, response, response_expires).
+pub(crate) fn formation_input(tx: &Transaction, formation_id: &str, envelope_id: &str) -> Result<Option<(String, String, u64)>> {
+    Ok(tx
+        .query_row(
+            "SELECT digest, response, response_expires FROM formation_input WHERE formation_id = ?1 AND envelope_id = ?2",
+            params![formation_id, envelope_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get::<_, i64>(2)? as u64)),
+        )
+        .optional()?)
+}
+
+pub(crate) fn formation_semantic_seen(tx: &Transaction, formation_id: &str, semantic_key: &str) -> Result<bool> {
+    Ok(tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM formation_input WHERE formation_id = ?1 AND semantic_key = ?2)",
+        params![formation_id, semantic_key],
+        |r| r.get(0),
+    )?)
+}
+
+pub(crate) fn formation_input_count(tx: &Transaction, formation_id: &str) -> Result<u64> {
+    let n: i64 = tx.query_row("SELECT COUNT(*) FROM formation_input WHERE formation_id = ?1", params![formation_id], |r| r.get(0))?;
+    Ok(n as u64)
+}
+
+pub(crate) fn insert_formation_input(
+    tx: &Transaction,
+    formation_id: &str,
+    envelope_id: &str,
+    digest: &str,
+    semantic_key: &str,
+    response: &str,
+    response_expires: u64,
+) -> Result<()> {
+    tx.execute(
+        "INSERT INTO formation_input (formation_id, envelope_id, digest, semantic_key, response, response_expires)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![formation_id, envelope_id, digest, semantic_key, response, response_expires as i64],
+    )?;
+    Ok(())
 }

@@ -109,4 +109,54 @@ final class CircleMLSSmokeTests: XCTestCase {
             try b.receive(circleId: circle, entry: entry),
             .peerCommit(senderMemberId: memberID(1), epoch: 2, notAcceptedMessageId: nil))
     }
+
+    /// CDA-FP-001 direct pairing across the FFI: QR texts and opaque
+    /// envelopes are the only things the app carries between devices.
+    func testAsynchronousPairingAcrossFFI() throws {
+        // RFC 8032 test-vector public keys stand in for CDA HTTP keys.
+        let creatorKey = AuthorizationKey(
+            keyId: memberID(7),
+            publicKey: Data(hex: "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"))
+        let inviteeKey = AuthorizationKey(
+            keyId: memberID(8),
+            publicKey: Data(hex: "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"))
+        let a = try CircleMls.openInMemory()
+        let b = try CircleMls.openInMemory()
+        let t: UInt64 = 1_796_040_000
+        let created = try a.formationCreate(
+            providerOrigin: origin, ownLabel: "Anna", otherLabels: ["Eva"], authorizationKey: creatorKey, now: t)
+        XCTAssertEqual(created.stage, .pairing)
+        let slot = try XCTUnwrap(created.slots.first { !$0.own })
+        let q1 = try a.formationPairingQr(formationId: created.formationId, slotId: slot.slotId, now: t)
+        XCTAssertTrue(q1.hasPrefix("CIR1:"))
+        let scan = try b.formationScanInvitation(qrText: q1, authorizationKey: inviteeKey, now: t)
+        let challenge = try a.formationScanResponse(formationId: created.formationId, qrText: scan.responseQr, now: t)
+        let response = try b.formationReceive(envelope: XCTUnwrap(challenge.outbound.first), now: t + 1)
+        XCTAssertEqual(response.status.slots.map(\.displayLabel).sorted(), ["Anna", "Eva"])
+        let confirm = try a.formationReceive(envelope: XCTUnwrap(response.outbound.first), now: t + 2)
+        let waiting = try b.formationReceive(envelope: XCTUnwrap(confirm.outbound.first), now: t + 3)
+        XCTAssertEqual(waiting.status.stage, .awaitingConsent)
+        let acceptance = try b.formationConsent(formationId: scan.status.formationId, now: t + 4)
+        let attestation = try a.formationReceive(envelope: XCTUnwrap(acceptance.outbound.first), now: t + 5)
+        XCTAssertEqual(attestation.status.stage, .allBound)
+        XCTAssertNotNil(attestation.status.boundRosterCommitment)
+        let bound = try b.formationReceive(envelope: XCTUnwrap(attestation.outbound.first), now: t + 6)
+        XCTAssertEqual(bound.status.stage, .bound)
+        let replay = try a.formationReceive(envelope: XCTUnwrap(acceptance.outbound.first), now: t + 7)
+        XCTAssertEqual(replay.disposition, .duplicate)
+        XCTAssertEqual(replay.outbound, attestation.outbound)
+    }
+}
+
+private extension Data {
+    init(hex: String) {
+        var bytes = [UInt8]()
+        var index = hex.startIndex
+        while index < hex.endIndex {
+            let next = hex.index(index, offsetBy: 2)
+            bytes.append(UInt8(hex[index..<next], radix: 16)!)
+            index = next
+        }
+        self.init(bytes)
+    }
 }

@@ -2,16 +2,18 @@
 //! domain-separated commitments, strict key and signature admission, signed
 //! records, the two QR roots and the cir-oob-v1 HPKE envelope.
 //!
-//! These are byte-exact building blocks checked against the frozen F02A and
-//! F02B vectors (tag cda-f1). They hold no state and decide no admission on
-//! their own: authorization, phase, time and lifecycle belong to the formation
-//! state machine that uses them.
+//! The primitives are byte-exact building blocks checked against the frozen
+//! F02A and F02B vectors (tag cda-f1). They hold no state and decide no
+//! admission on their own: authorization, phase, time and lifecycle belong to
+//! the state machine in `pairing` (SDK-D02).
 
 pub mod commitment;
 pub mod envelope;
 pub mod jcs;
 pub mod keys;
+pub(crate) mod pairing;
 pub mod qr;
+pub mod records;
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;

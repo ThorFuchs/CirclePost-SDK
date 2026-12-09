@@ -24,7 +24,7 @@ The CDA-MLS-001 engine facade of the Circle SDK. It wraps OpenMLS 0.9.2 (ciphers
 
 ## Formation primitives (CDA-FP-001)
 
-The `formation` module holds the byte-exact building blocks of `cda-formation-async-v1` ([SDK-D02](../../docs/decisions/SDK-D02-formation-in-rust-core.md), proposed). It holds no state and decides no admission on its own.
+The `formation` module holds the byte-exact building blocks of `cda-formation-async-v1` ([SDK-D02](../../docs/decisions/SDK-D02-formation-in-rust-core.md), accepted). The primitives hold no state and decide no admission on their own; the `pairing` state machine builds on them.
 
 | Module | Content |
 |---|---|
@@ -33,6 +33,23 @@ The `formation` module holds the byte-exact building blocks of `cda-formation-as
 | `keys` | Strict Ed25519 key and signature admission (subgroup, small order, canonical R, S < L, `verify_strict`), X25519 admission (canonical u < p, no high bit, no low-order point), per-attempt formation signer |
 | `qr` | `CIR1:` texts for `pair-qr-init` and `pair-qr-response` with closed shapes; Q1 link, credential, pair and transcript commitments |
 | `envelope` | `cir-oob-v1`: HPKE Base X25519/HKDF-SHA256/AES-128-GCM with exact info and empty AAD; closed transfer shape for the ten kinds; signer, manifest and time verification |
+
+| `records` | Closed shapes of the manifest and the six signed record types; label rules; H window |
+| `pairing` | The pairing and binding state machine for both roles (crate-internal) |
+
+### Pairing API (UniFFI)
+
+| Role | Call | Result |
+|---|---|---|
+| Creator | `formation_create` | Freezes M at H = now: fresh IDs and keys, invitations, own binding |
+| Creator | `formation_pairing_qr` | Q1 text for one unbound slot. A live session is shown again; after expiry a new generation is issued (at most 32) |
+| Invitee | `formation_scan_invitation` | Admits Q1, generates MemberID and keys (including the MLS key), returns the Q2 text |
+| Creator | `formation_scan_response` | Pins Q2, returns the encrypted challenge |
+| Both | `formation_receive` | Admits one envelope (attempt chosen by recipient key digest); returns the response envelopes |
+| Invitee | `formation_consent` | The person's explicit consent; returns the acceptance |
+| Both | `formation_retransmit`, `formation_stop`, `formation_status` | Exact cached retries, sticky stop, progress for the UI |
+
+Every call is one IMMEDIATE transaction: state, replay facts (envelope ID, digest, semantic key, cached response) and prepared envelopes are durable before the call returns. The app passes a trusted UTC `now`; a regressing clock fails closed.
 
 The tests in `tests/formation.rs` port the F02A and F02B recipes of `cda-f1` and compare every frozen value; the copied vectors are in `tests/fixtures/formation`.
 
@@ -64,4 +81,4 @@ The XCFramework holds static libraries for `aarch64-apple-ios`, the iOS simulato
 
 ## Evidence
 
-The evidence is the 14 facade tests (`tests/facade.rs`), the 12 formation tests (`tests/formation.rs`), the 6 OpenMLS spike tests (`tests/openmls_profile_spike.rs`) and the 3 Swift smoke tests on Linux and macOS. This is local engine evidence only. It is not CDA conformance, interop or iPhone-device evidence.
+The evidence is the 14 facade tests (`tests/facade.rs`), the 12 formation tests (`tests/formation.rs`), the 18 pairing tests (`tests/pairing.rs`), the 6 OpenMLS spike tests (`tests/openmls_profile_spike.rs`) and the Swift smoke tests: 3 on Linux and macOS, plus the pairing test on Linux. This is local engine evidence only. It is not CDA conformance, interop or iPhone-device evidence.

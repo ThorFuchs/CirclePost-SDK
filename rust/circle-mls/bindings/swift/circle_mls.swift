@@ -691,6 +691,63 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
     
     func status(circleId: String) throws  -> CircleStatus
     
+    /**
+     * Invitee: the person's explicit consent after the verified challenge
+     * exchange. Returns the acceptance envelope for the creator.
+     */
+    func formationConsent(formationId: String, now: UInt64) throws  -> FormationOutput
+    
+    /**
+     * Creator: freezes a new formation attempt at H = `now`: fresh
+     * CircleID, FormationID, MemberID, slot IDs and per-attempt keys; the
+     * manifest with the creator's slot and 1..7 further slots; one signed
+     * invitation per slot; the creator's own binding. `provider_origin` must
+     * be the participant-approved canonical HTTPS origin.
+     */
+    func formationCreate(providerOrigin: String, ownLabel: String, otherLabels: [String], authorizationKey: AuthorizationKey, now: UInt64) throws  -> FormationStatus
+    
+    /**
+     * Creator: the Q1 text (`CIR1:`) to show for one unbound slot. Shows the
+     * live session again unchanged; after expiry it starts a new invitation
+     * generation (at most 32) with a fresh session.
+     */
+    func formationPairingQr(formationId: String, slotId: String, now: UInt64) throws  -> String
+    
+    /**
+     * Either role: admits one received cir-oob-v1 envelope. The attempt is
+     * selected by the envelope's recipient key digest; unknown or invalid
+     * envelopes change nothing. Returns any response envelopes to deliver.
+     */
+    func formationReceive(envelope: Data, now: UInt64) throws  -> FormationOutput
+    
+    /**
+     * The exact prepared envelopes that may still be delivered again (no
+     * re-signing, no new HPKE randomness). Empty after a stop or cutoff.
+     */
+    func formationRetransmit(formationId: String, now: UInt64) throws  -> [Data]
+    
+    /**
+     * Invitee: admits a directly scanned Q1 and returns the Q2 text to show
+     * back. Generates this device's MemberID and per-attempt keys, including
+     * the MLS signature key; the Circle membership row is created once the
+     * manifest (and its provider origin) is verified.
+     */
+    func formationScanInvitation(qrText: String, authorizationKey: AuthorizationKey, now: UInt64) throws  -> InvitationScan
+    
+    /**
+     * Creator: pins the directly scanned Q2 and returns the encrypted
+     * challenge envelope for that person.
+     */
+    func formationScanResponse(formationId: String, qrText: String, now: UInt64) throws  -> FormationOutput
+    
+    func formationStatus(formationId: String) throws  -> FormationStatus
+    
+    /**
+     * Sticky local stop (decline or cancel). Nothing is sent; no further
+     * formation output is produced for this attempt.
+     */
+    func formationStop(formationId: String, reason: String) throws  -> FormationStatus
+    
 }
 /**
  * Durable multi-Circle MLS client state in one SQLite database.
@@ -1008,6 +1065,149 @@ open func status(circleId: String)throws  -> CircleStatus  {
 })
 }
     
+    /**
+     * Invitee: the person's explicit consent after the verified challenge
+     * exchange. Returns the acceptance envelope for the creator.
+     */
+open func formationConsent(formationId: String, now: UInt64)throws  -> FormationOutput  {
+    return try  FfiConverterTypeFormationOutput_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_method_circlemls_formation_consent(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Creator: freezes a new formation attempt at H = `now`: fresh
+     * CircleID, FormationID, MemberID, slot IDs and per-attempt keys; the
+     * manifest with the creator's slot and 1..7 further slots; one signed
+     * invitation per slot; the creator's own binding. `provider_origin` must
+     * be the participant-approved canonical HTTPS origin.
+     */
+open func formationCreate(providerOrigin: String, ownLabel: String, otherLabels: [String], authorizationKey: AuthorizationKey, now: UInt64)throws  -> FormationStatus  {
+    return try  FfiConverterTypeFormationStatus_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_method_circlemls_formation_create(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(providerOrigin),
+        FfiConverterString.lower(ownLabel),
+        FfiConverterSequenceString.lower(otherLabels),
+        FfiConverterTypeAuthorizationKey_lower(authorizationKey),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Creator: the Q1 text (`CIR1:`) to show for one unbound slot. Shows the
+     * live session again unchanged; after expiry it starts a new invitation
+     * generation (at most 32) with a fresh session.
+     */
+open func formationPairingQr(formationId: String, slotId: String, now: UInt64)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_method_circlemls_formation_pairing_qr(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),
+        FfiConverterString.lower(slotId),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Either role: admits one received cir-oob-v1 envelope. The attempt is
+     * selected by the envelope's recipient key digest; unknown or invalid
+     * envelopes change nothing. Returns any response envelopes to deliver.
+     */
+open func formationReceive(envelope: Data, now: UInt64)throws  -> FormationOutput  {
+    return try  FfiConverterTypeFormationOutput_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_method_circlemls_formation_receive(
+            self.uniffiCloneHandle(),
+        FfiConverterData.lower(envelope),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The exact prepared envelopes that may still be delivered again (no
+     * re-signing, no new HPKE randomness). Empty after a stop or cutoff.
+     */
+open func formationRetransmit(formationId: String, now: UInt64)throws  -> [Data]  {
+    return try  FfiConverterSequenceData.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_method_circlemls_formation_retransmit(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Invitee: admits a directly scanned Q1 and returns the Q2 text to show
+     * back. Generates this device's MemberID and per-attempt keys, including
+     * the MLS signature key; the Circle membership row is created once the
+     * manifest (and its provider origin) is verified.
+     */
+open func formationScanInvitation(qrText: String, authorizationKey: AuthorizationKey, now: UInt64)throws  -> InvitationScan  {
+    return try  FfiConverterTypeInvitationScan_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_method_circlemls_formation_scan_invitation(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(qrText),
+        FfiConverterTypeAuthorizationKey_lower(authorizationKey),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Creator: pins the directly scanned Q2 and returns the encrypted
+     * challenge envelope for that person.
+     */
+open func formationScanResponse(formationId: String, qrText: String, now: UInt64)throws  -> FormationOutput  {
+    return try  FfiConverterTypeFormationOutput_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_method_circlemls_formation_scan_response(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),
+        FfiConverterString.lower(qrText),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+open func formationStatus(formationId: String)throws  -> FormationStatus  {
+    return try  FfiConverterTypeFormationStatus_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_method_circlemls_formation_status(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Sticky local stop (decline or cancel). Nothing is sent; no further
+     * formation output is produced for this attempt.
+     */
+open func formationStop(formationId: String, reason: String)throws  -> FormationStatus  {
+    return try  FfiConverterTypeFormationStatus_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_method_circlemls_formation_stop(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),
+        FfiConverterString.lower(reason),uniffiCallStatus
+    )
+})
+}
+    
 
     
 }
@@ -1054,6 +1254,75 @@ public func FfiConverterTypeCircleMls_lift(_ handle: UInt64) throws -> CircleMls
 }
 
 
+
+
+/**
+ * The member's CDA HTTP authorization key, bound in its acceptance.
+ */
+public struct AuthorizationKey: Equatable, Hashable {
+    /**
+     * Canonical base64url KeyID (16 octets).
+     */
+    public var keyId: String
+    /**
+     * Raw Ed25519 public key (32 octets).
+     */
+    public var publicKey: Data
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * Canonical base64url KeyID (16 octets).
+         */keyId: String, 
+        /**
+         * Raw Ed25519 public key (32 octets).
+         */publicKey: Data) {
+        self.keyId = keyId
+        self.publicKey = publicKey
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension AuthorizationKey: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAuthorizationKey: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AuthorizationKey {
+        return
+            try AuthorizationKey(
+                keyId: FfiConverterString.read(from: &buf), 
+                publicKey: FfiConverterData.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AuthorizationKey, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.keyId, into: &buf)
+        FfiConverterData.write(value.publicKey, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAuthorizationKey_lift(_ buf: RustBuffer) throws -> AuthorizationKey {
+    return try FfiConverterTypeAuthorizationKey.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeAuthorizationKey_lower(_ value: AuthorizationKey) -> RustBuffer {
+    return FfiConverterTypeAuthorizationKey.lower(value)
+}
 
 
 /**
@@ -1204,6 +1473,70 @@ public func FfiConverterTypeCircleStatus_lift(_ buf: RustBuffer) throws -> Circl
 }
 
 
+public struct FormationOutput: Equatable, Hashable {
+    public var disposition: TransferDisposition
+    /**
+     * Exact cir-oob-v1 envelopes to deliver to the counterpart, unchanged.
+     */
+    public var outbound: [Data]
+    public var status: FormationStatus
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(disposition: TransferDisposition, 
+        /**
+         * Exact cir-oob-v1 envelopes to deliver to the counterpart, unchanged.
+         */outbound: [Data], status: FormationStatus) {
+        self.disposition = disposition
+        self.outbound = outbound
+        self.status = status
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension FormationOutput: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFormationOutput: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FormationOutput {
+        return
+            try FormationOutput(
+                disposition: FfiConverterTypeTransferDisposition.read(from: &buf), 
+                outbound: FfiConverterSequenceData.read(from: &buf), 
+                status: FfiConverterTypeFormationStatus.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FormationOutput, into buf: inout [UInt8]) {
+        FfiConverterTypeTransferDisposition.write(value.disposition, into: &buf)
+        FfiConverterSequenceData.write(value.outbound, into: &buf)
+        FfiConverterTypeFormationStatus.write(value.status, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFormationOutput_lift(_ buf: RustBuffer) throws -> FormationOutput {
+    return try FfiConverterTypeFormationOutput.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeFormationOutput_lower(_ value: FormationOutput) -> RustBuffer {
+    return FfiConverterTypeFormationOutput.lower(value)
+}
+
+
 /**
  * Verified formation result at epoch 1.
  */
@@ -1286,6 +1619,246 @@ public func FfiConverterTypeFormationResult_lift(_ buf: RustBuffer) throws -> Fo
 #endif
 @Sendable public func FfiConverterTypeFormationResult_lower(_ value: FormationResult) -> RustBuffer {
     return FfiConverterTypeFormationResult.lower(value)
+}
+
+
+public struct FormationSlot: Equatable, Hashable {
+    public var slotId: String
+    /**
+     * Committed display label: show with spoofing and bidi care.
+     */
+    public var displayLabel: String
+    public var own: Bool
+    public var creator: Bool
+    public var state: SlotState
+    public var memberId: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(slotId: String, 
+        /**
+         * Committed display label: show with spoofing and bidi care.
+         */displayLabel: String, own: Bool, creator: Bool, state: SlotState, memberId: String?) {
+        self.slotId = slotId
+        self.displayLabel = displayLabel
+        self.own = own
+        self.creator = creator
+        self.state = state
+        self.memberId = memberId
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension FormationSlot: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFormationSlot: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FormationSlot {
+        return
+            try FormationSlot(
+                slotId: FfiConverterString.read(from: &buf), 
+                displayLabel: FfiConverterString.read(from: &buf), 
+                own: FfiConverterBool.read(from: &buf), 
+                creator: FfiConverterBool.read(from: &buf), 
+                state: FfiConverterTypeSlotState.read(from: &buf), 
+                memberId: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FormationSlot, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.slotId, into: &buf)
+        FfiConverterString.write(value.displayLabel, into: &buf)
+        FfiConverterBool.write(value.own, into: &buf)
+        FfiConverterBool.write(value.creator, into: &buf)
+        FfiConverterTypeSlotState.write(value.state, into: &buf)
+        FfiConverterOptionString.write(value.memberId, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFormationSlot_lift(_ buf: RustBuffer) throws -> FormationSlot {
+    return try FfiConverterTypeFormationSlot.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeFormationSlot_lower(_ value: FormationSlot) -> RustBuffer {
+    return FfiConverterTypeFormationSlot.lower(value)
+}
+
+
+public struct FormationStatus: Equatable, Hashable {
+    public var formationId: String
+    public var circleId: String
+    public var memberId: String
+    public var role: FormationRole
+    public var stage: FormationStage
+    /**
+     * Sticky local stop or conflict halt.
+     */
+    public var stopped: String?
+    /**
+     * Known once the manifest is admitted.
+     */
+    public var providerOrigin: String?
+    public var humanExpiresAt: UInt64?
+    public var slots: [FormationSlot]
+    /**
+     * B, once every slot is bound (creator).
+     */
+    public var boundRosterCommitment: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(formationId: String, circleId: String, memberId: String, role: FormationRole, stage: FormationStage, 
+        /**
+         * Sticky local stop or conflict halt.
+         */stopped: String?, 
+        /**
+         * Known once the manifest is admitted.
+         */providerOrigin: String?, humanExpiresAt: UInt64?, slots: [FormationSlot], 
+        /**
+         * B, once every slot is bound (creator).
+         */boundRosterCommitment: String?) {
+        self.formationId = formationId
+        self.circleId = circleId
+        self.memberId = memberId
+        self.role = role
+        self.stage = stage
+        self.stopped = stopped
+        self.providerOrigin = providerOrigin
+        self.humanExpiresAt = humanExpiresAt
+        self.slots = slots
+        self.boundRosterCommitment = boundRosterCommitment
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension FormationStatus: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFormationStatus: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FormationStatus {
+        return
+            try FormationStatus(
+                formationId: FfiConverterString.read(from: &buf), 
+                circleId: FfiConverterString.read(from: &buf), 
+                memberId: FfiConverterString.read(from: &buf), 
+                role: FfiConverterTypeFormationRole.read(from: &buf), 
+                stage: FfiConverterTypeFormationStage.read(from: &buf), 
+                stopped: FfiConverterOptionString.read(from: &buf), 
+                providerOrigin: FfiConverterOptionString.read(from: &buf), 
+                humanExpiresAt: FfiConverterOptionUInt64.read(from: &buf), 
+                slots: FfiConverterSequenceTypeFormationSlot.read(from: &buf), 
+                boundRosterCommitment: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FormationStatus, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.formationId, into: &buf)
+        FfiConverterString.write(value.circleId, into: &buf)
+        FfiConverterString.write(value.memberId, into: &buf)
+        FfiConverterTypeFormationRole.write(value.role, into: &buf)
+        FfiConverterTypeFormationStage.write(value.stage, into: &buf)
+        FfiConverterOptionString.write(value.stopped, into: &buf)
+        FfiConverterOptionString.write(value.providerOrigin, into: &buf)
+        FfiConverterOptionUInt64.write(value.humanExpiresAt, into: &buf)
+        FfiConverterSequenceTypeFormationSlot.write(value.slots, into: &buf)
+        FfiConverterOptionString.write(value.boundRosterCommitment, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFormationStatus_lift(_ buf: RustBuffer) throws -> FormationStatus {
+    return try FfiConverterTypeFormationStatus.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeFormationStatus_lower(_ value: FormationStatus) -> RustBuffer {
+    return FfiConverterTypeFormationStatus.lower(value)
+}
+
+
+public struct InvitationScan: Equatable, Hashable {
+    /**
+     * QR text (`CIR1:`) to show to the creator.
+     */
+    public var responseQr: String
+    public var status: FormationStatus
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * QR text (`CIR1:`) to show to the creator.
+         */responseQr: String, status: FormationStatus) {
+        self.responseQr = responseQr
+        self.status = status
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension InvitationScan: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeInvitationScan: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> InvitationScan {
+        return
+            try InvitationScan(
+                responseQr: FfiConverterString.read(from: &buf), 
+                status: FfiConverterTypeFormationStatus.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: InvitationScan, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.responseQr, into: &buf)
+        FfiConverterTypeFormationStatus.write(value.status, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeInvitationScan_lift(_ buf: RustBuffer) throws -> InvitationScan {
+    return try FfiConverterTypeInvitationScan.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeInvitationScan_lower(_ value: InvitationScan) -> RustBuffer {
+    return FfiConverterTypeInvitationScan.lower(value)
 }
 
 
@@ -1888,6 +2461,194 @@ public func FfiConverterTypeEventKind_lift(_ buf: RustBuffer) throws -> EventKin
 
 
 
+public enum FormationRole: Equatable, Hashable {
+    
+    case creator
+    case invitee
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension FormationRole: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFormationRole: FfiConverterRustBuffer {
+    typealias SwiftType = FormationRole
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FormationRole {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .creator
+        
+        case 2: return .invitee
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FormationRole, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .creator:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .invitee:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFormationRole_lift(_ buf: RustBuffer) throws -> FormationRole {
+    return try FfiConverterTypeFormationRole.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeFormationRole_lower(_ value: FormationRole) -> RustBuffer {
+    return FfiConverterTypeFormationRole.lower(value)
+}
+
+
+
+
+public enum FormationStage: Equatable, Hashable {
+    
+    /**
+     * Creator: at least one slot is not bound yet.
+     */
+    case pairing
+    /**
+     * Creator: every slot is bound; the bound roster B is fixed (G01 input).
+     */
+    case allBound
+    /**
+     * Invitee: Q2 shown, waiting for the encrypted challenge.
+     */
+    case awaitingChallenge
+    /**
+     * Invitee: response sent, waiting for the confirmation.
+     */
+    case awaitingConfirm
+    /**
+     * Invitee: pairing verified; waiting for the person's explicit consent.
+     */
+    case awaitingConsent
+    /**
+     * Invitee: acceptance sent, waiting for the creator's attestation.
+     */
+    case awaitingAttestation
+    /**
+     * Invitee: own slot attested (provisional until the full bound roster).
+     */
+    case bound
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension FormationStage: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFormationStage: FfiConverterRustBuffer {
+    typealias SwiftType = FormationStage
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FormationStage {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .pairing
+        
+        case 2: return .allBound
+        
+        case 3: return .awaitingChallenge
+        
+        case 4: return .awaitingConfirm
+        
+        case 5: return .awaitingConsent
+        
+        case 6: return .awaitingAttestation
+        
+        case 7: return .bound
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FormationStage, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .pairing:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .allBound:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .awaitingChallenge:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .awaitingConfirm:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .awaitingConsent:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .awaitingAttestation:
+            writeInt(&buf, Int32(6))
+        
+        
+        case .bound:
+            writeInt(&buf, Int32(7))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFormationStage_lift(_ buf: RustBuffer) throws -> FormationStage {
+    return try FfiConverterTypeFormationStage.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeFormationStage_lower(_ value: FormationStage) -> RustBuffer {
+    return FfiConverterTypeFormationStage.lower(value)
+}
+
+
+
+
 public enum Phase: Equatable, Hashable {
     
     case forming
@@ -2146,6 +2907,178 @@ public func FfiConverterTypeRecordKind_lift(_ buf: RustBuffer) throws -> RecordK
 }
 
 
+
+
+public enum SlotState: Equatable, Hashable {
+    
+    /**
+     * Creator view: no live pairing session.
+     */
+    case `open`
+    /**
+     * Creator view: a pairing session is live.
+     */
+    case pairing
+    case bound
+    /**
+     * Invitee view of another person's slot: not known to this device.
+     */
+    case unknown
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension SlotState: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSlotState: FfiConverterRustBuffer {
+    typealias SwiftType = SlotState
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SlotState {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .`open`
+        
+        case 2: return .pairing
+        
+        case 3: return .bound
+        
+        case 4: return .unknown
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: SlotState, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .`open`:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .pairing:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .bound:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .unknown:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSlotState_lift(_ buf: RustBuffer) throws -> SlotState {
+    return try FfiConverterTypeSlotState.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeSlotState_lower(_ value: SlotState) -> RustBuffer {
+    return FfiConverterTypeSlotState.lower(value)
+}
+
+
+
+
+public enum TransferDisposition: Equatable, Hashable {
+    
+    /**
+     * A new input was admitted and its effect is durable.
+     */
+    case accepted
+    /**
+     * The exact same envelope was admitted before; nothing changed.
+     */
+    case duplicate
+    /**
+     * An authenticated envelope reused an admitted ID with different bytes:
+     * the attempt is halted (sticky).
+     */
+    case conflict
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension TransferDisposition: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeTransferDisposition: FfiConverterRustBuffer {
+    typealias SwiftType = TransferDisposition
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TransferDisposition {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .accepted
+        
+        case 2: return .duplicate
+        
+        case 3: return .conflict
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: TransferDisposition, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .accepted:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .duplicate:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .conflict:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTransferDisposition_lift(_ buf: RustBuffer) throws -> TransferDisposition {
+    return try FfiConverterTypeTransferDisposition.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeTransferDisposition_lower(_ value: TransferDisposition) -> RustBuffer {
+    return FfiConverterTypeTransferDisposition.lower(value)
+}
+
+
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
@@ -2245,6 +3178,31 @@ fileprivate struct FfiConverterOptionTypePreparedRecord: FfiConverterRustBuffer 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
+    typealias SwiftType = [String]
+
+    public static func write(_ value: [String], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterString.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [String] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [String]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterString.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceData: FfiConverterRustBuffer {
     typealias SwiftType = [Data]
 
@@ -2287,6 +3245,31 @@ fileprivate struct FfiConverterSequenceTypeCircleEvent: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeCircleEvent.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeFormationSlot: FfiConverterRustBuffer {
+    typealias SwiftType = [FormationSlot]
+
+    public static func write(_ value: [FormationSlot], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFormationSlot.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FormationSlot] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [FormationSlot]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFormationSlot.read(from: &buf))
         }
         return seq
     }
@@ -2378,6 +3361,33 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circle_mls_checksum_method_circlemls_status() != 23573) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_consent() != 45360) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_create() != 42453) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_pairing_qr() != 59551) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_receive() != 30544) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_retransmit() != 38435) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_scan_invitation() != 46502) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_scan_response() != 10351) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_status() != 47963) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_stop() != 61008) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circle_mls_checksum_constructor_circlemls_open() != 37886) {

@@ -5,6 +5,7 @@
 
 mod circle;
 mod error;
+mod formation_api;
 pub mod formation;
 pub mod profile;
 mod provider;
@@ -13,6 +14,7 @@ mod types;
 
 pub use circle::CircleMls;
 pub use error::{CircleMlsError, Result};
+pub use formation_api::*;
 pub use types::*;
 
 uniffi::setup_scaffolding!();
