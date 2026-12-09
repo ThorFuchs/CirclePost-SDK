@@ -1,0 +1,68 @@
+{
+  "protocol": "CDA",
+  "version": "0.1.0-draft.20",
+  "limits": {
+    "maxMembers": 8,
+    "maxMessageBytes": 65536,
+    "maxControlBodyBytes": 16384,
+    "maxRequestTargetBytes": 4096,
+    "maxRequestHeaderBytes": 16384,
+    "maxPageSize": 100,
+    "maxPagePayloadBytes": 524288,
+    "maxRetainedMessages": 10000,
+    "maxRetainedPayloadBytes": 16777216,
+    "dataRequestsPerMemberPerMinute": 60,
+    "controlRequestsPerMemberPerMinute": 12,
+    "newAppendsPerMemberPerDay": 120,
+    "maxLifetimeKeysPerMember": 64,
+    "maxPushSubscriptionsPerMember": 1,
+    "maxPushTokenBytes": 4096,
+    "pendingFormationSeconds": 86400,
+    "minimumRetentionSeconds": 7776000
+  },
+  "retention": {
+    "policy": "time-based",
+    "minimumSeconds": 7776000,
+    "maximumSeconds": 7776000,
+    "firstAdmissionSeconds": 86400,
+    "maximumFutureIssuedSeconds": 60
+  },
+  "welcomeDelivery": {
+    "supported": false
+  },
+  "push": {
+    "supported": true,
+    "platforms": [
+      "apns",
+      "fcm"
+    ],
+    "modes": [
+      "generic-alert",
+      "background-wakeup"
+    ],
+    "tokenProtectionProfile": "cda-push-token-v1",
+    "targetProfile": "cda-native-target-v1"
+  },
+  "supportedCoreFeatures": [
+    "circle-provisioning",
+    "circle-activation",
+    "member-authorization",
+    "ordered-log",
+    "append-idempotency",
+    "non-destructive-fetch",
+    "retention-gap-detection",
+    "circle-leave",
+    "formation-abort",
+    "conditional-append"
+  ],
+  "supportedOptionalFeatures": [
+    "push"
+  ],
+  "formationProfiles": [
+    "cda-formation-async-v1"
+  ],
+  "namespaceCapacity": {
+    "maxLiveCircles": 100,
+    "maxLifetimeCircleIDs": 10000
+  }
+}
