@@ -1,0 +1,10 @@
+{
+  "type": "https://cda.example/problems/cursor-expired",
+  "title": "Requested Circle log history is no longer retained",
+  "status": 410,
+  "code": "cda.cursor_expired",
+  "requestID": "req-example",
+  "requestedCursor": "12",
+  "retentionFloor": "21",
+  "head": "47"
+}

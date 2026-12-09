@@ -1,0 +1,23 @@
+{
+  "messages": [
+    {
+      "messageID": "m1.1796039940.BBBBBBBBBBBBBBBBBBBBBA",
+      "senderMemberID": "EBESExQVFhcYGRobHB0eHw",
+      "sequence": "41",
+      "storedAt": "2026-11-30T11:59:00Z",
+      "payload": "AQIDBA"
+    },
+    {
+      "messageID": "m1.1796040000.AAAAAAAAAAAAAAAAAAAAAA",
+      "senderMemberID": "ICEiIyQlJicoKSorLC0uLw",
+      "sequence": "42",
+      "storedAt": "2026-11-30T12:00:00Z",
+      "payload": "BQYHCA"
+    }
+  ],
+  "nextCursor": "42",
+  "headAtRead": "47",
+  "retentionFloorAtRead": "1",
+  "hasMore": true,
+  "stateAtRead": "active"
+}

@@ -1,0 +1,218 @@
+import Foundation
+
+/// Strict response decoding: bounded duplicate-free JSON first (Appendix G),
+/// then exact schema mapping with unknown members rejected.
+public enum CDAResponse {
+    public static func decode<T: CDAWireObject>(_ type: T.Type, from data: Data) throws -> T {
+        try T(json: StrictJSON.parse(data))
+    }
+}
+
+public protocol CDAWireObject {
+    init(json: JSONValue) throws
+}
+
+public enum CircleState: String, Sendable, Equatable {
+    case active, closed
+}
+
+/// Field-level reader that enforces required/optional/unknown members.
+struct WireReader {
+    let members: [String: JSONValue]
+    let type: String
+
+    init(_ json: JSONValue, _ type: String, allowed: Set<String>) throws {
+        guard case let .object(members) = json else { throw CDAEncodingError.invalidJSON("\(type): not an object") }
+        let unknown = Set(members.keys).subtracting(allowed)
+        guard unknown.isEmpty else { throw CDAEncodingError.invalidJSON("\(type): unknown members \(unknown.sorted())") }
+        self.members = members
+        self.type = type
+    }
+
+    func fail(_ key: String) -> CDAEncodingError { .invalidJSON("\(type).\(key)") }
+
+    func string(_ key: String) throws -> String {
+        guard case let .string(s)? = members[key] else { throw fail(key) }
+        return s
+    }
+    func optionalString(_ key: String) throws -> String? {
+        guard let v = members[key] else { return nil }
+        guard case let .string(s) = v else { throw fail(key) }
+        return s
+    }
+    func integer(_ key: String, max: UInt64 = JSONValue.maxSafeInteger) throws -> UInt64 {
+        guard case let .integer(i)? = members[key], i <= max else { throw fail(key) }
+        return i
+    }
+    func optionalInteger(_ key: String, max: UInt64 = JSONValue.maxSafeInteger) throws -> UInt64? {
+        guard members[key] != nil else { return nil }
+        return try integer(key, max: max)
+    }
+    func bool(_ key: String) throws -> Bool {
+        guard case let .bool(b)? = members[key] else { throw fail(key) }
+        return b
+    }
+    func decimal(_ key: String, positive: Bool = false) throws -> UInt64 {
+        let v = try CanonicalDecimal.parse(string(key))
+        guard !positive || v > 0 else { throw fail(key) }
+        return v
+    }
+    func optionalDecimal(_ key: String, positive: Bool = false) throws -> UInt64? {
+        guard members[key] != nil else { return nil }
+        return try decimal(key, positive: positive)
+    }
+    func state(_ key: String) throws -> CircleState {
+        guard let s = CircleState(rawValue: try string(key)) else { throw fail(key) }
+        return s
+    }
+    func timestamp(_ key: String) throws -> String {
+        let s = try string(key)
+        let pattern = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/
+        guard s.wholeMatch(of: pattern) != nil else { throw fail(key) }
+        return s
+    }
+}
+
+/// Maximum exact UTC Unix second representable in CDA (Appendix G).
+let maxUnixSecond: UInt64 = 253_402_300_799
+
+public struct LogHead: CDAWireObject, Sendable, Equatable {
+    public let state: CircleState
+    public let head: UInt64
+    public let retentionFloor: UInt64
+    public let minimumRetentionSeconds: UInt64
+    public let closedAt: UInt64?
+
+    public init(json: JSONValue) throws {
+        let r = try WireReader(json, "LogHead", allowed: ["state", "head", "retentionFloor", "minimumRetentionSeconds", "closedAt"])
+        state = try r.state("state")
+        head = try r.decimal("head")
+        retentionFloor = try r.decimal("retentionFloor", positive: true)
+        minimumRetentionSeconds = try r.integer("minimumRetentionSeconds", max: 7_776_000)
+        guard minimumRetentionSeconds >= 86_461 else { throw r.fail("minimumRetentionSeconds") }
+        closedAt = try r.optionalInteger("closedAt", max: maxUnixSecond)
+        guard (state == .closed) == (closedAt != nil) else { throw r.fail("closedAt") }
+    }
+}
+
+public struct PayloadDigest: Sendable, Equatable {
+    public let sha256: Data
+}
+
+public struct AppendReceipt: CDAWireObject, Sendable, Equatable {
+    public let messageID: MessageID
+    public let sequence: UInt64
+    public let payloadDigest: PayloadDigest
+    public let storedAt: String
+
+    public init(json: JSONValue) throws {
+        let r = try WireReader(json, "AppendReceipt", allowed: ["messageID", "sequence", "payloadDigest", "storedAt"])
+        messageID = try MessageID(r.string("messageID"))
+        sequence = try r.decimal("sequence", positive: true)
+        let d = try WireReader(r.members["payloadDigest"] ?? .null, "AppendReceipt.payloadDigest", allowed: ["algorithm", "value"])
+        guard try d.string("algorithm") == "sha-256",
+              let digest = Base64URL.decodeCanonical(try d.string("value"), length: 32)
+        else { throw r.fail("payloadDigest") }
+        payloadDigest = PayloadDigest(sha256: digest)
+        storedAt = try r.timestamp("storedAt")
+    }
+}
+
+public struct LogMessage: CDAWireObject, Sendable, Equatable {
+    public let messageID: MessageID
+    public let senderMemberID: MemberID
+    public let sequence: UInt64
+    public let storedAt: String
+    /// Exact opaque payload bytes (one TLS-serialized MLS PrivateMessage for conforming clients).
+    public let payload: Data
+
+    public init(json: JSONValue) throws {
+        let r = try WireReader(json, "LogMessage", allowed: ["messageID", "senderMemberID", "sequence", "storedAt", "payload"])
+        messageID = try MessageID(r.string("messageID"))
+        senderMemberID = try MemberID(r.string("senderMemberID"))
+        sequence = try r.decimal("sequence", positive: true)
+        storedAt = try r.timestamp("storedAt")
+        guard let bytes = Base64URL.decodeCanonical(try r.string("payload")), (1...65_536).contains(bytes.count) else {
+            throw r.fail("payload")
+        }
+        payload = bytes
+    }
+}
+
+public struct MessagePage: CDAWireObject, Sendable, Equatable {
+    public let messages: [LogMessage]
+    public let nextCursor: UInt64
+    public let headAtRead: UInt64
+    public let retentionFloorAtRead: UInt64
+    public let hasMore: Bool
+    public let stateAtRead: CircleState
+    public let closedAt: UInt64?
+
+    public init(json: JSONValue) throws {
+        let r = try WireReader(json, "MessagePage", allowed: ["messages", "nextCursor", "headAtRead", "retentionFloorAtRead", "hasMore", "stateAtRead", "closedAt"])
+        guard case let .array(items)? = r.members["messages"], items.count <= 100 else { throw r.fail("messages") }
+        messages = try items.map(LogMessage.init(json:))
+        nextCursor = try r.decimal("nextCursor")
+        headAtRead = try r.decimal("headAtRead")
+        retentionFloorAtRead = try r.decimal("retentionFloorAtRead", positive: true)
+        hasMore = try r.bool("hasMore")
+        stateAtRead = try r.state("stateAtRead")
+        closedAt = try r.optionalInteger("closedAt", max: maxUnixSecond)
+        guard (stateAtRead == .closed) == (closedAt != nil) else { throw r.fail("closedAt") }
+        // Returned entries must be one contiguous run ending at nextCursor.
+        for (i, m) in messages.enumerated() where i > 0 {
+            guard m.sequence == messages[i - 1].sequence &+ 1 else { throw r.fail("messages.sequence") }
+        }
+        if let last = messages.last, last.sequence != nextCursor { throw r.fail("nextCursor") }
+    }
+}
+
+public struct LeaveReceipt: CDAWireObject, Sendable, Equatable {
+    public let circleID: CircleID
+    public let memberID: MemberID
+    public let closedAt: UInt64
+    public let finalHead: UInt64
+    public let departedAt: UInt64
+    public let receiptExpiresAt: UInt64
+
+    public init(json: JSONValue) throws {
+        let r = try WireReader(json, "LeaveReceipt", allowed: ["circleID", "memberID", "state", "closedAt", "finalHead", "departedAt", "receiptExpiresAt"])
+        circleID = try CircleID(r.string("circleID"))
+        memberID = try MemberID(r.string("memberID"))
+        guard try r.string("state") == "closed" else { throw r.fail("state") }
+        closedAt = try r.integer("closedAt", max: maxUnixSecond)
+        finalHead = try r.decimal("finalHead")
+        departedAt = try r.integer("departedAt", max: maxUnixSecond)
+        receiptExpiresAt = try r.integer("receiptExpiresAt", max: maxUnixSecond)
+        guard departedAt >= closedAt, receiptExpiresAt == departedAt + 86_400 else { throw r.fail("departedAt") }
+    }
+}
+
+/// RFC 9457 problem details with CDA extension members.
+public struct Problem: CDAWireObject, Sendable, Equatable, Error {
+    public let type: String
+    public let title: String
+    public let status: Int
+    public let code: String
+    public let detail: String?
+    public let requestID: String?
+    public let requestedCursor: UInt64?
+    public let retentionFloor: UInt64?
+    public let head: UInt64?
+
+    public init(json: JSONValue) throws {
+        let r = try WireReader(json, "Problem", allowed: ["type", "title", "status", "detail", "instance", "code", "requestID", "requestedCursor", "retentionFloor", "head"])
+        type = try r.string("type")
+        title = try r.string("title")
+        let s = try r.integer("status", max: 599)
+        guard s >= 400 else { throw r.fail("status") }
+        status = Int(s)
+        code = try r.string("code")
+        guard code.wholeMatch(of: /cda\.[a-z][a-z0-9_]*/) != nil, code.count <= 64 else { throw r.fail("code") }
+        detail = try r.optionalString("detail")
+        requestID = try r.optionalString("requestID")
+        requestedCursor = try r.optionalDecimal("requestedCursor")
+        retentionFloor = try r.optionalDecimal("retentionFloor", positive: true)
+        head = try r.optionalDecimal("head")
+    }
+}

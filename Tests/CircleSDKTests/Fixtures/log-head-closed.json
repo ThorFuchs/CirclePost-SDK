@@ -1,0 +1,7 @@
+{
+  "state": "closed",
+  "head": "9007199254740993",
+  "retentionFloor": "9007199254740994",
+  "minimumRetentionSeconds": 7776000,
+  "closedAt": 1796040300
+}
