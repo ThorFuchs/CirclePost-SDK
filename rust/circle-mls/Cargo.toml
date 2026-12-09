@@ -26,3 +26,12 @@ uniffi = { version = "=0.33.0", features = ["cli"] }
 [[bin]]
 name = "uniffi-bindgen"
 path = "uniffi-bindgen.rs"
+
+# Proc-macro crates and build scripts are host dylibs/executables. With the
+# default release `strip = "debuginfo"`, rustc 1.94 on macOS with Xcode 27
+# produced proc-macro dylibs that dyld refuses to load ("mis-aligned LINKEDIT
+# string pool"), surfacing as E0463 "can't find crate for `thiserror_impl`".
+# Not stripping host build tools avoids that and does not affect the shipped
+# static library.
+[profile.release.build-override]
+strip = false
