@@ -1,6 +1,6 @@
 # Specification fixtures
 
-Byte-exact copies from ThorFuchs/Circle-Delivery-API `protocol/fixtures/`, edition 0.1.0-draft.20, Frozen Baseline F1, source commit `bd559f030bdf6f4e5d763e7028b45a1d0fb993b7`. Do not edit here; update upstream and re-copy. SHA-256:
+Byte-exact copies from ThorFuchs/Circle-Delivery-API `protocol/fixtures/`, edition 0.1.0-draft.20, Frozen Baseline F1, source commit `79618c9d7a23f0f3a35ccd42f2c06e41d91a3b38`. Do not edit here; update upstream and re-copy. SHA-256:
 
 ```
 ba554da7206e7b78054db527b14b66735878231e54b101cdc7cc27cf8ce3b412  append-receipt.json
