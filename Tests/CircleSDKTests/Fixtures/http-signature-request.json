@@ -1,0 +1,34 @@
+{
+  "status": "valid-test-vector",
+  "note": "Reproducible test-only RFC 9421 Ed25519 vector. The private seed is the public RFC 8032 test seed #1 and MUST NEVER be used outside tests. It is not a production credential.",
+  "testPrivateSeedHex": "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+  "publicKeyRawBase64url": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+  "circleScope": {
+    "circleID": "circle-example",
+    "memberID": "member-a",
+    "keyID": "AAECAwQFBgcICQoLDA0ODw",
+    "algorithm": "ed25519"
+  },
+  "request": {
+    "method": "POST",
+    "targetURI": "https://provider.example/v1/circles/circle-example/messages",
+    "contentBytesHex": "01020304",
+    "headers": {
+      "CDA-Member-ID": "member-a",
+      "Content-Type": "application/octet-stream",
+      "Content-Digest": "sha-256=:n2SnR+G5fxMfq7a0Rylsm28CAeefs8U1bmx36JtqgGo=:",
+      "CDA-Message-ID": "message-000000000001",
+      "Signature-Input": "cda=(\"@method\" \"@target-uri\" \"cda-member-id\" \"content-digest\";sf \"content-type\" \"cda-message-id\");created=1796040000;expires=1796040300;keyid=\"AAECAwQFBgcICQoLDA0ODw\";nonce=\"EBESExQVFhcYGRobHB0eHw\";tag=\"cda-v1\"",
+      "Signature": "cda=:SgGhxoyfQM1sweabjvgFNTM47L0HZM18a4g5/8xsvjSyvETXsQK9B72ykp9Nn67TpgJMlGWyzIjq2K6iQfhhDQ==:"
+    }
+  },
+  "signatureParamsValue": "(\"@method\" \"@target-uri\" \"cda-member-id\" \"content-digest\";sf \"content-type\" \"cda-message-id\");created=1796040000;expires=1796040300;keyid=\"AAECAwQFBgcICQoLDA0ODw\";nonce=\"EBESExQVFhcYGRobHB0eHw\";tag=\"cda-v1\"",
+  "signatureBase": "\"@method\": POST\n\"@target-uri\": https://provider.example/v1/circles/circle-example/messages\n\"cda-member-id\": member-a\n\"content-digest\";sf: sha-256=:n2SnR+G5fxMfq7a0Rylsm28CAeefs8U1bmx36JtqgGo=:\n\"content-type\": application/octet-stream\n\"cda-message-id\": message-000000000001\n\"@signature-params\": (\"@method\" \"@target-uri\" \"cda-member-id\" \"content-digest\";sf \"content-type\" \"cda-message-id\");created=1796040000;expires=1796040300;keyid=\"AAECAwQFBgcICQoLDA0ODw\";nonce=\"EBESExQVFhcYGRobHB0eHw\";tag=\"cda-v1\"",
+  "signatureValueBase64": "SgGhxoyfQM1sweabjvgFNTM47L0HZM18a4g5/8xsvjSyvETXsQK9B72ykp9Nn67TpgJMlGWyzIjq2K6iQfhhDQ==",
+  "signatureValueLengthOctets": 64,
+  "expected": {
+    "signatureValid": true,
+    "contentDigestValid": true,
+    "rawPublicKeyLengthOctets": 32
+  }
+}

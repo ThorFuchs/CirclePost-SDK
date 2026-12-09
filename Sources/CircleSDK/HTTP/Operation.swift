@@ -1,0 +1,101 @@
+import Foundation
+
+/// HTTP request content kinds used by CDA V1.
+public enum RequestContent: Sendable, Equatable {
+    case none
+    case json(Data)
+    case octetStream(Data)
+
+    var mediaType: String? {
+        switch self {
+        case .none: nil
+        case .json: "application/json"
+        case .octetStream: "application/octet-stream"
+        }
+    }
+
+    var bytes: Data? {
+        switch self {
+        case .none: nil
+        case let .json(d), let .octetStream(d): d
+        }
+    }
+}
+
+/// The 12 assigned CDA V1 operations (CDA-0001 Appendix A, OpenAPI cda-v1.json).
+public enum CDAOperation: Sendable, Equatable {
+    case getCapabilities
+    case provisionCircle(CircleID, body: Data)
+    case confirmCircleActivation(CircleID, body: Data)
+    case getCircleHead(CircleID)
+    case appendMessage(CircleID, atHead: UInt64, messageID: MessageID, payload: Data)
+    case fetchMessages(CircleID, after: UInt64, limit: UInt64?)
+    case leaveCircle(CircleID)
+    case registerPushSubscription(CircleID, subscriptionID: Identifier16, body: Data)
+    case unregisterPushSubscription(CircleID, subscriptionID: Identifier16)
+    case registerAuthorizationKeyRotation(CircleID, memberID: MemberID, newKeyID: KeyID, body: Data)
+    case confirmAuthorizationKeyRotation(CircleID, memberID: MemberID, newKeyID: KeyID)
+    case abortCircleFormation(CircleID, body: Data)
+
+    public var method: String {
+        switch self {
+        case .getCapabilities, .getCircleHead, .fetchMessages: "GET"
+        case .provisionCircle, .registerPushSubscription, .registerAuthorizationKeyRotation: "PUT"
+        case .unregisterPushSubscription: "DELETE"
+        case .confirmCircleActivation, .appendMessage, .leaveCircle, .confirmAuthorizationKeyRotation,
+             .abortCircleFormation: "POST"
+        }
+    }
+
+    /// Public discovery is the only unauthenticated operation.
+    public var isProtected: Bool { self != .getCapabilities }
+
+    public func target() throws -> CanonicalTarget {
+        func circle(_ id: CircleID, _ rest: String = "") -> String { "/v1/circles/\(id.text)\(rest)" }
+        switch self {
+        case .getCapabilities:
+            return try CanonicalTarget(path: "/v1/capabilities")
+        case let .provisionCircle(id, _):
+            return try CanonicalTarget(path: circle(id))
+        case let .confirmCircleActivation(id, _):
+            return try CanonicalTarget(path: circle(id, "/activation"))
+        case let .getCircleHead(id):
+            return try CanonicalTarget(path: circle(id, "/head"))
+        case let .appendMessage(id, atHead, _, _):
+            return try CanonicalTarget(path: circle(id, "/messages"), query: "atHead=\(CanonicalDecimal.format(atHead))")
+        case let .fetchMessages(id, after, limit):
+            var query = "after=\(CanonicalDecimal.format(after))"
+            if let limit {
+                guard limit > 0 else { throw CDAEncodingError.invalidDecimal("limit 0") }
+                query += "&limit=\(CanonicalDecimal.format(limit))"
+            }
+            return try CanonicalTarget(path: circle(id, "/messages"), query: query)
+        case let .leaveCircle(id):
+            return try CanonicalTarget(path: circle(id, "/leave"))
+        case let .registerPushSubscription(id, sub, _), let .unregisterPushSubscription(id, sub):
+            return try CanonicalTarget(path: circle(id, "/push-subscriptions/\(sub.text)"))
+        case let .registerAuthorizationKeyRotation(id, member, key, _):
+            return try CanonicalTarget(path: circle(id, "/members/\(member.text)/authorization-key-rotations/\(key.text)"))
+        case let .confirmAuthorizationKeyRotation(id, member, key):
+            return try CanonicalTarget(path: circle(id, "/members/\(member.text)/authorization-key-rotations/\(key.text)/confirm"))
+        case let .abortCircleFormation(id, _):
+            return try CanonicalTarget(path: circle(id, "/formation-abort"))
+        }
+    }
+
+    public var content: RequestContent {
+        switch self {
+        case let .provisionCircle(_, b), let .confirmCircleActivation(_, b), let .registerPushSubscription(_, _, b),
+             let .registerAuthorizationKeyRotation(_, _, _, b), let .abortCircleFormation(_, b):
+            .json(b)
+        case let .appendMessage(_, _, _, payload):
+            .octetStream(payload)
+        default:
+            .none
+        }
+    }
+
+    public var messageID: MessageID? {
+        if case let .appendMessage(_, _, id, _) = self { id } else { nil }
+    }
+}

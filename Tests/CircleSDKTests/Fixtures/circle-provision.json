@@ -1,0 +1,29 @@
+{
+  "formationProfile": "cda-formation-async-v1",
+  "circleID": "TRjm85alm3_OKH87tozdHg",
+  "formationID": "v9ka8LHbOyB33Xld05-LcQ",
+  "providerOrigin": "https://provider.example",
+  "creatorMemberID": "mHqOP0UDsBs9coPXk4yuyA",
+  "issuedAt": 1796212800,
+  "expiresAt": 1796299200,
+  "roster": [
+    {
+      "memberID": "3wCvGS9VfVI1dZqQ_jX6JA",
+      "authorizationKey": {
+        "keyID": "0bnwbok6fz9vBeKOnjKjXQ",
+        "algorithm": "ed25519",
+        "publicKey": "c82ZlUo6F_5HuGanx5z6Xxq-iVuiZmMRplL3rq5fp2c"
+      }
+    },
+    {
+      "memberID": "mHqOP0UDsBs9coPXk4yuyA",
+      "authorizationKey": {
+        "keyID": "InBBKYwmHb7f4-BkzYn9NA",
+        "algorithm": "ed25519",
+        "publicKey": "I6HVSkJ5mWFtOmUNi1AleUoaJqQ2HUZJZI8qcVjxI9s"
+      }
+    }
+  ],
+  "formationContextCommitment": "gzjNK1XNQfU7crKw68Nhvors2OCPGpEGae1GYZvVLxw",
+  "rosterCommitment": "HXOIl9Hlip--BnAt8o4GVmij7CF494Tl4UntfcOH_rE"
+}
