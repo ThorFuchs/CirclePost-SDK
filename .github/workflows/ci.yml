@@ -34,7 +34,7 @@ jobs:
       - run: swift --version
       - run: swift test
 
-  circle-mls-engine-spike:
+  circle-mls:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout (SHA-256 repository)
@@ -50,4 +50,5 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git log -1 --format='%H %s'
       - run: cargo --version
+      - run: cargo clippy --locked --all-targets --manifest-path rust/circle-mls/Cargo.toml -- -D warnings
       - run: cargo test --locked --manifest-path rust/circle-mls/Cargo.toml
