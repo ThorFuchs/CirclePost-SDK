@@ -11,4 +11,12 @@ link="$target/swift-link"
 rm -rf "$link" && mkdir -p "$link"
 cp "$target/debug/libcircle_mls.a" "$link/"
 cd "$crate/swift-smoke"
-swift test -Xlinker -L"$link"
+if [ "$(uname -s)" = "Darwin" ]; then
+  # codesign rejects test bundles on exFAT/FAT volumes (extended attributes),
+  # so build the Swift side in a temporary directory on the system volume.
+  scratch="$(mktemp -d)"
+  trap 'rm -rf "$scratch"' EXIT
+  swift test --scratch-path "$scratch" -Xlinker -L"$link"
+else
+  swift test -Xlinker -L"$link"
+fi
