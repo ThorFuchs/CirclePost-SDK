@@ -143,4 +143,32 @@ final class ResponseTests: XCTestCase {
         XCTAssertThrowsError(try CDAResponse.decode(LogHead.self, from: Data(
             #"{"state":"active","head":1,"retentionFloor":"1","minimumRetentionSeconds":7776000}"#.utf8)))
     }
+
+    func testUTF8WellFormednessMatchesRFC3629() {
+        let valid: [[UInt8]] = [[], [0x7F], [0xC2, 0x80], [0xE0, 0xA0, 0x80], [0xED, 0x9F, 0xBF], [0xEE, 0x80, 0x80],
+                                [0xF0, 0x90, 0x80, 0x80], [0xF4, 0x8F, 0xBF, 0xBF], Array("é€😀".utf8)]
+        let invalid: [[UInt8]] = [[0x80], [0xC0, 0x80], [0xC1, 0xBF], [0xE0, 0x80, 0x80], [0xED, 0xA0, 0x80],
+                                  [0xF0, 0x80, 0x80, 0x80], [0xF4, 0x90, 0x80, 0x80], [0xF5, 0x80, 0x80, 0x80],
+                                  [0xFF], [0xC2], [0xE1, 0x80], [0xF1, 0x80, 0x80], [0xE1, 0x80, 0x41], [0xC2, 0xC2]]
+        for b in valid { XCTAssertTrue(isWellFormedUTF8(b), "\(b)") }
+        for b in invalid { XCTAssertFalse(isWellFormedUTF8(b), "\(b)") }
+        // Agreement with the standard library over a grid of 1- to 4-byte
+        // sequences around every lead byte from 0x70.
+        if #available(macOS 15, iOS 18, *) {
+            var seq: [[UInt8]] = []
+            for a in UInt8(0x70)...0xFF {
+                seq.append([a])
+                for b in stride(from: 0x70, through: 0xFF, by: 0x07).map(UInt8.init) {
+                    seq.append([a, b])
+                    for c in [0x41, 0x80, 0x9F, 0xA0, 0xBF, 0xC0] as [UInt8] {
+                        seq.append([a, b, c])
+                        seq.append([a, b, c, 0x80])
+                    }
+                }
+            }
+            for b in seq {
+                XCTAssertEqual(isWellFormedUTF8(b), String(validating: b, as: UTF8.self) != nil, "\(b)")
+            }
+        }
+    }
 }

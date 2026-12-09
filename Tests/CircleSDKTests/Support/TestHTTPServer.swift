@@ -28,6 +28,7 @@ final class TestHTTPServer: @unchecked Sendable {
     private let fd: Int32
     private let lock = NSLock()
     private var recorded: [Request] = []
+    private var stopped = false
     private let handler: @Sendable (Request) -> Data
 
     var requests: [Request] { lock.withLock { recorded } }
@@ -73,7 +74,14 @@ final class TestHTTPServer: @unchecked Sendable {
 
     deinit { stop() }
 
+    /// Idempotent: a second close(2) could hit a descriptor the system has
+    /// meanwhile reused (on Darwin a guarded one, which kills the process).
     func stop() {
+        let first = lock.withLock { () -> Bool in
+            defer { stopped = true }
+            return !stopped
+        }
+        guard first else { return }
         shutdown(fd, Int32(SHUT_RDWR))
         close(fd)
     }
