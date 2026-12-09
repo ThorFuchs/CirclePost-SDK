@@ -5,9 +5,10 @@
 set -euo pipefail
 
 crate="$(cd "$(dirname "$0")/../rust/circle-mls" && pwd)"
+target="${CARGO_TARGET_DIR:-$crate/target}"
 case "$(uname -s)" in
-  Darwin) lib="$crate/target/debug/libcircle_mls.dylib" ;;
-  *) lib="$crate/target/debug/libcircle_mls.so" ;;
+  Darwin) lib="$target/debug/libcircle_mls.dylib" ;;
+  *) lib="$target/debug/libcircle_mls.so" ;;
 esac
 test -f "$lib" || { echo "missing $lib: run cargo build first" >&2; exit 1; }
 
@@ -21,7 +22,7 @@ if [ "${1:-}" = "--check" ]; then
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
   generate "$tmp"
-  diff -ru "$crate/bindings/swift" "$tmp"
+  diff -ru -x "._*" "$crate/bindings/swift" "$tmp"
   echo "bindings up to date"
 else
   generate "$crate/bindings/swift"
