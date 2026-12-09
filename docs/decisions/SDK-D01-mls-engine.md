@@ -1,6 +1,6 @@
 # SDK-D01 — MLS engine: OpenMLS behind a Rust facade
 
-**Status:** PROPOSED. The engine-fit spike passed; the owner decision is pending.
+**Status:** ACCEPTED (owner decision 2026-12-09). The engine-fit spike passed (6/6); mls-rs remains the documented fallback.
 **Date:** 2026-12-09
 **Specification:** CDA-MLS-001 (circle-mls-v1), CDA-FP-001. CDA edition 0.1.0-draft.20.
 
