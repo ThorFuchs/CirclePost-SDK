@@ -5,6 +5,7 @@
 
 mod circle;
 mod error;
+pub mod formation;
 pub mod profile;
 mod provider;
 mod store;

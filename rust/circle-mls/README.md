@@ -22,6 +22,20 @@ The CDA-MLS-001 engine facade of the Circle SDK. It wraps OpenMLS 0.9.2 (ciphers
 - **Events.** Received plaintext stays queued until `acknowledge_events`.
 - **Closure.** `mark_closed` and `erase`.
 
+## Formation primitives (CDA-FP-001)
+
+The `formation` module holds the byte-exact building blocks of `cda-formation-async-v1` ([SDK-D02](../../docs/decisions/SDK-D02-formation-in-rust-core.md), proposed). It holds no state and decides no admission on its own.
+
+| Module | Content |
+|---|---|
+| `jcs` | Restricted RFC 8785 JCS: UTF-16 key order, integers up to 2^53−1, exact-bytes parser with the 262 144-byte, 16-level and 128-item bounds |
+| `commitment` | `H(label, obj)`, all formation labels, the signed-record preimage |
+| `keys` | Strict Ed25519 key and signature admission (subgroup, small order, canonical R, S < L, `verify_strict`), X25519 admission (canonical u < p, no high bit, no low-order point), per-attempt formation signer |
+| `qr` | `CIR1:` texts for `pair-qr-init` and `pair-qr-response` with closed shapes; Q1 link, credential, pair and transcript commitments |
+| `envelope` | `cir-oob-v1`: HPKE Base X25519/HKDF-SHA256/AES-128-GCM with exact info and empty AAD; closed transfer shape for the ten kinds; signer, manifest and time verification |
+
+The tests in `tests/formation.rs` port the F02A and F02B recipes of `cda-f1` and compare every frozen value; the copied vectors are in `tests/fixtures/formation`.
+
 ## Swift bindings
 
 The crate exports its API with UniFFI 0.33 (`#[uniffi::export]`). The generated Swift bindings are committed in `bindings/swift` (`circle_mls.swift`, `circle_mlsFFI.h`, `circle_mlsFFI.modulemap`).
@@ -50,4 +64,4 @@ The XCFramework holds static libraries for `aarch64-apple-ios`, the iOS simulato
 
 ## Evidence
 
-The evidence is the 14 facade tests (`tests/facade.rs`), the 6 OpenMLS spike tests (`tests/openmls_profile_spike.rs`) and the 3 Swift smoke tests on Linux and macOS. This is local engine evidence only. It is not CDA conformance, interop or iPhone-device evidence.
+The evidence is the 14 facade tests (`tests/facade.rs`), the 12 formation tests (`tests/formation.rs`), the 6 OpenMLS spike tests (`tests/openmls_profile_spike.rs`) and the 3 Swift smoke tests on Linux and macOS. This is local engine evidence only. It is not CDA conformance, interop or iPhone-device evidence.
