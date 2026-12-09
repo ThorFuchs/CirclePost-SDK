@@ -64,8 +64,13 @@ On a Mac, `scripts/build-xcframework.sh` builds `build/xcframework/CircleMLSFFI.
   - RFC 9180 A.1.1;
   - the 12 raw-JSON and 14 envelope negatives.
 
-  It also covers strict Ed25519 and X25519 admission. The formation state machine is not built yet ([SDK-D02](docs/decisions/SDK-D02-formation-in-rust-core.md), proposed).
-- **Swift bindings: 3/3 smoke tests pass on Linux, natively on macOS 27.3 (Apple Swift 6.4.2) and, through the `CircleMLS` product and the XCFramework, on the iOS 27.2 simulator.** They cover formation plus a message round trip, error mapping across the FFI, and a file-backed reopen with a staged self-update.
+  It also covers strict Ed25519 and X25519 admission ([SDK-D02](docs/decisions/SDK-D02-formation-in-rust-core.md), accepted).
+- **Pairing and binding state machine (CDA-FP-001 §3, §5.3.1): 18/18 tests pass** (`rust/circle-mls/tests/pairing.rs`). They cover:
+  - both roles, durable in the same SQLite database;
+  - full runs with 3 and 8 people;
+  - exact duplicate replies, conflict halt, reopen, clock regression, expiry and reissue;
+  - all 7 F02B pairing mutations against the real implementation.
+- **Swift bindings: 3/3 smoke tests pass on Linux, natively on macOS 27.3 (Apple Swift 6.4.2) and, through the `CircleMLS` product and the XCFramework, on the iOS 27.2 simulator.** They cover formation plus a message round trip, error mapping across the FFI, and a file-backed reopen with a staged self-update. A fourth test (Linux so far) runs a complete CDA-FP-001 pairing across the FFI.
 
 This is local evidence only. It is not CDA conformance, not native-device evidence and not an independent review.
 
@@ -76,7 +81,7 @@ This is local evidence only. It is not CDA conformance, not native-device eviden
 | S00 | Package, transport-independent CDA signing and encoding, MLS engine decision | done |
 | S01 | URLSession transport (no-store, no redirects, bounded bodies), response contract and error mapping, typed client for all 12 operations | done; Linux, macOS and iOS simulator; iPhone run pending |
 | S02 | `circle-mls` facade: formation, framed log records, ordered receive, staged commits; transactional SQLite storage; UniFFI bindings and XCFramework script | done; XCFramework built on macOS 27.3 / Xcode 27.2 (iOS arm64, iOS simulator arm64+x86_64, macOS arm64+x86_64); iPhone run pending |
-| S03 | Asynchronous formation (CDA-FP-001): QR/OOB transfer, JCS commitments, activation | S03a done: formation primitives in the Rust core match the F02A/F02B vectors. S03b (state machine, persistence, UniFFI API) is next. |
+| S03 | Asynchronous formation (CDA-FP-001): QR/OOB transfer, JCS commitments, activation | S03a done: formation primitives match the F02A/F02B vectors. S03b done: pairing and binding state machine with UniFFI API (Linux). S03c (finalization: FStart, KeyPackage offers, initial group, readiness) is next. |
 | S04 | Two-endpoint Core/Pull interop against a local reference provider | planned |
 
 ## Consumer independence

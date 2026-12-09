@@ -1,6 +1,6 @@
 # SDK-D02 — Asynchronous formation lives in the Rust core
 
-**Status:** PROPOSED (2026-12-09). Owner acceptance pending.
+**Status:** ACCEPTED (owner decision 2026-12-09).
 **Date:** 2026-12-09
 **Specification:** CDA-FP-001 (`cda-formation-async-v1`) of the frozen baseline F1 (tag `cda-f1`, commit `79618c9`).
 
@@ -48,13 +48,34 @@
 
 Deterministic envelopes in the tests are built from the public hpke-rs API: `DeriveKeyPair(ikm)` and the receiver context at sequence 0. The production `seal` always uses fresh randomness and has no seed parameter.
 
+## Evidence (S03b, 2026-12-09, Linux x86_64): pairing and binding state machine
+
+The pairing and binding state machine of CDA-FP-001 §3 and §5.3.1 is in `src/formation/pairing.rs`, and its UniFFI API in `src/formation_api.rs`. It covers both roles. Each attempt's state, replay facts and prepared outbound envelopes live in the same SQLite database as the MLS facade, written in one transaction per call.
+
+`rust/circle-mls/tests/pairing.rs` has 18 tests. All pass. Clippy with `-D warnings` is clean.
+
+| Area | Tests |
+|---|---|
+| Full runs | Pairing of 3 and of 8 people up to AllBound with the bound roster B. The invitee's Circle membership starts once the manifest is verified. |
+| Replay custody | An exact duplicate returns the identical cached response: no new signature and no new HPKE seal. Envelope-ID reuse with different authenticated bytes is a sticky conflict halt. Rejected inputs allocate nothing. Retransmission stops at the Q1 cutoff. |
+| Durability and time | Reopen mid-pairing from a file database. The clock may not regress. Expiry at equality. A new invitation generation and session after expiry, with the old Q2 refused. Sticky local stop. |
+| F02B pairing mutations | All 7 run against the real implementation: `wrong-qr-link`, `qr-key-substitution`, `wrong-challenge-echo`, `wrong-credential-bundle`, `wrong-transcript-in-acceptance` and `late-binding` against the creator; `wrong-confirm-echo` against the invitee. |
+| Further negatives | Rejected: an outsider signer, the wrong phase, a wrong transfer expiry, a future issuedAt, a manifest or invitation not pinned by Q1, and a member or key reused across concurrent sessions. Creator input validation covers labels, member count, origin, the authorization key and the deadline horizon. |
+
+Swift: `testAsynchronousPairingAcrossFFI` in the smoke package covers a complete pairing and a duplicate across the FFI. The package passes 4/4 on Linux.
+
 ## Not covered yet (NOT_RUN)
 
-- The 7 F02B pairing-graph mutations (`wrong-qr-link` … `late-binding`). They test pairing-session admission, which belongs to the S03b state machine.
-- Nested payload validation (the F02A records inside transfers).
-- The formation state machine and its durable state: phases, time matrix, one-use material, replay and response custody (§5.3.1).
-- Actual MLS KeyPackage/Welcome transfer and transcript T from real engine state, activation, and the provider calls.
-- UniFFI API, Swift integration, camera/QR UX, and iPhone device runs.
+- Finalization:
+  - FStart and the finalization-start transfer;
+  - the KeyPackage offer;
+  - selection lock and initial-group;
+  - transcript T, C and R from real engine state;
+  - readiness and G03, activation and the provider calls.
+- Advisory abort transfers (§5.2.1).
+- The local monotonic pairing timer. The core measures the 1800 s bound on the nonregressing trusted clock that the app passes in. A native monotonic timer remains an app-side qualification item.
+- Erasing temporary formation keys after the attempt ends.
+- Camera/QR UX, macOS/iOS runs of the new API, and iPhone device runs.
 - Independent cryptographic review and cross-implementation interop.
 
 ## Consequences
