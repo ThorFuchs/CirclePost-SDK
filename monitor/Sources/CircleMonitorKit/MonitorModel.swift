@@ -29,14 +29,17 @@ public final class MonitorModel {
 
     private let host = ProviderHost()
     private let capabilities: () throws -> [UInt8]
+    private let requestLog: @Sendable (RequestLogEntry) -> Void
     private var eventTask: Task<Void, Never>?
     private var refreshScheduled = false
 
     public init(settings: MonitorSettings = MonitorSettings(), logCapacity: Int = 5000,
-                capabilities: @escaping () throws -> [UInt8] = { ProviderHost.bundledCapabilities() }) {
+                capabilities: @escaping () throws -> [UInt8] = { ProviderHost.bundledCapabilities() },
+                requestLog: @escaping @Sendable (RequestLogEntry) -> Void = { _ in }) {
         self.settings = settings
         self.log = ActivityLog(capacity: logCapacity)
         self.capabilities = capabilities
+        self.requestLog = requestLog
     }
 
     public func start() async {
@@ -49,7 +52,7 @@ public final class MonitorModel {
         overview = nil
         clockOffset = 0
         do {
-            let (session, events) = try await host.start(settings, capabilities: try capabilities())
+            let (session, events) = try await host.start(settings, capabilities: try capabilities(), requestLog: requestLog)
             phase = .running(session)
             eventTask = Task { [weak self] in
                 for await event in events { self?.ingest(event) }

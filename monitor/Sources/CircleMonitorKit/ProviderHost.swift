@@ -1,4 +1,5 @@
 import CircleProvider
+@_exported import struct CircleProviderServer.RequestLogEntry
 import CircleProviderServer
 import Foundation
 import Logging
@@ -66,7 +67,10 @@ public actor ProviderHost {
 
     /// Starts the provider and returns its session and its metadata event
     /// stream (which ends when the provider stops).
-    public func start(_ settings: MonitorSettings, capabilities fixture: [UInt8]) async throws
+    /// - Parameter requestLog: Called with method, raw target, status and
+    ///   problem code of every answered request (never a header or a body).
+    public func start(_ settings: MonitorSettings, capabilities fixture: [UInt8],
+                      requestLog: @escaping @Sendable (RequestLogEntry) -> Void = { _ in }) async throws
         -> (ProviderSession, AsyncStream<ProviderEvent>) {
         guard provider == nil else { throw ProviderHostError.alreadyRunning }
         let capabilities = try Capabilities(fixture: fixture, origin: settings.origin)
@@ -76,7 +80,7 @@ public actor ProviderHost {
         let ports = BoundPorts()
         var services: [any Service] = [
             ProviderServer.application(provider: provider, host: settings.host, port: settings.port,
-                                       onRunning: { ports.set(listen: $0) }),
+                                       log: requestLog, onRunning: { ports.set(listen: $0) }),
         ]
         if settings.controlEnabled {
             services.append(ControlServer.application(provider: provider, clock: clock, port: settings.controlPort,

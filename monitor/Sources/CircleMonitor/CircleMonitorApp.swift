@@ -11,6 +11,11 @@
 //                           seconds (default 5); --quit-after-snapshot quits
 //                           after the first
 //   --select-circle         also write the newest Circle to PATH-circle.png
+//   --log-requests          print the start line and one line per answered
+//                           request as circle-provider does, so that
+//                           scripts/circle-s04-interop.sh can drive the app
+//                           (CIRCLE_INTEROP_PROVIDER=monitor)
+// Settings given on the command line are not saved.
 import AppKit
 import CircleMonitorKit
 import SwiftUI
@@ -24,7 +29,14 @@ struct CircleMonitorApp: App {
     init() {
         var settings = SettingsStore.load()
         options.apply(to: &settings)
-        let model = MonitorModel(settings: settings)
+        let log = options.logRequests
+        let model = MonitorModel(settings: settings, requestLog: { entry in
+            guard log else { return }
+            var fields: [String: Any] = ["kind": "request", "method": entry.method, "target": entry.target,
+                                         "status": entry.status]
+            if let code = entry.code { fields["code"] = code }
+            JSONLine.print(fields)
+        })
         _model = State(initialValue: model)
         // The provider starts with the app, not with the window, so that it
         // also runs while the window is closed or not yet shown.
@@ -35,6 +47,14 @@ struct CircleMonitorApp: App {
             Task { @MainActor in
                 await model.start()
                 switch model.phase {
+                case .running(let s) where log:
+                    // The start line of circle-provider and the Node harness.
+                    var fields: [String: Any] = [
+                        "kind": "cda-s04-local-provider", "origin": s.origin, "listen": s.listen, "dir": s.directory,
+                        "conformance": "NOT_RUN", "deployment": "NONE", "implementation": "swift-monitor",
+                    ]
+                    if let control = s.control { fields["control"] = control }
+                    JSONLine.print(fields)
                 case .running(let s): print("circle-monitor provider: listen \(s.listen), control \(s.control ?? "off")")
                 default: print("circle-monitor provider: \(model.phase)")
                 }
@@ -50,7 +70,9 @@ struct CircleMonitorApp: App {
             ContentView(model: model, options: options)
                 .frame(minWidth: 980, minHeight: 620)
                 .task { NSApp.activate() }
-                .onChange(of: model.settings) { _, settings in SettingsStore.save(settings) }
+                .onChange(of: model.settings) { _, settings in
+                    if !options.overridesSettings { SettingsStore.save(settings) }
+                }
         }
         .commands {
             CommandMenu("Provider") {
@@ -129,6 +151,9 @@ struct LaunchOptions {
     var snapshotAfter: Double = 5
     var quitAfterSnapshot = false
     var selectCircle = false
+    var logRequests = false
+
+    var overridesSettings: Bool { port != nil || controlPort != nil || origin != nil || directory != nil }
 
     init(_ arguments: [String]) {
         func value(_ name: String) -> String? {
@@ -144,6 +169,7 @@ struct LaunchOptions {
         snapshotAfter = value("--snapshot-after").flatMap(Double.init) ?? 5
         quitAfterSnapshot = arguments.contains("--quit-after-snapshot")
         selectCircle = arguments.contains("--select-circle")
+        logRequests = arguments.contains("--log-requests")
     }
 
     func apply(to settings: inout MonitorSettings) {
@@ -154,6 +180,15 @@ struct LaunchOptions {
         }
         if let origin { settings.origin = origin }
         if let directory { settings.directory = directory }
+    }
+}
+
+/// One compact JSON object per line on standard output.
+enum JSONLine {
+    static func print(_ fields: [String: Any]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys, .withoutEscapingSlashes])
+        else { return }
+        FileHandle.standardOutput.write(data + Data("\n".utf8))
     }
 }
 
