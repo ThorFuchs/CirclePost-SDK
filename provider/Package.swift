@@ -64,7 +64,9 @@ let package = Package(
                 "CircleProvider", "CircleProviderServer",
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "JSON", package: "Swift-JSON"),
-            ]
+            ],
+            // Read through #filePath, so the vectors stay out of the bundle.
+            exclude: ["Vectors"]
         ),
     ]
 )
