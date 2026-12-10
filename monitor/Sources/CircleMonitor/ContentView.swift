@@ -131,16 +131,22 @@ struct ContentView: View {
         .background(.bar)
     }
 
-    /// The --snapshot development option: writes the window every
-    /// --snapshot-after seconds (or once with --quit-after-snapshot).
+    /// The --snapshot development option: every --snapshot-after seconds
+    /// (or once with --quit-after-snapshot) writes the request overview to
+    /// PATH and, with --select-circle, the newest Circle to PATH-circle.png.
     private func snapshots() async {
         guard let path = options.snapshot else { return }
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(options.snapshotAfter))
-            if options.selectCircle, let first = circles.first { selection = .circle(first.circleID) }
-            try? await Task.sleep(for: .milliseconds(300))
-            let written = WindowSnapshot.write(to: path)
-            print("snapshot \(written ? "written" : "FAILED"): \(path)")
+            selection = .activity
+            try? await Task.sleep(for: .milliseconds(400))
+            print("snapshot \(WindowSnapshot.write(to: path) ? "written" : "FAILED"): \(path)")
+            if options.selectCircle, let first = circles.first {
+                selection = .circle(first.circleID)
+                try? await Task.sleep(for: .milliseconds(400))
+                let circlePath = (path as NSString).deletingPathExtension + "-circle.png"
+                print("snapshot \(WindowSnapshot.write(to: circlePath) ? "written" : "FAILED"): \(circlePath)")
+            }
             if options.quitAfterSnapshot {
                 await model.stop()
                 NSApp.terminate(nil)

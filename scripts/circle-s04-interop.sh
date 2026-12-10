@@ -15,6 +15,12 @@
 # With CIRCLE_INTEROP_PROVIDER=swift the tests run against the Swift local
 # provider of this repository (provider/, circle-provider) instead of the
 # Node harness; it reads the capabilities fixture of the same checkout.
+# With CIRCLE_INTEROP_PROVIDER=external the tests run against a provider that
+# is already running, such as the one inside the Circle Monitor app (monitor/):
+# CIRCLE_INTEROP_LISTEN (http://127.0.0.1:port) and CIRCLE_INTEROP_CONTROL (its
+# loopback test control) name it. All tests then share that one provider and
+# its forward-only clock, and the provider-side request table is not printed
+# (the monitor shows it).
 # Local interop evidence only; no conformance claim, nothing is deployed.
 set -euo pipefail
 cda="$(cd "${1:?path to a Circle-Delivery-API checkout}" && pwd)"
@@ -39,7 +45,10 @@ case "$kind" in
     provider_bin="$(swift build "${pflags[@]}" --show-bin-path)/circle-provider"
     start_provider() { exec "$provider_bin" --capabilities "$cda/protocol/fixtures/capabilities-core.json" \
       --origin "$origin" --port 0 --control-port 0 --dir "$1"; } ;;
-  *) echo "CIRCLE_INTEROP_PROVIDER must be node or swift" >&2; exit 1 ;;
+  external)
+    external_listen="${CIRCLE_INTEROP_LISTEN:?CIRCLE_INTEROP_LISTEN must name the running provider}"
+    external_control="${CIRCLE_INTEROP_CONTROL:?CIRCLE_INTEROP_CONTROL must name its test control}" ;;
+  *) echo "CIRCLE_INTEROP_PROVIDER must be node, swift or external" >&2; exit 1 ;;
 esac
 echo "local provider ($kind): $origin, CDA $(git -C "$cda" rev-parse --short HEAD)"
 
@@ -84,6 +93,12 @@ all="$scratch/all-requests.log"
 : > "$all"
 for test in "${tests[@]}"; do
   class="${test//\//.}"
+  if [ "$kind" = external ]; then
+    export CDA_S04_ORIGIN="$origin" CDA_S04_PORT="${external_listen##*:}" CDA_S04_CONTROL="$external_control"
+    echo "== $class: external provider $external_listen, control $external_control"
+    run_test "$test" || status=$?
+    continue
+  fi
   log="$scratch/$class.log"
   start_provider "$scratch/$class-data" > "$log" 2>&1 &
   provider=$!
@@ -104,6 +119,8 @@ for test in "${tests[@]}"; do
   grep '"kind":"request"' "$log" >> "$all" || true
   grep '"kind":"control"' "$log" | sed "s/^/$class control: /" || true
 done
+
+[ "$kind" = external ] && exit $status
 
 # Provider-side observation: every request the harnesses answered.
 echo "provider observed (count status method route [code]):"

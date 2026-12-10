@@ -7,10 +7,10 @@
 //   --control-port N        also open the loopback test control listener
 //   --origin URL            the external CDA origin the clients pin
 //   --dir PATH              database directory (default: a new temporary one)
-//   --snapshot PATH         write the window as a PNG after --snapshot-after
-//                           seconds (default 5), then again every time the
-//                           file is removed; --quit-after-snapshot quits
-//   --select-circle         select the most recent Circle before the snapshot
+//   --snapshot PATH         write the window as a PNG every --snapshot-after
+//                           seconds (default 5); --quit-after-snapshot quits
+//                           after the first
+//   --select-circle         also write the newest Circle to PATH-circle.png
 import AppKit
 import CircleMonitorKit
 import SwiftUI
