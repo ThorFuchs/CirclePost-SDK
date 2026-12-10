@@ -102,4 +102,22 @@ final class URLSessionTransportTests: XCTestCase {
             guard case .network = error else { return XCTFail("\(error)") }
         }
     }
+
+    func testLoopbackSendsTheExactTargetToTheLocalListenerOnly() async throws {
+        let server = try TestHTTPServer { _ in
+            TestHTTPServer.response(status: 200, headers: [("Cache-Control", "no-store"), ("Content-Type", "application/json")],
+                                    body: Data("{}".utf8))
+        }
+        let port = try XCTUnwrap(UInt16(server.baseURL.split(separator: ":").last ?? ""))
+        let loopback = try XCTUnwrap(URLSessionTransport(loopbackPort: port))
+        let signed = SignedRequest(
+            method: "GET", targetURI: "https://provider.example:8443/v1/circles/AAECAwQFBgcICQoLDA0ODw/messages?after=7",
+            headers: [("Cache-Control", "no-store, no-cache")], body: nil, signatureBase: "")
+        _ = try await loopback.send(signed, responseLimit: 16_384)
+        XCTAssertEqual(server.requests.first?.requestLine, "GET /v1/circles/AAECAwQFBgcICQoLDA0ODw/messages?after=7 HTTP/1.1")
+        XCTAssertNil(URLSessionTransport(loopbackPort: port, host: "provider.example"), "loopback hosts only")
+        XCTAssertNil(URLSessionTransport(loopbackPort: 0))
+        // The ordinary transport never rewrites.
+        XCTAssertEqual(try URLSessionTransport.urlRequest(for: signed).url?.absoluteString, signed.targetURI)
+    }
 }

@@ -99,6 +99,10 @@ scripts/circle-mls-swift-smoke.sh       # Swift smoke tests against the static l
 ```
 
 ```bash
+scripts/circle-s04-interop.sh ../Circle-Delivery-API   # S04: two endpoints against the CDA local provider harness
+```
+
+```bash
 scripts/build-xcframework.sh            # macOS only: CircleMLSFFI.xcframework + zip checksum
 ```
 
@@ -106,4 +110,8 @@ The XCFramework holds static libraries for `aarch64-apple-ios`, the iOS simulato
 
 ## Evidence
 
-The evidence is the 14 facade tests (`tests/facade.rs`), the 12 formation tests (`tests/formation.rs`), the 18 pairing tests (`tests/pairing.rs`), the 6 OpenMLS spike tests (`tests/openmls_profile_spike.rs`) and the Swift smoke tests: 3 on Linux and macOS, plus the pairing test on Linux. This is local engine evidence only. It is not CDA conformance, interop or iPhone-device evidence.
+The evidence is:
+- the Rust tests: 14 facade (`tests/facade.rs`), 12 formation (`tests/formation.rs`), 18 pairing (`tests/pairing.rs`), 8 finalization (`tests/finalization.rs`), 10 provider (`tests/provider.rs`) and 6 OpenMLS spike (`tests/openmls_profile_spike.rs`), plus 8 unit tests;
+- the Swift smoke package: 5 binding tests, 3 driver and session tests against an in-process fake provider, and 2 S04 interop tests that run only with `scripts/circle-s04-interop.sh`.
+
+The binding tests ran on Linux, and the first three also on macOS. Everything else ran on Linux only. This is local evidence only. It is not CDA conformance or iPhone-device evidence.
