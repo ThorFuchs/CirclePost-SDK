@@ -5,7 +5,7 @@ import Synchronization
 /// Metadata about one answered request, for a monitor: which Circle, which
 /// operation, which member, the outcome and sizes. Never a payload, a key, a
 /// signature or a body.
-public struct ProviderEvent: Sendable {
+public struct ProviderEvent: Sendable, Hashable {
     public var time: Int64
     public var method: String
     public var operation: String?
@@ -16,6 +16,21 @@ public struct ProviderEvent: Sendable {
     public var sequence: Int64?
     public var payloadBytes: Int?
     public var circleState: String?
+
+    public init(time: Int64, method: String, operation: String? = nil, circleID: String? = nil, memberID: String? = nil,
+                status: Int, problemCode: String? = nil, sequence: Int64? = nil, payloadBytes: Int? = nil,
+                circleState: String? = nil) {
+        self.time = time
+        self.method = method
+        self.operation = operation
+        self.circleID = circleID
+        self.memberID = memberID
+        self.status = status
+        self.problemCode = problemCode
+        self.sequence = sequence
+        self.payloadBytes = payloadBytes
+        self.circleState = circleState
+    }
 }
 
 /// The local CDA development provider: answers raw HTTP requests from one
@@ -29,7 +44,7 @@ public actor CircleProvider {
     private let eventSink: AsyncStream<ProviderEvent>.Continuation
     private let clock: @Sendable () -> Int64
     private let keys = ValidatedKeys()
-    private var database: SQLiteDatabase?
+    var database: SQLiteDatabase?
 
     /// - Parameters:
     ///   - clock: The current UTC second (the control listener adds a

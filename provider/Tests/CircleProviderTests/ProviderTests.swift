@@ -298,3 +298,72 @@ func makeProvider(_ clock: ProviderClock) async throws -> CircleProvider {
         #expect(valid > 100)
     }
 }
+
+@Suite struct OverviewTests {
+    @Test func theOverviewFollowsTheCircleAndShowsMetadataOnly() async throws {
+        let clock = ProviderClock()
+        let provider = try await makeProvider(clock)
+        #expect(try await provider.overview().circles.isEmpty)
+        let alice = TestMember(), bob = TestMember()
+        let circleID = randomID()
+        let now = clock.now
+        let p = try provisionBody(circleID: circleID, members: [alice, bob], issuedAt: now)
+        let circle = "/v1/circles/\(circleID)"
+
+        var r = await provider.handle(try signed(alice, now: now, "PUT", circle, json: p.body))
+        #expect(r.status == 201)
+        var c = try #require(try await provider.overview().circles.first)
+        #expect(c.circleID == circleID && c.state == "pending" && c.formationOutcome == "pending")
+        #expect(c.members.map(\.memberID) == [alice.memberID] + [bob.memberID])
+        #expect(c.members[0].isCreator && !c.members[1].isCreator)
+        #expect(c.members.allSatisfy { $0.state == "pending" })
+
+        let confirmation = Array("{\"formationID\":\"\(p.formationID)\",\"rosterCommitment\":\"\(p.commitment)\"}".utf8)
+        r = await provider.handle(try signed(alice, now: now, "POST", circle + "/activation", json: confirmation))
+        #expect(r.status == 202)
+        c = try #require(try await provider.overview().circles.first)
+        #expect(c.members.map(\.confirmedFormation) == [true, false])
+        r = await provider.handle(try signed(bob, now: now, "POST", circle + "/activation", json: confirmation))
+        #expect(r.status == 200)
+
+        let payload = "a private payload that must never reach a monitor"
+        for (i, m) in [alice, bob, alice].enumerated() {
+            r = await provider.handle(try signed(m, now: now, "POST", circle + "/messages?atHead=\(i)",
+                                                 octets: Array(payload.utf8), messageID: "m1.\(now).\(randomID())"))
+            #expect(r.status == 201)
+        }
+
+        // Bob starts a key rotation (still pending).
+        let newKey = TestMember()
+        let rotation = Array("{\"algorithm\":\"ed25519\",\"publicKey\":\"\(newKey.publicKey)\"}".utf8)
+        r = await provider.handle(try signed(bob, now: now, "PUT",
+                                             circle + "/members/\(bob.memberID)/authorization-key-rotations/\(newKey.keyID)",
+                                             json: rotation))
+        #expect(r.status == 201)
+
+        c = try #require(try await provider.overview().circles.first)
+        #expect(c.state == "active" && c.formationOutcome == "activated")
+        #expect(c.headSequence == 3 && c.retainedMessages == 3)
+        #expect(c.retainedPayloadBytes == Int64(3 * payload.utf8.count))
+        #expect(c.members.map(\.retainedMessages) == [2, 1])
+        #expect(c.members.map(\.state) == ["active", "active"])
+        #expect(c.members.map(\.activeKeyID) == [alice.keyID, bob.keyID])
+        #expect(c.members.map(\.keyCount) == [1, 2])
+        #expect(c.members[0].pendingRotationExpiresAt == nil)
+        #expect(c.members[1].pendingRotationExpiresAt == now + 3600)
+
+        // Metadata only: nothing in the overview carries a payload, a public
+        // key or a commitment.
+        let dump = String(describing: try await provider.overview())
+        for secret in [payload, Base64.url(Array(payload.utf8)), alice.publicKey, bob.publicKey, newKey.publicKey, p.commitment] {
+            #expect(!dump.contains(secret))
+        }
+
+        r = await provider.handle(try signed(alice, now: now, "POST", circle + "/leave"))
+        #expect(r.status == 200)
+        c = try #require(try await provider.overview().circles.first)
+        #expect(c.state == "closed" && c.finalHead == 3 && c.closedAt == now)
+        #expect(c.members[0].state == "departed")
+        await provider.close()
+    }
+}
