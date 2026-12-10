@@ -7,6 +7,11 @@
 # SQLite), npm, cargo and Swift. Usage:
 #   scripts/circle-s04-interop.sh /path/to/Circle-Delivery-API [filter ...]
 # A filter selects tests by substring of "Class/testMethod" (default: all).
+# With CIRCLE_INTEROP_DESTINATION set to an xcodebuild destination (macOS
+# only, e.g. 'platform=iOS Simulator,id=<UDID>'), the root package's tests run
+# there through xcodebuild against the XCFramework (build it first); the
+# harness values reach the test process as TEST_RUNNER_ variables. A
+# simulator shares the Mac's loopback interface.
 # Local interop evidence only; no conformance claim, nothing is deployed.
 set -euo pipefail
 cda="$(cd "${1:?path to a Circle-Delivery-API checkout}" && pwd)"
@@ -20,24 +25,38 @@ provider=""
 trap '[ -n "$provider" ] && kill "$provider" 2>/dev/null; rm -rf "$stage" "$scratch"' EXIT
 echo "local provider: $origin, CDA $(git -C "$cda" rev-parse --short HEAD)"
 
-crate="$root/rust/circle-mls"
-cargo build --locked --lib --manifest-path "$crate/Cargo.toml"
-target="${CARGO_TARGET_DIR:-$crate/target}"
-link="$target/swift-link"
-rm -rf "$link" && mkdir -p "$link"
-cp "$target/debug/libcircle_mls.a" "$link/"
-cd "$crate/swift-smoke"
-swiftflags=(-Xlinker -L"$link")
-# codesign rejects test bundles on exFAT/FAT volumes: build on the system volume.
-[ "$(uname -s)" = "Darwin" ] && swiftflags+=(--scratch-path "$scratch/build")
-swift build --build-tests "${swiftflags[@]}"
+# Interop tests by source: "Class/testMethod".
 tests=()
 while IFS= read -r t; do
   [ -n "$t" ] || continue
   if [ ${#filters[@]} -eq 0 ]; then tests+=("$t"); continue; fi
   for f in "${filters[@]}"; do case "$t" in *"$f"*) tests+=("$t"); break ;; esac; done
-done < <(swift test list --skip-build "${swiftflags[@]}" 2>/dev/null | grep '^CircleInteropTests\.' | sed 's/^CircleInteropTests\.//')
+done < <(awk '/^final class [A-Za-z]+: XCTestCase/ {c=$3; sub(":","",c)} /func test[A-Za-z0-9]+\(/ {m=$0; sub(/.*func /,"",m); sub(/\(.*/,"",m); print c "/" m}' \
+  "$root"/rust/circle-mls/swift-smoke/Tests/CircleInteropTests/*.swift | sort)
 [ ${#tests[@]} -gt 0 ] || { echo "no interop test selected" >&2; exit 1; }
+
+destination="${CIRCLE_INTEROP_DESTINATION:-}"
+if [ -n "$destination" ]; then
+  [ "$(uname -s)" = "Darwin" ] || { echo "CIRCLE_INTEROP_DESTINATION needs macOS" >&2; exit 1; }
+  cd "$root"
+  xcflags=(-scheme CircleSDK-Package -destination "$destination" -derivedDataPath "$scratch/dd")
+  xcodebuild build-for-testing "${xcflags[@]}" -quiet
+  run_test() { xcodebuild test-without-building "${xcflags[@]}" -only-testing:"CircleInteropTests/$1" \
+    TEST_RUNNER_CDA_S04_PORT="$CDA_S04_PORT" TEST_RUNNER_CDA_S04_ORIGIN="$CDA_S04_ORIGIN" TEST_RUNNER_CDA_S04_CONTROL="$CDA_S04_CONTROL"; }
+else
+  crate="$root/rust/circle-mls"
+  cargo build --locked --lib --manifest-path "$crate/Cargo.toml"
+  target="${CARGO_TARGET_DIR:-$crate/target}"
+  link="$target/swift-link"
+  rm -rf "$link" && mkdir -p "$link"
+  cp "$target/debug/libcircle_mls.a" "$link/"
+  cd "$crate/swift-smoke"
+  swiftflags=(-Xlinker -L"$link")
+  # codesign rejects test bundles on exFAT/FAT volumes: build on the system volume.
+  [ "$(uname -s)" = "Darwin" ] && swiftflags+=(--scratch-path "$scratch/build")
+  swift build --build-tests "${swiftflags[@]}"
+  run_test() { swift test --skip-build "${swiftflags[@]}" --filter "CircleInteropTests.$1\$"; }
+fi
 
 status=0
 all="$scratch/all-requests.log"
@@ -56,7 +75,7 @@ for test in "${tests[@]}"; do
   CDA_S04_CONTROL="$(node -e 'console.log(JSON.parse(process.argv[1]).control)' "$line")"
   export CDA_S04_PORT CDA_S04_CONTROL
   echo "== $class: harness on 127.0.0.1:$CDA_S04_PORT, control $CDA_S04_CONTROL"
-  swift test --skip-build "${swiftflags[@]}" --filter "CircleInteropTests.$test\$" || status=$?
+  run_test "$test" || status=$?
   kill "$provider" 2>/dev/null || true
   wait "$provider" 2>/dev/null || true
   provider=""
