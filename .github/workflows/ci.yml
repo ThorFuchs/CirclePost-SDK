@@ -55,6 +55,8 @@ jobs:
           git log -1 --format='%H %s'
       - run: swift --version
       - run: swift test --package-path provider
+      # Circle Monitor kit (provider host, activity log); the SwiftUI app is macOS only.
+      - run: swift test --package-path monitor
 
   circle-mls:
     runs-on: ubuntu-24.04
