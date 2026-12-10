@@ -98,6 +98,12 @@ CI coverage without the harness:
   - `testRetentionGapBlocksAtTheDurableCursorWithoutSkipping`.
 - The smoke package passes 10 of 10 tests on Linux, with the 4 interop tests skipped.
 
+## macOS run (2026-12-10, macOS 27, Apple Swift 6.4.2, Node v26.14.0)
+
+- Root package against the rebuilt `CircleMLSFFI.xcframework`: all suites pass — 52 SDK tests, 5 binding smoke tests, 5 formation/session tests against the fake provider (leave/closure and gap included); interop skipped as expected.
+- `scripts/circle-s04-interop.sh` against CDA `028554f`: 4 of 4 interop tests pass with the same 104 requests as on Linux.
+- Fixed on the way: the XCFramework script now uses rustup's toolchain even when Homebrew's `rust` comes first in PATH (`2c9d72a`); the smoke package declares the root package's platform minimums (`2f8092b`); the harness starts when its path is reached through the macOS `/var` → `/private/var` link (CDA `028554f`).
+
 ## Not covered yet (NOT_RUN)
 
 - Formation abort over HTTP. It is covered only against the fake provider (S03d).
@@ -106,7 +112,7 @@ CI coverage without the harness:
 - An endpoint crash between `begin_leave` and the Leave. The durable intent is covered by Rust tests, not over HTTP.
 - workerd/Miniflare hosting, a real TLS edge, any deployment, and the provider conformance catalogue.
 - Interop in CI, which the private repository boundary prevents.
-- macOS/iOS runs (the XCFramework must be rebuilt for the new core calls), iPhone runs, and independent review.
+- iOS simulator and iPhone runs of `CircleCore`, and independent review.
 
 ## Consequences
 
