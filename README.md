@@ -72,6 +72,8 @@ On a Mac, `scripts/build-xcframework.sh` builds `build/xcframework/CircleMLSFFI.
   - all 7 F02B pairing mutations against the real implementation.
 - **Swift bindings: 3/3 smoke tests pass on Linux, natively on macOS 27.3 (Apple Swift 6.4.2) and, through the `CircleMLS` product and the XCFramework, on the iOS 27.2 simulator.** They cover formation plus a message round trip, error mapping across the FFI, and a file-backed reopen with a staged self-update. A fourth test (Linux so far) runs a complete CDA-FP-001 pairing across the FFI.
 
+- **Two-endpoint interop (S04): 2/2 tests pass on Linux** against the CDA repository's loopback harness of the unchanged candidate `NamespaceAdmission`/`DeliveryStore` (`scripts/circle-s04-interop.sh <CDA checkout>`): formation activation, Append/Fetch both ways, a self-update Commit, a `head_changed` conflict and an exact Append retry after a lost reply.
+
 This is local evidence only. It is not CDA conformance, not native-device evidence and not an independent review.
 
 ## Roadmap
@@ -82,7 +84,7 @@ This is local evidence only. It is not CDA conformance, not native-device eviden
 | S01 | URLSession transport (no-store, no redirects, bounded bodies), response contract and error mapping, typed client for all 12 operations | done; Linux, macOS and iOS simulator; iPhone run pending |
 | S02 | `circle-mls` facade: formation, framed log records, ordered receive, staged commits; transactional SQLite storage; UniFFI bindings and XCFramework script | done; XCFramework built on macOS 27.3 / Xcode 27.2 (iOS arm64, iOS simulator arm64+x86_64, macOS arm64+x86_64); iPhone run pending |
 | S03 | Asynchronous formation (CDA-FP-001): QR/OOB transfer, JCS commitments, activation | S03a done: formation primitives match the F02A/F02B vectors. S03b done: pairing and binding state machine with UniFFI API (Linux). S03c done: finalization through the complete readiness set (G03) and the activation gate (Linux). S03d done: CDA provision/activation/abort scheduled by the core and sent from Swift (`CircleFormation`), advisory abort, key erasure (Linux, fake provider). |
-| S04 | Two-endpoint Core/Pull interop against a local reference provider | planned |
+| S04 | Two-endpoint Core/Pull interop against a local reference provider | done (Linux, [SDK-D03](docs/decisions/SDK-D03-s04-interop-harness.md)): `CircleCore` session (Append, paged Pull, exact resend, head-changed resolution, self-update); two SDK endpoints form, activate and exchange over real HTTP against the CDA repository's local harness of the candidate DeliveryStore (2/2, 37 requests). Leave/closure, rotation, retention gaps and 3–8 members NOT_RUN. |
 
 ## Consumer independence
 

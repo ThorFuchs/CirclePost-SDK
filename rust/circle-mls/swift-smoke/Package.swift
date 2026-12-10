@@ -3,7 +3,8 @@
 // static library built by `cargo build` (see README.md); it is not the
 // distribution package, which is the XCFramework from build-xcframework.sh.
 // CircleSDK and CircleFormation are the package's own sources (symlinked), so
-// the provider driver runs end to end against the real core on Linux too.
+// the provider driver and the Core/Pull session run end to end against the
+// real core on Linux too.
 import PackageDescription
 
 let package = Package(
@@ -21,7 +22,13 @@ let package = Package(
         ),
         .target(name: "CircleSDK", dependencies: [.product(name: "Crypto", package: "swift-crypto")]),
         .target(name: "CircleFormation", dependencies: ["CircleSDK", "CircleMLS"]),
+        .target(name: "CircleCore", dependencies: ["CircleSDK", "CircleMLS"]),
         .testTarget(name: "CircleMLSSmokeTests", dependencies: ["CircleMLS"]),
-        .testTarget(name: "CircleFormationTests", dependencies: ["CircleFormation", "CircleMLS", "CircleSDK"]),
+        .testTarget(name: "CircleFormationTests", dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK"]),
+        // Runs only when scripts/circle-s04-interop.sh provides a local provider.
+        .testTarget(
+            name: "CircleInteropTests",
+            dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")]
+        ),
     ]
 )

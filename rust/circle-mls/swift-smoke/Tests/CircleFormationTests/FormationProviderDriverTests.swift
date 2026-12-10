@@ -10,9 +10,9 @@ import Crypto
 import Foundation
 import XCTest
 
-private let origin = "https://provider.example"
+let origin = "https://provider.example"
 
-private extension Data {
+extension Data {
     var base64URL: String {
         base64EncodedString()
             .replacingOccurrences(of: "+", with: "-")
@@ -33,12 +33,12 @@ private extension Data {
 }
 
 /// RFC 8032 §7.1 test keys 1 and 2.
-private let seeds = [
+let seeds = [
     "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
     "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb",
 ]
 
-private func key(_ i: Int) throws -> (CircleMLS.AuthorizationKey, CircleSDK.AuthorizationKey) {
+func key(_ i: Int) throws -> (CircleMLS.AuthorizationKey, CircleSDK.AuthorizationKey) {
     let keyID = Data(repeating: UInt8(7 + i), count: 16).base64URL
     let privateKey = try Curve25519.Signing.PrivateKey(rawRepresentation: Data(hex: seeds[i]))
     return (
@@ -48,7 +48,7 @@ private func key(_ i: Int) throws -> (CircleMLS.AuthorizationKey, CircleSDK.Auth
 }
 
 /// Logical clock shared by the cores, the driver and its sleeper.
-private final class TestClock: @unchecked Sendable {
+final class TestClock: @unchecked Sendable {
     private let lock = NSLock()
     private var value: UInt64
     private(set) var sleeps: [UInt64] = []
@@ -57,12 +57,15 @@ private final class TestClock: @unchecked Sendable {
     func sleep(_ seconds: UInt64) { lock.withLock { value += seconds; sleeps.append(seconds) } }
 }
 
-/// One CDA provider in memory, answering on the wire.
-private final class FakeProvider: CDATransport, @unchecked Sendable {
+/// One CDA provider in memory, answering on the wire: formation (§6) and a
+/// minimal Core log (head, conditional Append with exact replay, Fetch).
+final class FakeProvider: CDATransport, @unchecked Sendable {
     struct Circle {
         var descriptor: [String: Any]
         var confirmed: Set<String> = []
         var aborted = false
+        /// (messageID, sender, atHead, payload) in sequence order.
+        var log: [(id: String, sender: String, atHead: UInt64, payload: Data)] = []
     }
 
     struct Seen: Equatable {
@@ -89,7 +92,9 @@ private final class FakeProvider: CDATransport, @unchecked Sendable {
         seen.append(Seen(method: request.method, path: path, member: member, body: body))
         if !script.isEmpty { return script.removeFirst() }
         let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
-        let parts = path.split(separator: "/").map(String.init)
+        let pathOnly = String(path.split(separator: "?", maxSplits: 1).first ?? "")
+        let query = path.contains("?") ? String(path.split(separator: "?", maxSplits: 1)[1]) : ""
+        let parts = pathOnly.split(separator: "/").map(String.init)
         guard parts.count >= 3, parts[0] == "v1", parts[1] == "circles" else { return Self.problem(404, "cda.resource_not_found") }
         let id = parts[2]
         switch (request.method, parts.count > 3 ? parts[3] : nil) {
@@ -117,9 +122,61 @@ private final class FakeProvider: CDATransport, @unchecked Sendable {
             circle.confirmed.insert(member)
             circles[id] = circle
             return Self.status(circle.confirmed.count == Self.size(circle) ? 200 : 202, id, circle)
+        case ("GET", "head"), ("GET", "messages"), ("POST", "messages"):
+            guard let circle = circles[id], Self.roster(circle).contains(member) else {
+                return Self.problem(401, "cda.authentication_failed")
+            }
+            let head = UInt64(circle.log.count)
+            if request.method == "GET", parts[3] == "head" {
+                return Self.json(200, ["state": "active", "head": String(head), "retentionFloor": "1", "minimumRetentionSeconds": 7_776_000])
+            }
+            if request.method == "GET" {
+                let after = UInt64(query.dropFirst("after=".count).prefix { $0.isNumber }) ?? 0
+                let rows = circle.log.enumerated().filter { UInt64($0.offset) >= after }.prefix(2)
+                let messages: [[String: Any]] = rows.map { i, m in
+                    ["messageID": m.id, "senderMemberID": m.sender, "sequence": String(i + 1),
+                     "storedAt": "2026-12-10T10:00:00Z", "payload": m.payload.base64URL]
+                }
+                let next = rows.last.map { UInt64($0.offset + 1) } ?? after
+                return Self.json(200, ["messages": messages, "nextCursor": String(next), "headAtRead": String(head),
+                                       "retentionFloorAtRead": "1", "hasMore": next < head, "stateAtRead": "active"])
+            }
+            let atHead = UInt64(query.dropFirst("atHead=".count)) ?? .max
+            let messageID = request.headers.first { $0.name == "CDA-Message-ID" }?.value ?? ""
+            if let i = circle.log.firstIndex(where: { $0.id == messageID }) {
+                let m = circle.log[i]
+                guard m.payload == body, m.atHead == atHead, m.sender == member else { return Self.problem(409, "cda.message_id_conflict") }
+                return Self.receipt(200, messageID, UInt64(i + 1), body)
+            }
+            if let hold = holdAppends, hold > 0 {
+                holdAppends = hold - 1
+                return Self.problem(503, "cda.provider_unavailable")
+            }
+            guard atHead == head else { return Self.problem(409, "cda.head_changed") }
+            var c = circle
+            c.log.append((messageID, member, atHead, body))
+            circles[id] = c
+            return Self.receipt(201, messageID, head + 1, body)
         default:
             return Self.problem(404, "cda.resource_not_found")
         }
+    }
+
+    /// Number of fresh Appends answered with 503 before they are stored.
+    var holdAppends: Int?
+
+    static func roster(_ c: Circle) -> [String] {
+        ((c.descriptor["roster"] as? [[String: Any]]) ?? []).compactMap { $0["memberID"] as? String }
+    }
+
+    static func json(_ http: Int, _ object: [String: Any]) -> HTTPResponse {
+        HTTPResponse(status: http, headers: ["Cache-Control": "no-store", "Content-Type": "application/json"],
+                     body: try! JSONSerialization.data(withJSONObject: object))
+    }
+
+    static func receipt(_ http: Int, _ id: String, _ sequence: UInt64, _ payload: Data) -> HTTPResponse {
+        json(http, ["messageID": id, "sequence": String(sequence), "storedAt": "2026-12-10T10:00:00Z",
+                    "payloadDigest": ["algorithm": "sha-256", "value": Data(SHA256.hash(data: payload)).base64URL]])
     }
 
     static func size(_ c: Circle) -> Int { (c.descriptor["roster"] as? [Any])?.count ?? 0 }
@@ -152,14 +209,14 @@ private final class FakeProvider: CDATransport, @unchecked Sendable {
 }
 
 final class FormationProviderDriverTests: XCTestCase {
-    private struct Device {
+    struct Device {
         let engine: CircleMls
         let formationID: String
         let credential: MemberCredential
     }
 
     /// Pairs, binds and finalizes a two-member formation up to G03.
-    private func formed(at h: UInt64) throws -> (Device, Device, String) {
+    func formed(at h: UInt64) throws -> (Device, Device, String) {
         let (creatorKey, creatorSigning) = try key(0)
         let (inviteeKey, inviteeSigning) = try key(1)
         let a = try CircleMls.openInMemory()
@@ -193,7 +250,7 @@ final class FormationProviderDriverTests: XCTestCase {
                 created.circleId)
     }
 
-    private func driver(_ d: Device, _ provider: FakeProvider, _ clock: TestClock, maxWait: UInt64 = 60) throws -> FormationProviderDriver {
+    func driver(_ d: Device, _ provider: FakeProvider, _ clock: TestClock, maxWait: UInt64 = 60) throws -> FormationProviderDriver {
         FormationProviderDriver(
             engine: d.engine,
             client: CDAClient(origin: try ProviderOrigin(origin), transport: provider),

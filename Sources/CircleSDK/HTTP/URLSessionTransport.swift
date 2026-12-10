@@ -13,9 +13,25 @@ import FoundationNetworking
 public final class URLSessionTransport: CDATransport, @unchecked Sendable {
     private let session: URLSession
     private let hub: DelegateHub
+    private let loopback: String?
 
     /// - Parameter timeout: idle timeout per request in seconds.
-    public init(timeout: TimeInterval = 30) {
+    public convenience init(timeout: TimeInterval = 30) {
+        self.init(timeout: timeout, loopback: nil)
+    }
+
+    /// Local interop only: sends every request, signed for the pinned
+    /// origin, unchanged to a plain-HTTP listener on this host's loopback
+    /// interface (for example a local provider harness that stands in for
+    /// the TLS edge of that origin). Only `127.0.0.1` and `localhost` are
+    /// accepted; anything else returns `nil`.
+    public convenience init?(loopbackPort port: UInt16, host: String = "127.0.0.1", timeout: TimeInterval = 30) {
+        guard host == "127.0.0.1" || host == "localhost", port > 0 else { return nil }
+        self.init(timeout: timeout, loopback: "http://\(host):\(port)")
+    }
+
+    private init(timeout: TimeInterval, loopback: String?) {
+        self.loopback = loopback
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
         config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
@@ -36,7 +52,7 @@ public final class URLSessionTransport: CDATransport, @unchecked Sendable {
     }
 
     public func send(_ request: SignedRequest, responseLimit: Int) async throws -> HTTPResponse {
-        let urlRequest = try Self.urlRequest(for: request)
+        let urlRequest = try Self.urlRequest(for: request, loopback: loopback)
         let task = session.dataTask(with: urlRequest)
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
@@ -48,8 +64,18 @@ public final class URLSessionTransport: CDATransport, @unchecked Sendable {
         }
     }
 
-    static func urlRequest(for request: SignedRequest) throws -> URLRequest {
-        guard let url = URL(string: request.targetURI), url.scheme == "https" || url.scheme == "http" else {
+    static func urlRequest(for request: SignedRequest, loopback: String? = nil) throws -> URLRequest {
+        var target = request.targetURI
+        if let loopback {
+            // Keep the exact origin-form target; replace only scheme and authority.
+            guard let url = URL(string: target), let host = url.host else { throw TransportError.invalidRequest(target) }
+            let authority = url.port.map { "\(host):\($0)" } ?? host
+            guard let range = target.range(of: "https://" + authority), range.lowerBound == target.startIndex else {
+                throw TransportError.invalidRequest(target)
+            }
+            target.replaceSubrange(range, with: loopback)
+        }
+        guard let url = URL(string: target), url.scheme == "https" || url.scheme == "http" else {
             throw TransportError.invalidRequest(request.targetURI)
         }
         var r = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData)

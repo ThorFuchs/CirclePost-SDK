@@ -29,6 +29,7 @@ let xcframework = "build/xcframework/CircleMLSFFI.xcframework"
 if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcframework) {
     products.append(.library(name: "CircleMLS", targets: ["CircleMLS"]))
     products.append(.library(name: "CircleFormation", targets: ["CircleFormation"]))
+    products.append(.library(name: "CircleCore", targets: ["CircleCore"]))
     targets += [
         .binaryTarget(name: "CircleMLSFFI", path: xcframework),
         .target(
@@ -40,6 +41,8 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
         ),
         // Carries the core's CDA-FP-001 provider requests over CDAClient.
         .target(name: "CircleFormation", dependencies: ["CircleSDK", "CircleMLS"]),
+        // Core/Pull session for an active Circle: Append, Fetch, ordered receive.
+        .target(name: "CircleCore", dependencies: ["CircleSDK", "CircleMLS"]),
         .testTarget(
             name: "CircleMLSSmokeTests",
             dependencies: ["CircleMLS"],
@@ -47,8 +50,14 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
         ),
         .testTarget(
             name: "CircleFormationTests",
-            dependencies: ["CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")],
+            dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")],
             path: "rust/circle-mls/swift-smoke/Tests/CircleFormationTests"
+        ),
+        // S04 interop; skipped unless scripts/circle-s04-interop.sh runs it.
+        .testTarget(
+            name: "CircleInteropTests",
+            dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")],
+            path: "rust/circle-mls/swift-smoke/Tests/CircleInteropTests"
         ),
     ]
 }
