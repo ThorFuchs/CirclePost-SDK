@@ -66,7 +66,7 @@ Swift: `testAsynchronousPairingAcrossFFI` in the smoke package covers a complete
 
 ## Evidence (S03c, 2026-12-09, Linux x86_64): finalization to G03
 
-Finalization (CDA-FP-001 §3.2, §4, §5.2, §5.4) is in `src/formation/finalize.rs`; the UniFFI calls `formation_finalize`, `formation_activation` and `formation_mark_activated` are in `src/formation_api.rs`. KeyPackage creation, group creation, the Welcome join and the readiness exporter run in the same SQLite transaction as the formation state. The offer and its private KeyPackage state, the selection lock and the group, and the consumed Welcome and the own readiness statement therefore commit together or not at all.
+Finalization (CDA-FP-001 §3.2, §4, §5.2, §5.4) is in `src/formation/finalize.rs`; the UniFFI calls `formation_finalize` and `formation_activation` are in `src/formation_api.rs` (S03c also had `formation_mark_activated`; S03d removed it, see below). KeyPackage creation, group creation, the Welcome join and the readiness exporter run in the same SQLite transaction as the formation state. The offer and its private KeyPackage state, the selection lock and the group, and the consumed Welcome and the own readiness statement therefore commit together or not at all.
 
 The transcript T, the descriptor D and the ready body use exactly the field sets of the F02A recipe that `tests/formation.rs` checks against the frozen vectors. The group context digest, Welcome digest and epoch authenticator come from the real engine state. Every device derives C and R itself.
 
@@ -83,13 +83,46 @@ The transcript T, the descriptor D and the ready body use exactly the field sets
 
 Swift: `testFinalizationToReadinessAndActivationAcrossFFI` runs pairing, FStart, offer, group, readiness, activation and the first application record across the FFI. The smoke package passes 5/5 on Linux.
 
+## Evidence (S03d, 2026-12-10, Linux x86_64): provider activation, advisory abort, key erasure
+
+The provider lifecycle (CDA-FP-001 §5.5, §6.1–6.4) is in `src/formation/provider.rs`. The core decides every request: provision (creator, first), the own activation confirmation, or the provider abort. It also decides when the request is due and what each answer means. The UniFFI calls are `formation_provider_step`, `formation_provider_outcome` and `formation_provider_resume`. `formation_mark_activated` is gone: local activation now happens only on a `200 active` CircleStatus that matches the pinned CircleID, formationID, R, roster size and E, after G03, with the own confirmation exposed and no stop.
+
+Before a request is returned to the app, its exposure flag (RExp, PExp, AExp, abort) and its attempt count are committed in the same transaction. A crash between step and network therefore never loses an exposure. An answer that arrives for an older dispatch changes nothing.
+
+The advisory stop (§5.2.1) and custody are in `src/formation/stop.rs`; the UniFFI calls are `formation_abort` and `formation_discard`. `save` applies custody in every transaction:
+- Active, or provider-closed: the temporary formation keys, the OOB session secrets and the cached responses are erased.
+- Aborted, expired, a stop without exposure, or an explicit discard: the MLS group state is erased as well.
+
+Swift: `Sources/CircleFormation/FormationProviderDriver.swift` (product `CircleFormation`, Mac with the XCFramework) carries the core's requests over `CDAClient`. Answers are mapped to `ProviderOutcome` as follows:
+- a CircleStatus becomes `status`;
+- a conforming Problem becomes `problem`, with Retry-After;
+- everything else becomes `unknown`.
+
+A request for another member or key is refused before signing. Waits go through an injected sleeper, bounded by `maxWait`; beyond it the run returns `deferred`.
+
+`tests/provider.rs` has 10 tests. The finalization harness moved to `tests/common`. The full suite passes with `--locked`: 8 unit, 14 facade, 8 finalization, 12 formation, 18 pairing, 10 provider and 6 spike tests. Clippy with `-D warnings` is clean.
+
+| Area | Tests |
+|---|---|
+| Activation | 3 members against an in-process fake provider. The fake checks exact JCS bodies, recomputes R from D and C, and answers 401 before provisioning, 202 pending and 200 active. Every device activates, and only after `200 active`. |
+| Exposure | The flag and attempt are durable before the request leaves. A reply to a superseded dispatch is ignored. |
+| Scheduling | At most 12 attempts per episode and 64 in total. Backoff is min(60, 2^(k−1)); a longer Retry-After wins; a restart never shortens a delay. |
+| Decision table | 429 without Retry-After pauses. Other 401/403/404 pause. 409 conflicts halt. A status that differs from the pinned values halts. Active before AExp halts. Pending after Active halts. |
+| Deadline | Past E only explicit reconciliation of an exposed request: exactly the original body, at most 8 per episode. 410 on the creator's first provision gives ExpiredHistoryUnknown. |
+| Abort | An abort before finalization reaches only bound members. A provider abort after the group was formed, with 200 aborted, erases keys and MLS state. An advisory stop with an unknown context only halts. Before binding, an invitee's stop is local only. |
+| Discard | After a stop with exposure the reconciliation material is kept until an explicit discard. |
+
+Swift: the smoke package now also builds `CircleSDK` and `CircleFormation` from the package sources and passes 7/7 on Linux:
+- `testFinalizationToReadinessAndActivationAcrossFFI` activates through `formation_provider_step`/`_outcome`.
+- `FormationProviderDriverTests` runs both members end to end through `CDAClient` against a fake transport that answers on the wire. It covers an early-rendezvous 401, a 503 with Retry-After 7, 202 pending, 200 active with key erasure, a foreign credential refused unsent, and a provider abort that erases the MLS state.
+
 ## Not covered yet (NOT_RUN)
 
-- CDA activation itself: the Swift provider call with the provision body and the verification of the provider's answer (S03d). `formation_mark_activated` currently relies on the app calling it only after the provider's verified confirmation.
-- Advisory abort transfers (§5.2.1).
+- A real CDA provider. All provider evidence is against in-process fakes. No conformance claim is made.
+- The uncertain-exposure flag U of §5.5. The core treats every unknown outcome as exposed and possibly applied, but does not record U separately.
+- Reconciliation after a local stop. A stop with exposure keeps the material, but there is no driver flow yet that reconciles it with the provider before a discard.
 - The local monotonic pairing timer. The core measures the 1800 s bound on the nonregressing trusted clock that the app passes in. A native monotonic timer remains an app-side qualification item.
-- Erasing temporary formation keys and KeyPackage private state after the attempt ends or fails.
-- Camera/QR UX, macOS/iOS runs of the new API (the XCFramework must be rebuilt), and iPhone device runs.
+- Camera/QR UX, background scheduling of `deferred` runs, macOS/iOS runs of the new API and of `CircleFormation` (the XCFramework must be rebuilt), and iPhone device runs.
 - Independent cryptographic review and cross-implementation interop. No conformance claim is made.
 
 ## Consequences

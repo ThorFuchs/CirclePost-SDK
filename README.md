@@ -81,7 +81,7 @@ This is local evidence only. It is not CDA conformance, not native-device eviden
 | S00 | Package, transport-independent CDA signing and encoding, MLS engine decision | done |
 | S01 | URLSession transport (no-store, no redirects, bounded bodies), response contract and error mapping, typed client for all 12 operations | done; Linux, macOS and iOS simulator; iPhone run pending |
 | S02 | `circle-mls` facade: formation, framed log records, ordered receive, staged commits; transactional SQLite storage; UniFFI bindings and XCFramework script | done; XCFramework built on macOS 27.3 / Xcode 27.2 (iOS arm64, iOS simulator arm64+x86_64, macOS arm64+x86_64); iPhone run pending |
-| S03 | Asynchronous formation (CDA-FP-001): QR/OOB transfer, JCS commitments, activation | S03a done: formation primitives match the F02A/F02B vectors. S03b done: pairing and binding state machine with UniFFI API (Linux). S03c done: finalization through the complete readiness set (G03) and the activation gate (Linux). S03d (CDA activation from Swift, abort, key erasure) is next. |
+| S03 | Asynchronous formation (CDA-FP-001): QR/OOB transfer, JCS commitments, activation | S03a done: formation primitives match the F02A/F02B vectors. S03b done: pairing and binding state machine with UniFFI API (Linux). S03c done: finalization through the complete readiness set (G03) and the activation gate (Linux). S03d done: CDA provision/activation/abort scheduled by the core and sent from Swift (`CircleFormation`), advisory abort, key erasure (Linux, fake provider). |
 | S04 | Two-endpoint Core/Pull interop against a local reference provider | planned |
 
 ## Consumer independence

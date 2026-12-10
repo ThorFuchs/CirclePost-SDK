@@ -59,7 +59,18 @@ The `formation` module holds the byte-exact building blocks of `cda-formation-as
 | Invitee | `formation_receive` (initial-group) | Verifies the selection with its own exact offer, joins through the Welcome, derives T, C and R itself (a differing claim halts) and returns its readiness for every other member |
 | Both | `formation_receive` (readiness) | Verifies one original ready statement, directly or relayed, including the recomputed exporter witness. Readiness before the group is rejected without allocation and must be delivered again |
 | Both | `formation_activation` | After G03: R, C, F, E and, on the creator, the exact JCS bytes of the ten-field CDA provision body |
-| Both | `formation_mark_activated` | Records the provider's activation of exactly R. Until then `prepare_application` refuses application records |
+
+### Provider and abort API (UniFFI)
+
+| Role | Call | Result |
+|---|---|---|
+| Both | `formation_provider_step` | The next CDA request (provision, own activation, provider abort) with exact body, signing member and key; or wait until a time; or idle with the reason. Exposure flag and attempt are durable before it returns |
+| Both | `formation_provider_outcome` | Integrates the answer to one dispatch (CircleStatus, Problem with Retry-After, or unknown). Local activation only on a matching `200 active`; until then `prepare_application` refuses application records |
+| Both | `formation_provider_resume` | Explicit new episode after a pause or after E (reconciliation of an exposed request, at most 8 attempts) |
+| Both | `formation_abort` | Local stop before activation; advisory abort transfers to bound members; optionally a provider abort before E |
+| Both | `formation_discard` | Explicit discard after a stop: keys and MLS state are erased |
+
+Custody is applied on every save. Once active, the temporary formation keys and cached transfers are erased. When aborted, expired, stopped without exposure, or discarded, the MLS state is erased as well. `Sources/CircleFormation` (Swift) carries the requests over `CDAClient`.
 
 Engine work (KeyPackage, group creation, Welcome, exporter) runs in the same SQLite transaction as the formation state. If E passes without the complete readiness set, the attempt stops.
 

@@ -1,0 +1,284 @@
+// End-to-end evidence for S03d on the Swift side: the real circle-mls core
+// schedules the CDA-FP-001 provider requests, FormationProviderDriver signs and
+// sends them through CDAClient, and an in-process fake provider answers on the
+// wire (status codes, headers, JSON bodies) the way CDA-FP-001 §6 describes.
+// It is not a conformance run against a real provider.
+import CircleFormation
+import CircleMLS
+import CircleSDK
+import Crypto
+import Foundation
+import XCTest
+
+private let origin = "https://provider.example"
+
+private extension Data {
+    var base64URL: String {
+        base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+
+    init(hex: String) {
+        var bytes = [UInt8]()
+        var index = hex.startIndex
+        while index < hex.endIndex {
+            let next = hex.index(index, offsetBy: 2)
+            bytes.append(UInt8(hex[index..<next], radix: 16)!)
+            index = next
+        }
+        self.init(bytes)
+    }
+}
+
+/// RFC 8032 §7.1 test keys 1 and 2.
+private let seeds = [
+    "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+    "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb",
+]
+
+private func key(_ i: Int) throws -> (CircleMLS.AuthorizationKey, CircleSDK.AuthorizationKey) {
+    let keyID = Data(repeating: UInt8(7 + i), count: 16).base64URL
+    let privateKey = try Curve25519.Signing.PrivateKey(rawRepresentation: Data(hex: seeds[i]))
+    return (
+        CircleMLS.AuthorizationKey(keyId: keyID, publicKey: privateKey.publicKey.rawRepresentation),
+        CircleSDK.AuthorizationKey(keyID: try KeyID(keyID), privateKey: privateKey)
+    )
+}
+
+/// Logical clock shared by the cores, the driver and its sleeper.
+private final class TestClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: UInt64
+    private(set) var sleeps: [UInt64] = []
+    init(_ value: UInt64) { self.value = value }
+    var now: UInt64 { lock.withLock { value } }
+    func sleep(_ seconds: UInt64) { lock.withLock { value += seconds; sleeps.append(seconds) } }
+}
+
+/// One CDA provider in memory, answering on the wire.
+private final class FakeProvider: CDATransport, @unchecked Sendable {
+    struct Circle {
+        var descriptor: [String: Any]
+        var confirmed: Set<String> = []
+        var aborted = false
+    }
+
+    struct Seen: Equatable {
+        let method: String
+        let path: String
+        let member: String
+        let body: Data
+    }
+
+    private let lock = NSLock()
+    private var circles: [String: Circle] = [:]
+    /// Responses returned before any normal handling, in order.
+    var script: [HTTPResponse] = []
+    private(set) var seen: [Seen] = []
+
+    func send(_ request: SignedRequest, responseLimit: Int) async throws -> HTTPResponse {
+        lock.withLock { handle(request) }
+    }
+
+    private func handle(_ request: SignedRequest) -> HTTPResponse {
+        let path = String(request.targetURI.dropFirst(origin.count))
+        let member = request.headers.first { $0.name == "CDA-Member-ID" }?.value ?? ""
+        let body = request.body ?? Data()
+        seen.append(Seen(method: request.method, path: path, member: member, body: body))
+        if !script.isEmpty { return script.removeFirst() }
+        let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
+        let parts = path.split(separator: "/").map(String.init)
+        guard parts.count >= 3, parts[0] == "v1", parts[1] == "circles" else { return Self.problem(404, "cda.resource_not_found") }
+        let id = parts[2]
+        switch (request.method, parts.count > 3 ? parts[3] : nil) {
+        case ("PUT", nil):
+            if let existing = circles[id] {
+                return Self.status(200, id, existing)
+            }
+            XCTAssertEqual(json.count, 10)
+            XCTAssertEqual(json["creatorMemberID"] as? String, member, "only the creator provisions")
+            circles[id] = Circle(descriptor: json)
+            return Self.status(201, id, circles[id]!)
+        case ("POST", "activation"), ("POST", "formation-abort"):
+            guard var circle = circles[id] else { return Self.problem(401, "cda.authentication_failed") }
+            XCTAssertEqual(json.count, 2)
+            guard json["formationID"] as? String == circle.descriptor["formationID"] as? String,
+                  json["rosterCommitment"] as? String == circle.descriptor["rosterCommitment"] as? String
+            else { return Self.problem(409, "cda.roster_commitment_conflict") }
+            if parts[3] == "formation-abort" {
+                guard circle.confirmed.count < Self.size(circle) else { return Self.problem(409, "cda.formation_already_active") }
+                circle.aborted = true
+                circles[id] = circle
+                return Self.status(200, id, circle)
+            }
+            if circle.aborted { return Self.problem(410, "cda.formation_aborted") }
+            circle.confirmed.insert(member)
+            circles[id] = circle
+            return Self.status(circle.confirmed.count == Self.size(circle) ? 200 : 202, id, circle)
+        default:
+            return Self.problem(404, "cda.resource_not_found")
+        }
+    }
+
+    static func size(_ c: Circle) -> Int { (c.descriptor["roster"] as? [Any])?.count ?? 0 }
+
+    static func status(_ http: Int, _ id: String, _ c: Circle) -> HTTPResponse {
+        let active = c.confirmed.count == size(c) && !c.aborted
+        let object: [String: Any] = [
+            "circleID": id,
+            "state": c.aborted ? "closed" : active ? "active" : "pending",
+            "rosterCommitment": c.descriptor["rosterCommitment"]!,
+            "rosterSize": size(c),
+            "confirmationsReceived": c.confirmed.count,
+            "formationID": c.descriptor["formationID"]!,
+            "expiresAt": c.descriptor["expiresAt"]!,
+            "formationOutcome": c.aborted ? "aborted" : active ? "activated" : "pending",
+        ]
+        return HTTPResponse(
+            status: http,
+            headers: ["Cache-Control": "no-store", "Content-Type": "application/json"],
+            body: try! JSONSerialization.data(withJSONObject: object))
+    }
+
+    static func problem(_ http: Int, _ code: String, retryAfter: UInt64? = nil) -> HTTPResponse {
+        var headers = ["Cache-Control": "no-store", "Content-Type": "application/problem+json"]
+        if http == 401 { headers["WWW-Authenticate"] = ResponseValidator.challenge }
+        if let retryAfter { headers["Retry-After"] = String(retryAfter) }
+        let object: [String: Any] = ["type": "about:blank", "title": "problem", "status": http, "code": code]
+        return HTTPResponse(status: http, headers: headers, body: try! JSONSerialization.data(withJSONObject: object))
+    }
+}
+
+final class FormationProviderDriverTests: XCTestCase {
+    private struct Device {
+        let engine: CircleMls
+        let formationID: String
+        let credential: MemberCredential
+    }
+
+    /// Pairs, binds and finalizes a two-member formation up to G03.
+    private func formed(at h: UInt64) throws -> (Device, Device, String) {
+        let (creatorKey, creatorSigning) = try key(0)
+        let (inviteeKey, inviteeSigning) = try key(1)
+        let a = try CircleMls.openInMemory()
+        let b = try CircleMls.openInMemory()
+        let created = try a.formationCreate(
+            providerOrigin: origin, ownLabel: "Anna", otherLabels: ["Eva"], authorizationKey: creatorKey, now: h)
+        let slot = try XCTUnwrap(created.slots.first { !$0.own })
+        let q1 = try a.formationPairingQr(formationId: created.formationId, slotId: slot.slotId, now: h)
+        let scan = try b.formationScanInvitation(qrText: q1, authorizationKey: inviteeKey, now: h)
+        let challenge = try a.formationScanResponse(formationId: created.formationId, qrText: scan.responseQr, now: h)
+        let response = try b.formationReceive(envelope: XCTUnwrap(challenge.outbound.first), now: h + 1)
+        let confirm = try a.formationReceive(envelope: XCTUnwrap(response.outbound.first), now: h + 2)
+        _ = try b.formationReceive(envelope: XCTUnwrap(confirm.outbound.first), now: h + 3)
+        let acceptance = try b.formationConsent(formationId: scan.status.formationId, now: h + 4)
+        let attestation = try a.formationReceive(envelope: XCTUnwrap(acceptance.outbound.first), now: h + 5)
+        _ = try b.formationReceive(envelope: XCTUnwrap(attestation.outbound.first), now: h + 6)
+        let f = h + 600
+        let start = try a.formationFinalize(formationId: created.formationId, now: f)
+        let offer = try b.formationReceive(envelope: XCTUnwrap(start.outbound.first), now: f + 10)
+        let group = try a.formationReceive(envelope: XCTUnwrap(offer.outbound.first), now: f + 20)
+        let joined = try b.formationReceive(envelope: group.outbound[0], now: f + 30)
+        XCTAssertEqual(try b.formationReceive(envelope: group.outbound[1], now: f + 31).status.stage, .readinessComplete)
+        XCTAssertEqual(try a.formationReceive(envelope: XCTUnwrap(joined.outbound.first), now: f + 40).status.stage, .readinessComplete)
+        func device(_ engine: CircleMls, _ fid: String, _ signing: CircleSDK.AuthorizationKey) throws -> Device {
+            let member = try engine.formationStatus(formationId: fid).memberId
+            return Device(engine: engine, formationID: fid,
+                          credential: MemberCredential(memberID: try MemberID(member), key: signing))
+        }
+        return (try device(a, created.formationId, creatorSigning),
+                try device(b, scan.status.formationId, inviteeSigning),
+                created.circleId)
+    }
+
+    private func driver(_ d: Device, _ provider: FakeProvider, _ clock: TestClock, maxWait: UInt64 = 60) throws -> FormationProviderDriver {
+        FormationProviderDriver(
+            engine: d.engine,
+            client: CDAClient(origin: try ProviderOrigin(origin), transport: provider),
+            credential: d.credential,
+            maxWait: maxWait,
+            clock: { clock.now },
+            sleep: { clock.sleep($0) })
+    }
+
+    func testDriverProvisionsAndActivatesBothMembersOverTheWire() async throws {
+        // OpenMLS checks KeyPackage lifetimes against the system clock.
+        let h = UInt64(Date().timeIntervalSince1970) - 7200
+        let (a, b, circle) = try formed(at: h)
+        let clock = TestClock(h + 700)
+        let provider = FakeProvider()
+
+        // The invitee before the creator provisioned: an early rendezvous 401
+        // is retried, then the run defers instead of spinning.
+        let early = try await driver(b, provider, clock, maxWait: 0).run(formationID: b.formationID)
+        guard case let .deferred(notBefore, _) = early else { return XCTFail("\(early)") }
+        XCTAssertGreaterThan(notBefore, clock.now)
+        XCTAssertEqual(provider.seen.last?.path, "/v1/circles/\(circle)/activation")
+
+        // The first provision meets a 503 with Retry-After: the run waits it out.
+        provider.script = [FakeProvider.problem(503, "cda.provider_unavailable", retryAfter: 7)]
+        let creatorRun = try await driver(a, provider, clock, maxWait: 10).run(formationID: a.formationID)
+        XCTAssertTrue(clock.sleeps.contains(7), "Retry-After is honoured: \(clock.sleeps)")
+        let provisions = provider.seen.filter { $0.method == "PUT" }
+        XCTAssertEqual(provisions.count, 2, "the 503 provision is sent again unchanged")
+        XCTAssertEqual(provisions[0].body, provisions[1].body)
+        let activation = try a.engine.formationActivation(formationId: a.formationID)
+        XCTAssertEqual(provisions[0].body, activation.provisionBody)
+        // After 202 pending the creator backs off; the run defers past maxWait.
+        guard case let .deferred(_, pending) = creatorRun else { return XCTFail("\(creatorRun)") }
+        XCTAssertNotEqual(pending.stage, .activated)
+        XCTAssertEqual(pending.provider?.observation, .pending)
+        XCTAssertTrue(pending.provider?.confirmationExposed ?? false)
+        XCTAssertThrowsError(try a.engine.prepareApplication(
+            circleId: circle, atHead: 0, messageId: "m1.1796040000.AAAAAAAAAAAAAAAAAAAAAA",
+            plaintext: Data("x".utf8), intentRef: nil))
+
+        clock.sleep(notBefore > clock.now ? notBefore - clock.now : 0)
+        let inviteeRun = try await driver(b, provider, clock).run(formationID: b.formationID)
+        guard case let .idle(_, inviteeStatus) = inviteeRun else { return XCTFail("\(inviteeRun)") }
+        XCTAssertEqual(inviteeStatus.stage, .activated)
+        XCTAssertEqual(inviteeStatus.provider?.observation, .active)
+
+        let creatorAgain = try await driver(a, provider, clock).run(formationID: a.formationID)
+        guard case let .idle(_, creatorStatus) = creatorAgain else { return XCTFail("\(creatorAgain)") }
+        XCTAssertEqual(creatorStatus.stage, .activated)
+        XCTAssertTrue(creatorStatus.keysErased, "temporary formation keys are erased once active")
+        for request in provider.seen where request.method == "POST" {
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: request.body) as? [String: String])
+            XCTAssertEqual(Set(json.keys), ["formationID", "rosterCommitment"])
+        }
+        _ = try a.engine.prepareApplication(
+            circleId: circle, atHead: 0, messageId: "m1.1796040000.AAAAAAAAAAAAAAAAAAAAAA",
+            plaintext: Data("x".utf8), intentRef: nil)
+    }
+
+    func testDriverRefusesAForeignCredentialAndAbortsOverTheWire() async throws {
+        let h = UInt64(Date().timeIntervalSince1970) - 7200
+        let (a, b, circle) = try formed(at: h)
+        let clock = TestClock(h + 700)
+        let provider = FakeProvider()
+        let foreign = Device(engine: a.engine, formationID: a.formationID, credential: b.credential)
+        do {
+            _ = try await driver(foreign, provider, clock).run(formationID: a.formationID)
+            XCTFail("sent with a foreign credential")
+        } catch {
+            XCTAssertEqual(error as? FormationProviderError, .credentialMismatch)
+        }
+        XCTAssertTrue(provider.seen.isEmpty)
+
+        // The creator provisions, then aborts at the provider before activation.
+        clock.sleep(120)
+        _ = try await driver(a, provider, clock, maxWait: 0).run(formationID: a.formationID)
+        XCTAssertEqual(provider.seen.first?.method, "PUT")
+        let stop = try a.engine.formationAbort(formationId: a.formationID, reason: "changed my mind", providerAbort: true, now: clock.now)
+        XCTAssertNotNil(stop.status.stopped)
+        clock.sleep(120)
+        let run = try await driver(a, provider, clock).run(formationID: a.formationID)
+        guard case let .idle(_, status) = run else { return XCTFail("\(run)") }
+        XCTAssertEqual(provider.seen.last?.path, "/v1/circles/\(circle)/formation-abort")
+        XCTAssertEqual(status.provider?.observation, .aborted)
+        XCTAssertTrue(status.mlsStateErased, "an aborted formation discards keys and MLS state")
+    }
+}

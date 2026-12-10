@@ -111,6 +111,20 @@ pub(crate) struct FormationState {
     /// Finalization state once FStart is fixed (creator) or admitted.
     #[serde(default)]
     pub finalization: Option<Finalization>,
+    /// Prepared advisory stops, deliverable again until `abort_expires`.
+    #[serde(default)]
+    pub abort_outbound: Vec<String>,
+    #[serde(default)]
+    pub abort_expires: u64,
+    /// Temporary formation keys and caches erased (§5.5).
+    #[serde(default)]
+    pub keys_erased: bool,
+    /// Unfinished MLS state of the attempt discarded (§5.5).
+    #[serde(default)]
+    pub mls_erased: bool,
+    /// Explicit irreversible local discard.
+    #[serde(default)]
+    pub discarded: bool,
 }
 
 /// Effect of one admitted input or local action.
@@ -145,11 +159,17 @@ pub(crate) struct InputFact {
 
 impl FormationState {
     pub(crate) fn signer(&self) -> Result<FormationSigner> {
+        if self.keys_erased {
+            return Err(not_permitted("formation keys erased"));
+        }
         let seed = decode_b64url(&self.signing_seed, 32)?;
         FormationSigner::from_seed(&seed.try_into().expect("32"))
     }
 
     pub(crate) fn recipient_secret(&self) -> Result<[u8; 32]> {
+        if self.keys_erased {
+            return Err(not_permitted("formation keys erased"));
+        }
         Ok(decode_b64url(&self.recipient_secret, 32)?.try_into().expect("32"))
     }
 
@@ -264,6 +284,11 @@ pub(crate) fn create(c: NewCreator) -> Result<FormationState> {
         slots: vec![],
         invitee: None,
         finalization: None,
+        abort_outbound: vec![],
+        abort_expires: 0,
+        keys_erased: false,
+        mls_erased: false,
+        discarded: false,
     };
     check_distinct_keys(&[&state.authorization_key["publicKey"], &json!(state.mls_signature_key), &json!(state.own_formation_key()?)])?;
     let own_slot = random_id()?;
@@ -587,6 +612,11 @@ pub(crate) fn scan_invitation(n: NewInvitee) -> Result<(FormationState, String)>
         slots: vec![],
         invitee: None,
         finalization: None,
+        abort_outbound: vec![],
+        abort_expires: 0,
+        keys_erased: false,
+        mls_erased: false,
+        discarded: false,
     };
     if state.member_id == q1["creatorMemberID"] {
         return Err(formation_error("MemberID collision with the creator"));
@@ -673,6 +703,10 @@ impl FormationState {
     /// Exact prepared outbound envelopes that may still be retransmitted.
     pub(crate) fn retransmittable(&self, now: u64) -> Vec<Vec<u8>> {
         if self.stopped.is_some() {
+            // Only the already prepared advisory stops, until their expiry.
+            if now < self.abort_expires {
+                return self.abort_outbound.iter().map(|e| e.as_bytes().to_vec()).collect();
+            }
             return vec![];
         }
         let mut out = vec![];
@@ -716,11 +750,12 @@ pub(crate) fn receive(
     let body = record["body"].clone();
     let signer = body["signerMemberID"].as_str().expect("checked").to_string();
     let kind = body["kind"].as_str().expect("checked").to_string();
-    let finalization = FINALIZATION_KINDS.contains(&kind.as_str());
+    let finalization = STATE_KINDS.contains(&kind.as_str());
     // Pairing kinds: the pinned direct counterpart. Finalization kinds: the
-    // manifest creator key or a member key from the verified B.
+    // manifest creator key or a member key from the verified B. Advisory
+    // stops: an admitted bound member only (§5.2.1).
     let pairing = if finalization {
-        let key = state.finalization_signer(&kind, &signer)?;
+        let key = if kind == "abort" { state.abort_signer(&signer)? } else { state.finalization_signer(&kind, &signer)? };
         super::keys::verify_record(&record, &decode_b64url(&key, 32)?)?;
         None
     } else {
@@ -770,7 +805,7 @@ pub(crate) fn receive(
             digest,
             semantic_key,
             response: outbound.iter().map(|b| String::from_utf8(b.clone()).expect("JSON")).collect(),
-            response_expires: state.fin()?.e(),
+            response_expires: body["expiresAt"].as_u64().expect("checked"),
         };
         return Ok((Output { disposition, outbound }, Some(fact)));
     };
@@ -800,9 +835,9 @@ pub(crate) fn receive(
     Ok((Output::accepted(outbound), Some(fact)))
 }
 
-/// Transfer kinds of the finalization phase (§5.2). `abort` is not emitted
-/// or admitted by this core yet.
-const FINALIZATION_KINDS: [&str; 4] = ["finalization-start", "keypackage-offer", "initial-group", "readiness"];
+/// Transfer kinds authorized by the formation state rather than a live
+/// pairing session (§5.2, §5.2.1).
+const STATE_KINDS: [&str; 5] = ["finalization-start", "keypackage-offer", "initial-group", "readiness", "abort"];
 
 impl FormationState {
     /// (pinned formation key, Q1, local session start) of an authorized

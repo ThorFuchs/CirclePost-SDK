@@ -28,6 +28,7 @@ var targets: [Target] = [
 let xcframework = "build/xcframework/CircleMLSFFI.xcframework"
 if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcframework) {
     products.append(.library(name: "CircleMLS", targets: ["CircleMLS"]))
+    products.append(.library(name: "CircleFormation", targets: ["CircleFormation"]))
     targets += [
         .binaryTarget(name: "CircleMLSFFI", path: xcframework),
         .target(
@@ -37,10 +38,17 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
             exclude: ["circle_mlsFFI.h", "circle_mlsFFI.modulemap"],
             sources: ["circle_mls.swift"]
         ),
+        // Carries the core's CDA-FP-001 provider requests over CDAClient.
+        .target(name: "CircleFormation", dependencies: ["CircleSDK", "CircleMLS"]),
         .testTarget(
             name: "CircleMLSSmokeTests",
             dependencies: ["CircleMLS"],
             path: "rust/circle-mls/swift-smoke/Tests/CircleMLSSmokeTests"
+        ),
+        .testTarget(
+            name: "CircleFormationTests",
+            dependencies: ["CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")],
+            path: "rust/circle-mls/swift-smoke/Tests/CircleFormationTests"
         ),
     ]
 }
