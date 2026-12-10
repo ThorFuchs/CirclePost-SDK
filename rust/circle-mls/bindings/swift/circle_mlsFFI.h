@@ -274,6 +274,11 @@ void uniffi_circle_mls_fn_method_circlemls_acknowledge_events(uint64_t ptr, Rust
 RustBuffer uniffi_circle_mls_fn_method_circlemls_begin_formation(uint64_t ptr, RustBuffer circle_id, RustBuffer member_id, RustBuffer origin, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_BEGIN_LEAVE
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_BEGIN_LEAVE
+void uniffi_circle_mls_fn_method_circlemls_begin_leave(uint64_t ptr, RustBuffer circle_id, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_CANCEL_PENDING
 #define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_CANCEL_PENDING
 void uniffi_circle_mls_fn_method_circlemls_cancel_pending(uint64_t ptr, RustBuffer circle_id, RustCallStatus *_Nonnull out_status
@@ -307,6 +312,11 @@ RustBuffer uniffi_circle_mls_fn_method_circlemls_join_group(uint64_t ptr, RustBu
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_MARK_CLOSED
 #define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_MARK_CLOSED
 void uniffi_circle_mls_fn_method_circlemls_mark_closed(uint64_t ptr, RustBuffer circle_id, uint64_t final_head, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_MARK_GAP
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_MARK_GAP
+void uniffi_circle_mls_fn_method_circlemls_mark_gap(uint64_t ptr, RustBuffer circle_id, uint64_t retention_floor, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_PENDING_RECORD
@@ -696,6 +706,12 @@ uint16_t uniffi_circle_mls_checksum_method_circlemls_begin_formation(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_CHECKSUM_METHOD_CIRCLEMLS_BEGIN_LEAVE
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_CHECKSUM_METHOD_CIRCLEMLS_BEGIN_LEAVE
+uint16_t uniffi_circle_mls_checksum_method_circlemls_begin_leave(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_CHECKSUM_METHOD_CIRCLEMLS_CANCEL_PENDING
 #define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_CHECKSUM_METHOD_CIRCLEMLS_CANCEL_PENDING
 uint16_t uniffi_circle_mls_checksum_method_circlemls_cancel_pending(void
@@ -735,6 +751,12 @@ uint16_t uniffi_circle_mls_checksum_method_circlemls_join_group(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_CHECKSUM_METHOD_CIRCLEMLS_MARK_CLOSED
 #define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_CHECKSUM_METHOD_CIRCLEMLS_MARK_CLOSED
 uint16_t uniffi_circle_mls_checksum_method_circlemls_mark_closed(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_CHECKSUM_METHOD_CIRCLEMLS_MARK_GAP
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_CHECKSUM_METHOD_CIRCLEMLS_MARK_GAP
+uint16_t uniffi_circle_mls_checksum_method_circlemls_mark_gap(void
     
 );
 #endif

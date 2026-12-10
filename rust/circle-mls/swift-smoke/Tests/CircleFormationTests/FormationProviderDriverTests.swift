@@ -57,8 +57,9 @@ final class TestClock: @unchecked Sendable {
     func sleep(_ seconds: UInt64) { lock.withLock { value += seconds; sleeps.append(seconds) } }
 }
 
-/// One CDA provider in memory, answering on the wire: formation (§6) and a
-/// minimal Core log (head, conditional Append with exact replay, Fetch).
+/// One CDA provider in memory, answering on the wire: formation (§6), a
+/// minimal Core log (head, conditional Append with exact replay, Fetch) and
+/// lifecycle (Leave/closure with receipt replay, retention floor).
 final class FakeProvider: CDATransport, @unchecked Sendable {
     struct Circle {
         var descriptor: [String: Any]
@@ -66,6 +67,12 @@ final class FakeProvider: CDATransport, @unchecked Sendable {
         var aborted = false
         /// (messageID, sender, atHead, payload) in sequence order.
         var log: [(id: String, sender: String, atHead: UInt64, payload: Data)] = []
+        /// Closure time; the head is then frozen (CDA-CL-001).
+        var closedAt: UInt64?
+        /// Departed Members and their exact receipts.
+        var receipts: [String: [String: Any]] = [:]
+        /// First retained sequence.
+        var floor: UInt64 = 1
     }
 
     struct Seen: Equatable {
@@ -122,16 +129,40 @@ final class FakeProvider: CDATransport, @unchecked Sendable {
             circle.confirmed.insert(member)
             circles[id] = circle
             return Self.status(circle.confirmed.count == Self.size(circle) ? 200 : 202, id, circle)
-        case ("GET", "head"), ("GET", "messages"), ("POST", "messages"):
-            guard let circle = circles[id], Self.roster(circle).contains(member) else {
+        case ("GET", "head"), ("GET", "messages"), ("POST", "messages"), ("POST", "leave"):
+            guard var circle = circles[id], Self.roster(circle).contains(member) else {
                 return Self.problem(401, "cda.authentication_failed")
             }
             let head = UInt64(circle.log.count)
+            if let receipt = circle.receipts[member] {
+                return parts[3] == "leave" ? Self.json(200, receipt) : Self.problem(404, "cda.resource_not_found")
+            }
+            var closure: [String: Any] = [:]
+            if let closedAt = circle.closedAt { closure["closedAt"] = closedAt }
+            let state = circle.closedAt == nil ? "active" : "closed"
+            if parts[3] == "leave" {
+                let now = UInt64(Date().timeIntervalSince1970)
+                if circle.closedAt == nil { circle.closedAt = now }
+                let receipt: [String: Any] = [
+                    "circleID": id, "memberID": member, "state": "closed", "closedAt": circle.closedAt!,
+                    "finalHead": String(head), "departedAt": now, "receiptExpiresAt": now + 86_400,
+                ]
+                circle.receipts[member] = receipt
+                circles[id] = circle
+                return Self.json(200, receipt)
+            }
             if request.method == "GET", parts[3] == "head" {
-                return Self.json(200, ["state": "active", "head": String(head), "retentionFloor": "1", "minimumRetentionSeconds": 7_776_000])
+                return Self.json(200, ["state": state, "head": String(head), "retentionFloor": String(circle.floor),
+                                       "minimumRetentionSeconds": 7_776_000].merging(closure) { a, _ in a })
             }
             if request.method == "GET" {
                 let after = UInt64(query.dropFirst("after=".count).prefix { $0.isNumber }) ?? 0
+                if after + 1 < circle.floor {
+                    let object: [String: Any] = ["type": "about:blank", "title": "problem", "status": 410, "code": "cda.cursor_expired",
+                                                 "requestedCursor": String(after), "retentionFloor": String(circle.floor), "head": String(head)]
+                    return HTTPResponse(status: 410, headers: ["Cache-Control": "no-store", "Content-Type": "application/problem+json"],
+                                        body: try! JSONSerialization.data(withJSONObject: object))
+                }
                 let rows = circle.log.enumerated().filter { UInt64($0.offset) >= after }.prefix(2)
                 let messages: [[String: Any]] = rows.map { i, m in
                     ["messageID": m.id, "senderMemberID": m.sender, "sequence": String(i + 1),
@@ -139,7 +170,8 @@ final class FakeProvider: CDATransport, @unchecked Sendable {
                 }
                 let next = rows.last.map { UInt64($0.offset + 1) } ?? after
                 return Self.json(200, ["messages": messages, "nextCursor": String(next), "headAtRead": String(head),
-                                       "retentionFloorAtRead": "1", "hasMore": next < head, "stateAtRead": "active"])
+                                       "retentionFloorAtRead": String(circle.floor), "hasMore": next < head,
+                                       "stateAtRead": state].merging(closure) { a, _ in a })
             }
             let atHead = UInt64(query.dropFirst("atHead=".count)) ?? .max
             let messageID = request.headers.first { $0.name == "CDA-Message-ID" }?.value ?? ""
@@ -148,6 +180,7 @@ final class FakeProvider: CDATransport, @unchecked Sendable {
                 guard m.payload == body, m.atHead == atHead, m.sender == member else { return Self.problem(409, "cda.message_id_conflict") }
                 return Self.receipt(200, messageID, UInt64(i + 1), body)
             }
+            if circle.closedAt != nil { return Self.problem(410, "cda.circle_closed") }
             if let hold = holdAppends, hold > 0 {
                 holdAppends = hold - 1
                 return Self.problem(503, "cda.provider_unavailable")
@@ -164,6 +197,11 @@ final class FakeProvider: CDATransport, @unchecked Sendable {
 
     /// Number of fresh Appends answered with 503 before they are stored.
     var holdAppends: Int?
+
+    /// Retention: every record before `floor` has expired.
+    func expire(_ circleID: String, before floor: UInt64) {
+        lock.withLock { circles[circleID]?.floor = floor }
+    }
 
     static func roster(_ c: Circle) -> [String] {
         ((c.descriptor["roster"] as? [[String: Any]]) ?? []).compactMap { $0["memberID"] as? String }

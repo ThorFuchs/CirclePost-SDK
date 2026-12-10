@@ -426,3 +426,41 @@ fn closure_drains_then_erases() {
     assert!(net.nodes[1].readiness_exporter(CIRCLE, vec![]).is_err());
     assert_eq!(net.nodes[1].events(CIRCLE).unwrap().len(), 1, "app events kept");
 }
+
+#[test]
+fn leave_intent_suspends_sends_and_survives_closure() {
+    let (mut net, _) = Net::form(2);
+    net.send(0, "before");
+    net.sync_all();
+    let id = net.fresh_id();
+    let pending = net.nodes[1].prepare_application(CIRCLE, 1, &id, b"in flight".to_vec(), None).unwrap();
+    net.nodes[1].begin_leave(CIRCLE).unwrap();
+    net.nodes[1].begin_leave(CIRCLE).unwrap();
+    assert!(net.nodes[1].status(CIRCLE).unwrap().leaving);
+    assert!(!net.nodes[0].status(CIRCLE).unwrap().leaving);
+    let id2 = net.fresh_id();
+    assert!(matches!(net.nodes[1].prepare_self_update(CIRCLE, 1, &id2), Err(CircleMlsError::NotPermitted(_))));
+    // The in-flight record still resolves through the log.
+    assert!(net.append(1, &pending));
+    assert!(matches!(&net.sync(1)[..], [ReceiveOutcome::OwnEcho { .. }]));
+    net.nodes[1].mark_closed(CIRCLE, 2).unwrap();
+    net.nodes[1].erase(CIRCLE, false).unwrap();
+    assert!(matches!(net.nodes[1].begin_leave(CIRCLE), Err(CircleMlsError::NotPermitted(_))));
+}
+
+#[test]
+fn retention_gap_blocks_sticky_at_the_durable_cursor() {
+    let (mut net, _) = Net::form(2);
+    net.send(0, "one");
+    net.send(0, "two");
+    assert!(matches!(net.nodes[1].mark_gap(CIRCLE, 1), Err(CircleMlsError::InvalidInput(_))), "no gap at floor 1");
+    net.nodes[1].mark_gap(CIRCLE, 3).unwrap();
+    let st = net.nodes[1].status(CIRCLE).unwrap();
+    assert_eq!(st.cursor, 0);
+    assert!(st.blocked.unwrap().starts_with("retention_gap: sequences 1..2"));
+    let entry = net.log[0].clone();
+    assert!(matches!(net.nodes[1].receive(CIRCLE, entry), Err(CircleMlsError::NotPermitted(_))), "no skip, no resume");
+    let id = net.fresh_id();
+    assert!(matches!(net.nodes[1].prepare_application(CIRCLE, 0, &id, b"x".to_vec(), None), Err(CircleMlsError::NotPermitted(_))));
+    net.nodes[1].erase(CIRCLE, true).unwrap();
+}

@@ -55,6 +55,9 @@ CREATE TABLE IF NOT EXISTS event (
     epoch            TEXT NOT NULL,
     PRIMARY KEY (circle_id, sequence, ordinal)
 ) STRICT;
+CREATE TABLE IF NOT EXISTS leave_intent (
+    circle_id  TEXT PRIMARY KEY REFERENCES circle(circle_id) ON DELETE CASCADE
+) STRICT;
 CREATE TABLE IF NOT EXISTS formation (
     formation_id         TEXT PRIMARY KEY,
     circle_id            TEXT NOT NULL,
@@ -202,6 +205,15 @@ pub(crate) fn save(tx: &Transaction, row: &CircleRow) -> Result<()> {
 pub(crate) fn block(tx: &Transaction, circle_id: &str, reason: &str) -> Result<()> {
     tx.execute("UPDATE circle SET blocked = ?2 WHERE circle_id = ?1 AND blocked IS NULL", params![circle_id, reason])?;
     Ok(())
+}
+
+/// Durable leave intent (CDA-CL-001): sends, rotation and Push stay
+/// suspended from before the first Leave transmission.
+pub(crate) fn leave_intended(tx: &Transaction, circle_id: &str) -> Result<bool> {
+    Ok(tx
+        .query_row("SELECT 1 FROM leave_intent WHERE circle_id = ?1", params![circle_id], |_| Ok(()))
+        .optional()?
+        .is_some())
 }
 
 pub(crate) struct OutboxRow {

@@ -1,7 +1,8 @@
 // CircleSession (Core/Pull) against the in-process FakeProvider: paged Pull,
 // own-echo acceptance, outcome-unknown 503 with an exact resend, a
-// head-changed conflict and a self-update. The same flows run over real HTTP
-// against the CDA reference harness in CircleInteropTests (S04).
+// head-changed conflict and a self-update (S04); Leave/closure and a
+// retention gap (S05). The same flows run over real HTTP against the CDA
+// reference harness in CircleInteropTests, key rotation included.
 import CircleCore
 import CircleFormation
 import CircleMLS
@@ -91,5 +92,87 @@ extension FormationProviderDriverTests {
         let appends = provider.seen.filter { $0.method == "POST" && $0.path.contains("/messages?") }
         XCTAssertEqual(Set(appends.filter { $0.path.hasSuffix("atHead=4") && $0.member == sa.credential.memberID.text }.map(\.body)).count, 1,
                        "the uncertain record was resent byte for byte")
+    }
+
+    func testLeaveClosesForEveryoneAndTheLateRecordIsRefused() async throws {
+        let (sa, sb, a, _, provider) = try await activated()
+        guard case .accepted(_, 1) = try await sa.send(Data("eins".utf8)) else { return XCTFail("send") }
+        // A's record prepared before the closure, transmitted after it.
+        let late = try a.engine.prepareApplication(
+            circleId: sa.circleID.text, atHead: 1, messageId: try MessageID(issuedAt: 1_796_040_000).text,
+            plaintext: Data("zu spät".utf8), intentRef: nil)
+
+        // B leaves: the leave drains first, the intent is durable, the
+        // engine closes at the receipt's final head.
+        guard case let .left(receipt) = try await sb.leave() else { return XCTFail("leave") }
+        XCTAssertEqual(receipt.finalHead, 1)
+        let b = try sb.engine.status(circleId: sb.circleID.text)
+        XCTAssertTrue(b.leaving)
+        XCTAssertEqual(b.phase, .closed)
+        XCTAssertEqual(b.cursor, 1)
+        // An exact retry returns the original receipt; sends stay suspended.
+        guard case let .left(again) = try await sb.leave() else { return XCTFail("retry") }
+        XCTAssertEqual(again, receipt)
+        do {
+            _ = try await sb.send(Data("nach dem Verlassen".utf8))
+            XCTFail("send after leave")
+        } catch let error as CircleSessionError {
+            XCTAssertEqual(error, .leaving)
+        }
+        // Drained: Pull no longer asks the provider (it serves B no more).
+        let before = provider.seen.count
+        let drained = try await sb.pull()
+        XCTAssertEqual(drained.cursor, 1)
+        XCTAssertEqual(provider.seen.count, before)
+
+        // A's late record meets 410; Pull observes closure.
+        do {
+            _ = try await sa.resumePending()
+            XCTFail("append after closure")
+        } catch let error as CircleSessionError {
+            XCTAssertEqual(error, .closed(finalHead: 1))
+        }
+        let status = try sa.engine.status(circleId: sa.circleID.text)
+        XCTAssertEqual(status.phase, .closed)
+        XCTAssertEqual(status.pending?.messageId, late.messageId)
+        do {
+            _ = try await sa.send(Data("noch einmal".utf8))
+            XCTFail("send after closure")
+        } catch let error as CircleSessionError {
+            XCTAssertEqual(error, .pendingRecord(messageID: late.messageId))
+        }
+        do {
+            _ = try await sa.rotateAuthorizationKey { _ in XCTFail("no key retained after closure") }
+            XCTFail("rotation after closure")
+        } catch let error as CircleSessionError {
+            XCTAssertEqual(error, .closed(finalHead: 1))
+        }
+        try sa.erase()
+        try sb.erase()
+        XCTAssertEqual(try sa.engine.status(circleId: sa.circleID.text).phase, .erased)
+    }
+
+    func testRetentionGapBlocksAtTheDurableCursorWithoutSkipping() async throws {
+        let (sa, sb, _, _, provider) = try await activated()
+        for text in ["eins", "zwei", "drei"] {
+            guard case .accepted = try await sa.send(Data(text.utf8)) else { return XCTFail("send") }
+        }
+        provider.expire(sa.circleID.text, before: 3)
+        let gap = try await sb.pull()
+        XCTAssertEqual(gap.cursor, 0)
+        XCTAssertEqual(gap.blocked, "retention_gap: sequences 1..2 expired before integration")
+        XCTAssertTrue(try sb.events().isEmpty, "nothing after the gap is integrated")
+        let fetches = provider.seen.filter { $0.path.contains("/messages?after=") }.count
+        _ = try await sb.pull()
+        XCTAssertEqual(provider.seen.filter { $0.path.contains("/messages?after=") }.count, fetches, "sticky: no further fetch")
+        do {
+            _ = try await sb.send(Data("x".utf8))
+            XCTFail("send while blocked")
+        } catch let error as CircleSessionError {
+            guard case .blocked = error else { return XCTFail("\(error)") }
+        }
+        // The reconciled member is unaffected: its cursor is at the floor's edge.
+        guard case .accepted(_, 4) = try await sa.send(Data("vier".utf8)) else { return XCTFail("A continues") }
+        try sb.erase(abandon: true)
     }
 }
