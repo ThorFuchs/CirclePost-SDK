@@ -175,4 +175,23 @@ extension FormationProviderDriverTests {
         guard case .accepted(_, 4) = try await sa.send(Data("vier".utf8)) else { return XCTFail("A continues") }
         try sb.erase(abandon: true)
     }
+
+    func testAResumedRotationWhoseKeyExpiredEndsWithRotationExpired() async throws {
+        let (sa, _, _, _, provider) = try await activated()
+        let retained = CircleSDK.AuthorizationKey.generate()
+        // Phase 1 for the retained key: already known (expired); the
+        // confirmation tells it expired (CDA-KL-001).
+        provider.script = [
+            FakeProvider.problem(409, "cda.authorization_key_rotation_conflict"),
+            FakeProvider.problem(410, "cda.authorization_key_rotation_expired"),
+        ]
+        do {
+            _ = try await sa.rotateAuthorizationKey(to: retained) { _ in }
+            XCTFail("expired rotation resumed")
+        } catch let error as CircleSessionError {
+            XCTAssertEqual(error, .rotationExpired(newKeyID: retained.keyID.text))
+        }
+        XCTAssertEqual(provider.seen.suffix(2).map(\.method), ["PUT", "POST"])
+        XCTAssertTrue(provider.seen.last!.path.hasSuffix("/\(retained.keyID.text)/confirm"))
+    }
 }

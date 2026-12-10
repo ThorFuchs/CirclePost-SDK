@@ -99,7 +99,7 @@ scripts/circle-mls-swift-smoke.sh       # Swift smoke tests against the static l
 ```
 
 ```bash
-scripts/circle-s04-interop.sh ../Circle-Delivery-API   # S04/S05: interop against the CDA local provider harness (one per test class)
+scripts/circle-s04-interop.sh ../Circle-Delivery-API   # S04–S06: interop against the CDA local provider harness (one per test)
 ```
 
 ```bash
@@ -112,6 +112,6 @@ The XCFramework holds static libraries for `aarch64-apple-ios`, the iOS simulato
 
 The evidence is:
 - the Rust tests: 16 facade (`tests/facade.rs`), 12 formation (`tests/formation.rs`), 18 pairing (`tests/pairing.rs`), 8 finalization (`tests/finalization.rs`), 10 provider (`tests/provider.rs`) and 6 OpenMLS spike (`tests/openmls_profile_spike.rs`), plus 8 unit tests;
-- the Swift smoke package: 5 binding tests, 5 driver and session tests against an in-process fake provider (leave/closure and retention gap included), and 4 S04/S05 interop tests that run only with `scripts/circle-s04-interop.sh`.
+- the Swift smoke package: 5 binding tests, 6 driver and session tests against an in-process fake provider (leave/closure, retention gap and rotation expiry included), and 8 S04–S06 interop tests that run only with `scripts/circle-s04-interop.sh`.
 
 The binding tests ran on Linux, and the first three also on macOS. Everything else ran on Linux only. This is local evidence only. It is not CDA conformance or iPhone-device evidence.

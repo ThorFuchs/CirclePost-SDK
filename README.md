@@ -80,6 +80,11 @@ On a Mac, `scripts/build-xcframework.sh` builds `build/xcframework/CircleMLSFFI.
   - Leave/closure with exact receipt replay and 410 for late sends;
   - a retention gap blocked without skipping;
   - the 404 after closedAt + R.
+- **Gaps closed (S06): 8/8 interop tests pass on Linux**, one fresh harness per test:
+  - formation abort after provisioning;
+  - expiry of a pending key rotation;
+  - per-Member rate limits on both lanes with `Retry-After`;
+  - a Circle of 8 members.
 
 This is local evidence only. It is not CDA conformance, not native-device evidence and not an independent review.
 
@@ -93,6 +98,7 @@ This is local evidence only. It is not CDA conformance, not native-device eviden
 | S03 | Asynchronous formation (CDA-FP-001): QR/OOB transfer, JCS commitments, activation | S03a done: formation primitives match the F02A/F02B vectors. S03b done: pairing and binding state machine with UniFFI API (Linux). S03c done: finalization through the complete readiness set (G03) and the activation gate (Linux). S03d done: CDA provision/activation/abort scheduled by the core and sent from Swift (`CircleFormation`), advisory abort, key erasure (Linux, fake provider). |
 | S04 | Two-endpoint Core/Pull interop against a local reference provider | done (Linux, [SDK-D03](docs/decisions/SDK-D03-s04-interop-harness.md)): `CircleCore` session (Append, paged Pull, exact resend, head-changed resolution, self-update); two SDK endpoints form, activate and exchange over real HTTP against the CDA repository's local harness of the candidate DeliveryStore (2/2, 37 requests). Leave/closure, rotation, retention gaps and 3–8 members NOT_RUN. |
 | S05 | Circle lifecycle over HTTP: Leave/closure, key rotation, retention gaps, more members, restart | done (Linux, [SDK-D04](docs/decisions/SDK-D04-s05-circle-lifecycle.md)): durable leave intent and gap block in the core; `CircleSession` Leave with exact receipt replay, closure via Pull, two-phase rotation with resume, sticky retention-gap block; 3 members, provider restart and the test clock against the CDA harness (4/4, 104 requests). Formation abort over HTTP, rotation expiry, rate limits and 4–8 members over HTTP NOT_RUN. |
+| S06 | Close the NOT_RUN gaps over HTTP | done (Linux, [SDK-D05](docs/decisions/SDK-D05-s06-closing-the-gaps.md)): formation abort after provisioning, pending-rotation expiry (`rotationExpired`), data and control rate limits with `Retry-After`, 8 members; one harness per test (8/8, 273 requests). Circle capacity, daily Append budget, key budget and Push NOT_RUN. |
 
 ## Consumer independence
 
