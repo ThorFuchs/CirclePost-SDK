@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # S04/S05: runs the interop tests (swift-smoke CircleInteropTests) against the
 # local reference provider harness of a Circle-Delivery-API checkout
-# (providers/cloudflare/research/s04-local-provider). Every test class gets a
-# fresh harness (own storage directory, own test clock, loopback control
-# listener), because the harness clock only moves forward. Needs Node 22.5+
-# (built-in SQLite), npm, cargo and Swift. Usage:
-#   scripts/circle-s04-interop.sh /path/to/Circle-Delivery-API [TestClass ...]
+# (providers/cloudflare/research/s04-local-provider). Every test gets a fresh
+# harness (own storage directory, own test clock, loopback control listener),
+# because the harness clock only moves forward. Needs Node 22.5+ (built-in
+# SQLite), npm, cargo and Swift. Usage:
+#   scripts/circle-s04-interop.sh /path/to/Circle-Delivery-API [filter ...]
+# A filter selects tests by substring of "Class/testMethod" (default: all).
 # Local interop evidence only; no conformance claim, nothing is deployed.
 set -euo pipefail
 cda="$(cd "${1:?path to a Circle-Delivery-API checkout}" && pwd)"
 shift
-classes=("$@")
-[ ${#classes[@]} -gt 0 ] || classes=(TwoEndpointInteropTests LifecycleInteropTests ClockInteropTests)
+filters=("$@")
 root="$(cd "$(dirname "$0")/.." && pwd)"
 origin="https://provider.example:8443"
 stage="$("$cda/providers/cloudflare/research/s04-local-provider/stage.sh")"
@@ -31,11 +31,19 @@ swiftflags=(-Xlinker -L"$link")
 # codesign rejects test bundles on exFAT/FAT volumes: build on the system volume.
 [ "$(uname -s)" = "Darwin" ] && swiftflags+=(--scratch-path "$scratch/build")
 swift build --build-tests "${swiftflags[@]}"
+tests=()
+while IFS= read -r t; do
+  [ -n "$t" ] || continue
+  if [ ${#filters[@]} -eq 0 ]; then tests+=("$t"); continue; fi
+  for f in "${filters[@]}"; do case "$t" in *"$f"*) tests+=("$t"); break ;; esac; done
+done < <(swift test list --skip-build "${swiftflags[@]}" 2>/dev/null | grep '^CircleInteropTests\.' | sed 's/^CircleInteropTests\.//')
+[ ${#tests[@]} -gt 0 ] || { echo "no interop test selected" >&2; exit 1; }
 
 status=0
 all="$scratch/all-requests.log"
 : > "$all"
-for class in "${classes[@]}"; do
+for test in "${tests[@]}"; do
+  class="${test//\//.}"
   log="$scratch/$class.log"
   node --no-warnings "$stage/providers/cloudflare/research/s04-local-provider/server.mjs" \
     --origin "$origin" --port 0 --control-port 0 --dir "$scratch/$class-data" > "$log" 2>&1 &
@@ -48,7 +56,7 @@ for class in "${classes[@]}"; do
   CDA_S04_CONTROL="$(node -e 'console.log(JSON.parse(process.argv[1]).control)' "$line")"
   export CDA_S04_PORT CDA_S04_CONTROL
   echo "== $class: harness on 127.0.0.1:$CDA_S04_PORT, control $CDA_S04_CONTROL"
-  swift test --skip-build "${swiftflags[@]}" --filter "CircleInteropTests.$class" || status=$?
+  swift test --skip-build "${swiftflags[@]}" --filter "CircleInteropTests.$test\$" || status=$?
   kill "$provider" 2>/dev/null || true
   wait "$provider" 2>/dev/null || true
   provider=""

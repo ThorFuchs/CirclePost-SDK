@@ -38,7 +38,7 @@ final class HarnessClock: @unchecked Sendable {
 }
 
 /// The harness started by scripts/circle-s04-interop.sh.
-struct Harness {
+struct Harness: Sendable {
     let origin: String
     let transport: URLSessionTransport
     let control: URL?
@@ -68,6 +68,16 @@ struct Harness {
     func driver(_ m: Member, maxWait: UInt64) throws -> FormationProviderDriver {
         let clock = clock
         return FormationProviderDriver(engine: m.engine, client: try client, credential: m.credential, maxWait: maxWait, clock: { clock.now })
+    }
+
+    /// A driver whose waits advance the harness test clock instead of
+    /// sleeping (needs the control listener).
+    func fastDriver(_ m: Member, maxWait: UInt64) throws -> FormationProviderDriver {
+        let clock = clock
+        let harness = self
+        return FormationProviderDriver(
+            engine: m.engine, client: try client, credential: m.credential, maxWait: maxWait,
+            clock: { clock.now }, sleep: { seconds in try await harness.advanceClock(by: seconds) })
     }
 
     // MARK: Test control (loopback only, never part of the CDA surface)

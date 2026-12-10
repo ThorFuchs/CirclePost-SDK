@@ -59,6 +59,10 @@ public enum CircleSessionError: Error, Equatable {
     case closed(finalHead: UInt64?)
     /// A leave intent is durable: sends and key rotation stay suspended.
     case leaving
+    /// The pending rotation to this key expired before confirmation
+    /// (CDA-KL-001, 3600 s). The old key stays active; the retained key is
+    /// spent and must not be used again: rotate to a fresh key.
+    case rotationExpired(newKeyID: String)
 }
 
 /// One member's Core/Pull session for one Circle.
@@ -297,12 +301,20 @@ public struct CircleSession: Sendable {
             guard pending.oldKeyID == credential.key.keyID else {
                 throw CDAError.inconsistentResponse("rotation of another key")
             }
-        } catch let CDAError.problem(problem, _) where problem.code == "cda.authorization_key_inactive" {
+        } catch let CDAError.problem(problem, _)
+            where problem.code == "cda.authorization_key_inactive" || problem.code == "cda.authorization_key_rotation_conflict" {
             // An earlier attempt may already have confirmed: the old key is
             // then retired, and confirming with the new key replays the
-            // confirmed status (CDA-KL-001 confirmed retry).
+            // confirmed status (CDA-KL-001 confirmed retry). A conflict for a
+            // retained key means it is already known to the provider: the
+            // confirmation tells whether it is confirmed or expired.
         }
-        let confirmed = try await client.confirmKeyRotation(circleID, as: next)
+        let confirmed: AuthorizationKeyRotationStatus
+        do {
+            confirmed = try await client.confirmKeyRotation(circleID, as: next)
+        } catch let CDAError.problem(problem, _) where problem.code == "cda.authorization_key_rotation_expired" {
+            throw CircleSessionError.rotationExpired(newKeyID: newKey.keyID.text)
+        }
         guard confirmed.state == .confirmed else {
             throw CDAError.inconsistentResponse("rotation not confirmed: \(confirmed.state)")
         }
