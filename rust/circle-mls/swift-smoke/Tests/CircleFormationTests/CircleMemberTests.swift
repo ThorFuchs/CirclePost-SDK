@@ -146,7 +146,8 @@ extension FormationProviderDriverTests {
         #if canImport(Darwin)
         XCTAssertTrue(try CircleStorage.isExcludedFromBackup(directory))
         #endif
-        #if os(iOS)
+        #if os(iOS) && !targetEnvironment(simulator)
+        // The simulator has no data protection and reports no class.
         let attributes = try FileManager.default.attributesOfItem(atPath: directory.appendingPathComponent(CircleStorage.databaseName).path)
         XCTAssertEqual(attributes[.protectionKey] as? FileProtectionType, CircleStorage.protection)
         #endif
