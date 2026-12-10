@@ -9,6 +9,8 @@ import PackageDescription
 
 let package = Package(
     name: "CircleMLSSmoke",
+    // Same minimums as the root package: CircleSDK uses Regex (macOS 13+).
+    platforms: [.iOS(.v17), .macOS(.v14)],
     dependencies: [
         .package(url: "https://github.com/apple/swift-crypto.git", "3.0.0" ..< "6.0.0"),
     ],
