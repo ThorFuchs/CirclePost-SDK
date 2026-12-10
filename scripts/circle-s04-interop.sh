@@ -41,8 +41,11 @@ if [ -n "$destination" ]; then
   cd "$root"
   xcflags=(-scheme CircleSDK-Package -destination "$destination" -derivedDataPath "$scratch/dd")
   xcodebuild build-for-testing "${xcflags[@]}" -quiet
-  run_test() { xcodebuild test-without-building "${xcflags[@]}" -only-testing:"CircleInteropTests/$1" \
-    TEST_RUNNER_CDA_S04_PORT="$CDA_S04_PORT" TEST_RUNNER_CDA_S04_ORIGIN="$CDA_S04_ORIGIN" TEST_RUNNER_CDA_S04_CONTROL="$CDA_S04_CONTROL"; }
+  # xcodebuild hands its own TEST_RUNNER_* environment (prefix removed) to the
+  # test process; as build-setting arguments they would not arrive.
+  run_test() { TEST_RUNNER_CDA_S04_PORT="$CDA_S04_PORT" TEST_RUNNER_CDA_S04_ORIGIN="$CDA_S04_ORIGIN" \
+    TEST_RUNNER_CDA_S04_CONTROL="$CDA_S04_CONTROL" \
+    xcodebuild test-without-building "${xcflags[@]}" -only-testing:"CircleInteropTests/$1"; }
 else
   crate="$root/rust/circle-mls"
   cargo build --locked --lib --manifest-path "$crate/Cargo.toml"
