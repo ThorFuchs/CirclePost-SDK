@@ -641,6 +641,13 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
     func beginFormation(circleId: String, memberId: String, origin: String) throws  -> Data
     
     /**
+     * Persists the leave intent before the first Leave transmission
+     * (CDA-CL-001). Sticky and idempotent: from here on no record can be
+     * prepared; a pending record may still be resolved by the log.
+     */
+    func beginLeave(circleId: String) throws 
+    
+    /**
      * User cancellation: the record is never transmitted again but stays
      * pending until the log resolves it.
      */
@@ -684,6 +691,13 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
      * `final_head` may still be processed.
      */
     func markClosed(circleId: String, finalHead: UInt64) throws 
+    
+    /**
+     * A verified retention gap (CDA-MLS-001: `cda.cursor_expired` with a
+     * floor beyond `cursor + 1`). Blocks at the durable cursor, sticky: there
+     * is no skip; recovery is abandonment or a new Circle.
+     */
+    func markGap(circleId: String, retentionFloor: UInt64) throws 
     
     /**
      * The unresolved prepared record, if any.
@@ -938,6 +952,20 @@ open func beginFormation(circleId: String, memberId: String, origin: String)thro
 }
     
     /**
+     * Persists the leave intent before the first Leave transmission
+     * (CDA-CL-001). Sticky and idempotent: from here on no record can be
+     * prepared; a pending record may still be resolved by the log.
+     */
+open func beginLeave(circleId: String)throws   {try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_method_circlemls_begin_leave(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(circleId),uniffiCallStatus
+    )
+}
+}
+    
+    /**
      * User cancellation: the record is never transmitted again but stays
      * pending until the log resolves it.
      */
@@ -1039,6 +1067,21 @@ open func markClosed(circleId: String, finalHead: UInt64)throws   {try rustCallW
             self.uniffiCloneHandle(),
         FfiConverterString.lower(circleId),
         FfiConverterUInt64.lower(finalHead),uniffiCallStatus
+    )
+}
+}
+    
+    /**
+     * A verified retention gap (CDA-MLS-001: `cda.cursor_expired` with a
+     * floor beyond `cursor + 1`). Blocks at the durable cursor, sticky: there
+     * is no skip; recovery is abandonment or a new Circle.
+     */
+open func markGap(circleId: String, retentionFloor: UInt64)throws   {try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_method_circlemls_mark_gap(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(circleId),
+        FfiConverterUInt64.lower(retentionFloor),uniffiCallStatus
     )
 }
 }
@@ -1607,16 +1650,24 @@ public struct CircleStatus: Equatable, Hashable {
     public var finalHead: UInt64?
     public var blocked: String?
     public var pending: PreparedRecord?
+    /**
+     * A durable leave intent exists: no new record may be prepared.
+     */
+    public var leaving: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(phase: Phase, cursor: UInt64, epoch: UInt64, finalHead: UInt64?, blocked: String?, pending: PreparedRecord?) {
+    public init(phase: Phase, cursor: UInt64, epoch: UInt64, finalHead: UInt64?, blocked: String?, pending: PreparedRecord?, 
+        /**
+         * A durable leave intent exists: no new record may be prepared.
+         */leaving: Bool) {
         self.phase = phase
         self.cursor = cursor
         self.epoch = epoch
         self.finalHead = finalHead
         self.blocked = blocked
         self.pending = pending
+        self.leaving = leaving
     }
 
     
@@ -1640,7 +1691,8 @@ public struct FfiConverterTypeCircleStatus: FfiConverterRustBuffer {
                 epoch: FfiConverterUInt64.read(from: &buf), 
                 finalHead: FfiConverterOptionUInt64.read(from: &buf), 
                 blocked: FfiConverterOptionString.read(from: &buf), 
-                pending: FfiConverterOptionTypePreparedRecord.read(from: &buf)
+                pending: FfiConverterOptionTypePreparedRecord.read(from: &buf), 
+                leaving: FfiConverterBool.read(from: &buf)
         )
     }
 
@@ -1651,6 +1703,7 @@ public struct FfiConverterTypeCircleStatus: FfiConverterRustBuffer {
         FfiConverterOptionUInt64.write(value.finalHead, into: &buf)
         FfiConverterOptionString.write(value.blocked, into: &buf)
         FfiConverterOptionTypePreparedRecord.write(value.pending, into: &buf)
+        FfiConverterBool.write(value.leaving, into: &buf)
     }
 }
 
@@ -4448,6 +4501,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_circle_mls_checksum_method_circlemls_begin_formation() != 57887) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_circle_mls_checksum_method_circlemls_begin_leave() != 11307) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_circle_mls_checksum_method_circlemls_cancel_pending() != 14417) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -4467,6 +4523,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circle_mls_checksum_method_circlemls_mark_closed() != 18011) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_method_circlemls_mark_gap() != 23352) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circle_mls_checksum_method_circlemls_pending_record() != 54951) {

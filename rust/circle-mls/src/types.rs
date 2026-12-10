@@ -161,6 +161,8 @@ pub struct CircleStatus {
     pub final_head: Option<u64>,
     pub blocked: Option<String>,
     pub pending: Option<PreparedRecord>,
+    /// A durable leave intent exists: no new record may be prepared.
+    pub leaving: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]

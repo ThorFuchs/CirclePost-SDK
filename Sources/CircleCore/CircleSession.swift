@@ -28,8 +28,23 @@ public struct PullResult: Equatable, Sendable {
     public let cursor: UInt64
     /// The provider's head at the last read.
     public let headAtRead: UInt64
-    /// Set when processing stopped at a sticky block (CDA-MLS-001 §5).
+    /// Set when processing stopped at a sticky block (CDA-MLS-001 §5), a
+    /// retention gap included.
     public let blocked: String?
+    /// Set once the log reported closure (CDA-CL-001); the head is then the
+    /// final head and Pull drains to it.
+    public var closedAt: UInt64? = nil
+}
+
+/// Outcome of a Leave attempt (CDA-CL-001).
+public enum LeaveOutcome: Equatable, Sendable {
+    /// The provider closed the Circle (or returned the original receipt on
+    /// an exact retry). The engine is closed at `receipt.finalHead`.
+    case left(LeaveReceipt)
+    /// The outcome is unknown. The leave intent stays durable and sends stay
+    /// suspended; call `leave()` again (same key, fresh proof) before
+    /// `receiptExpiresAt` to obtain the original receipt.
+    case pending(reason: String, retryAfter: UInt64?)
 }
 
 public enum CircleSessionError: Error, Equatable {
@@ -40,6 +55,10 @@ public enum CircleSessionError: Error, Equatable {
     case refused(httpStatus: Int, code: String)
     /// The engine is blocked; no further records are processed or sent.
     case blocked(String)
+    /// The Circle is closed (CDA-CL-001): no record can be stored any more.
+    case closed(finalHead: UInt64?)
+    /// A leave intent is durable: sends and key rotation stay suspended.
+    case leaving
 }
 
 /// One member's Core/Pull session for one Circle.
@@ -64,21 +83,49 @@ public struct CircleSession: Sendable {
         self.clock = clock
     }
 
+    /// The same session with another authorization credential (after a key
+    /// rotation).
+    public func with(credential: MemberCredential) -> CircleSession {
+        CircleSession(engine: engine, client: client, credential: credential, circleID: circleID, clock: clock)
+    }
+
     // MARK: - Pull
 
     /// Fetches every entry after the local cursor up to the head observed by
-    /// the provider and hands them to the engine strictly in order.
+    /// the provider and hands them to the engine strictly in order. A closed
+    /// log closes the engine at the final head; `cda.cursor_expired` with a
+    /// floor beyond the next sequence is a retention gap and blocks the
+    /// engine at its durable cursor (CDA-MLS-001: no skip).
     @discardableResult
     public func pull() async throws -> PullResult {
         var integrated = 0
         var headAtRead: UInt64 = 0
+        var closedAt: UInt64?
         while true {
             let status = try engine.status(circleId: circleID.text)
             if let blocked = status.blocked {
-                return PullResult(integrated: integrated, cursor: status.cursor, headAtRead: headAtRead, blocked: blocked)
+                return PullResult(integrated: integrated, cursor: status.cursor, headAtRead: headAtRead, blocked: blocked, closedAt: closedAt)
             }
-            let page = try await client.fetch(circleID, after: status.cursor, as: credential)
+            // A drained closed Circle has nothing left to read; after the
+            // own Leave the provider no longer serves this Member at all.
+            if status.phase == .closed, let finalHead = status.finalHead, status.cursor == finalHead {
+                return PullResult(integrated: integrated, cursor: status.cursor, headAtRead: max(headAtRead, finalHead), blocked: nil, closedAt: closedAt)
+            }
+            let page: MessagePage
+            do {
+                page = try await client.fetch(circleID, after: status.cursor, as: credential)
+            } catch let CDAError.problem(problem, _) where problem.code == "cda.cursor_expired" {
+                guard let floor = problem.retentionFloor, floor > status.cursor + 1 else { throw CDAError.problem(problem, retryAfterSeconds: nil) }
+                try engine.markGap(circleId: circleID.text, retentionFloor: floor)
+                continue
+            }
             headAtRead = page.headAtRead
+            if page.stateAtRead == .closed {
+                closedAt = page.closedAt
+                // Idempotent for the same final head; a different one is a
+                // provider contradiction and surfaces as an engine error.
+                try engine.markClosed(circleId: circleID.text, finalHead: page.headAtRead)
+            }
             for message in page.messages {
                 let outcome = try engine.receive(circleId: circleID.text, entry: LogEntry(
                     sequence: message.sequence,
@@ -87,13 +134,13 @@ public struct CircleSession: Sendable {
                     payload: message.payload))
                 if case let .blocked(reason, detail) = outcome {
                     let cursor = try engine.status(circleId: circleID.text).cursor
-                    return PullResult(integrated: integrated, cursor: cursor, headAtRead: headAtRead, blocked: "\(reason): \(detail)")
+                    return PullResult(integrated: integrated, cursor: cursor, headAtRead: headAtRead, blocked: "\(reason): \(detail)", closedAt: closedAt)
                 }
                 integrated += 1
             }
             if !page.hasMore || page.messages.isEmpty {
                 let cursor = try engine.status(circleId: circleID.text).cursor
-                return PullResult(integrated: integrated, cursor: cursor, headAtRead: headAtRead, blocked: nil)
+                return PullResult(integrated: integrated, cursor: cursor, headAtRead: headAtRead, blocked: nil, closedAt: closedAt)
             }
         }
     }
@@ -136,11 +183,15 @@ public struct CircleSession: Sendable {
     }
 
     private func prepareAndSend(_ prepare: (UInt64, String) throws -> PreparedRecord) async throws -> SendOutcome {
-        if let pending = try engine.pendingRecord(circleId: circleID.text) {
+        let status = try engine.status(circleId: circleID.text)
+        if status.leaving { throw CircleSessionError.leaving }
+        if let pending = status.pending {
             throw CircleSessionError.pendingRecord(messageID: pending.messageId)
         }
         let pulled = try await pull()
         if let blocked = pulled.blocked { throw CircleSessionError.blocked(blocked) }
+        let afterPull = try engine.status(circleId: circleID.text)
+        if afterPull.phase == .closed { throw CircleSessionError.closed(finalHead: afterPull.finalHead) }
         let messageID = try MessageID(issuedAt: clock())
         let record = try prepare(pulled.cursor, messageID.text)
         return try await transmit(record)
@@ -169,6 +220,12 @@ public struct CircleSession: Sendable {
                 return .notAccepted(messageID: record.messageId)
             case (503, _), (429, "cda.rate_limited"):
                 return .pending(messageID: record.messageId, reason: problem.code, retryAfter: retryAfter)
+            case (410, "cda.circle_closed"):
+                // Closed before this record was stored: Pull drains to the
+                // final head; the record can never be accepted.
+                let pulled = try await pull()
+                if let blocked = pulled.blocked { throw CircleSessionError.blocked(blocked) }
+                throw CircleSessionError.closed(finalHead: try engine.status(circleId: circleID.text).finalHead)
             default:
                 throw CircleSessionError.refused(httpStatus: problem.status, code: problem.code)
             }
@@ -182,5 +239,73 @@ public struct CircleSession: Sendable {
             return .pending(messageID: record.messageId, reason: "own echo not yet integrated", retryAfter: nil)
         }
         return .accepted(messageID: record.messageId, sequence: sequence)
+    }
+
+    // MARK: - Leave and closure (CDA-CL-001)
+
+    /// Leaves the Circle, closing it for every Member. The leave intent is
+    /// made durable first, so sends and rotation stay suspended across a
+    /// crash; an unknown outcome is resolved by calling `leave()` again,
+    /// which returns the provider's original receipt. The session drains
+    /// to the head first: once departed, this Member can only replay its
+    /// receipt. Records stored after that read but before the Leave
+    /// (`receipt.finalHead` beyond the cursor) can no longer be read; such
+    /// a Circle is erased with `erase(abandon: true)`.
+    public func leave() async throws -> LeaveOutcome {
+        try engine.beginLeave(circleId: circleID.text)
+        if try engine.status(circleId: circleID.text).blocked == nil {
+            _ = try? await pull()
+        }
+        let receipt: LeaveReceipt
+        do {
+            receipt = try await client.leave(circleID, as: credential)
+        } catch let CDAError.problem(problem, retryAfter) where problem.status == 503 || problem.code == "cda.rate_limited" {
+            return .pending(reason: problem.code, retryAfter: retryAfter)
+        } catch let error as CDAError where error.outcomeUnknown {
+            return .pending(reason: String(describing: error), retryAfter: nil)
+        }
+        try engine.markClosed(circleId: circleID.text, finalHead: receipt.finalHead)
+        return .left(receipt)
+    }
+
+    /// Erases the live MLS state once the closed Circle is drained, or, with
+    /// `abandon`, at any point (retention gap, blocked Circle). Unacknowledged
+    /// app events are kept.
+    public func erase(abandon: Bool = false) throws {
+        try engine.erase(circleId: circleID.text, abandon: abandon)
+    }
+
+    // MARK: - Authorization key rotation (CDA-KL-001)
+
+    /// Rotates this Member's authorization key in two phases. `retain` must
+    /// durably and securely store `newKey` before Phase 1 is sent; after a
+    /// crash or unknown outcome call again with the retained key (an exact
+    /// pending retry). Returns the credential to use from now on; the old
+    /// key is refused by the provider once confirmed.
+    public func rotateAuthorizationKey(
+        to newKey: CircleSDK.AuthorizationKey = .generate(),
+        retain: (CircleSDK.AuthorizationKey) throws -> Void
+    ) async throws -> MemberCredential {
+        let status = try engine.status(circleId: circleID.text)
+        if status.leaving { throw CircleSessionError.leaving }
+        if status.phase == .closed { throw CircleSessionError.closed(finalHead: status.finalHead) }
+        try retain(newKey)
+        let body = Data(#"{"algorithm":"ed25519","publicKey":"\#(newKey.publicKeyBase64URL)"}"#.utf8)
+        let next = MemberCredential(memberID: credential.memberID, key: newKey)
+        do {
+            let pending = try await client.registerKeyRotation(circleID, newKeyID: newKey.keyID, body: body, as: credential)
+            guard pending.oldKeyID == credential.key.keyID else {
+                throw CDAError.inconsistentResponse("rotation of another key")
+            }
+        } catch let CDAError.problem(problem, _) where problem.code == "cda.authorization_key_inactive" {
+            // An earlier attempt may already have confirmed: the old key is
+            // then retired, and confirming with the new key replays the
+            // confirmed status (CDA-KL-001 confirmed retry).
+        }
+        let confirmed = try await client.confirmKeyRotation(circleID, as: next)
+        guard confirmed.state == .confirmed else {
+            throw CDAError.inconsistentResponse("rotation not confirmed: \(confirmed.state)")
+        }
+        return next
     }
 }

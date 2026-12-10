@@ -192,6 +192,9 @@ impl CircleMls {
         if let Some(b) = &l.row.blocked {
             return Err(not_permitted(format!("blocked: {b}")));
         }
+        if store::leave_intended(tx, &l.row.circle_id)? {
+            return Err(not_permitted("leave in progress: sends are suspended"));
+        }
         if store::load_outbox(tx, &l.row.circle_id)?.is_some() {
             return Err(not_permitted("one unresolved attempt per Circle"));
         }
@@ -820,6 +823,7 @@ impl CircleMls {
                 final_head: row.final_head,
                 blocked: row.blocked,
                 pending: store::load_outbox(tx, circle_id)?.map(|o| o.record),
+                leaving: store::leave_intended(tx, circle_id)?,
             })
         })
     }
@@ -857,6 +861,41 @@ impl CircleMls {
             row.phase = Phase::Closed;
             row.final_head = Some(final_head);
             store::save(tx, &row)
+        })
+    }
+
+    /// Persists the leave intent before the first Leave transmission
+    /// (CDA-CL-001). Sticky and idempotent: from here on no record can be
+    /// prepared; a pending record may still be resolved by the log.
+    pub fn begin_leave(&self, circle_id: &str) -> Result<()> {
+        self.with_tx(|tx| {
+            let row = store::load(tx, circle_id)?;
+            if !matches!(row.phase, Phase::Active | Phase::Closed) {
+                return Err(not_permitted("leave requires a formed, unerased Circle"));
+            }
+            tx.execute("INSERT OR IGNORE INTO leave_intent(circle_id) VALUES (?1)", params![circle_id])?;
+            Ok(())
+        })
+    }
+
+    /// A verified retention gap (CDA-MLS-001: `cda.cursor_expired` with a
+    /// floor beyond `cursor + 1`). Blocks at the durable cursor, sticky: there
+    /// is no skip; recovery is abandonment or a new Circle.
+    pub fn mark_gap(&self, circle_id: &str, retention_floor: u64) -> Result<()> {
+        self.with_tx(|tx| {
+            let row = store::load(tx, circle_id)?;
+            if !matches!(row.phase, Phase::Active | Phase::Closed) {
+                return Err(not_permitted("a gap applies only to a formed, unerased Circle"));
+            }
+            if retention_floor <= row.cursor.saturating_add(1) {
+                return Err(CircleMlsError::InvalidInput("floor does not lie beyond the next sequence".into()));
+            }
+            let detail = format!(
+                "retention_gap: sequences {}..{} expired before integration",
+                row.cursor + 1,
+                retention_floor - 1
+            );
+            store::block(tx, circle_id, &detail)
         })
     }
 
