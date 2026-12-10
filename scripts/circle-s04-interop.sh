@@ -42,7 +42,7 @@ for class in "${classes[@]}"; do
   provider=$!
   for _ in $(seq 1 50); do grep -q '"listen"' "$log" 2>/dev/null && break; sleep 0.2; done
   line="$(grep '"kind":"cda-s04-local-provider"' "$log" | head -1)"
-  [ -n "$line" ] || { cat "$log"; exit 1; }
+  [ -n "$line" ] || { echo "$class: the harness did not start within 10 s (log follows)" >&2; cat "$log" >&2; exit 1; }
   export CDA_S04_ORIGIN="$origin"
   CDA_S04_PORT="$(node -e 'console.log(new URL(JSON.parse(process.argv[1]).listen).port)' "$line")"
   CDA_S04_CONTROL="$(node -e 'console.log(JSON.parse(process.argv[1]).control)' "$line")"
