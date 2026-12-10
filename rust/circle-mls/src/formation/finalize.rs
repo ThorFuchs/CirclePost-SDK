@@ -72,7 +72,11 @@ pub(crate) struct Finalization {
     pub readiness: BTreeMap<String, Value>,
     /// Prepared outbound envelopes that may be delivered again before E.
     pub outbound: Vec<String>,
+    /// Set only on a validated, matching provider `200 active` (§6.2.1).
     pub activated: bool,
+    /// Provider custody: exposure flags, observation and scheduler (§5.5).
+    #[serde(default)]
+    pub provider: super::provider::ProviderState,
 }
 
 impl Finalization {
@@ -326,6 +330,9 @@ impl FormationState {
         if body["intendedManifestCommitment"] != json!(self.intended) || issued > now {
             return Err(not_permitted("transfer scope or time not admitted"));
         }
+        if kind == "abort" {
+            return self.on_abort(record, now);
+        }
         if kind == "finalization-start" {
             return self.on_start(record, now, engine);
         }
@@ -504,6 +511,7 @@ impl FormationState {
         f.c = Some(c);
         f.r = Some(r);
         f.readiness.insert(own, ready);
+        f.provider.r_exp = true;
         self.remember(&out);
         Ok(out)
     }
@@ -611,6 +619,7 @@ impl FormationState {
         // Readiness that arrived before the group is never buffered (it was
         // deferred); hold only verified statements.
         f.readiness.insert(own, ready);
+        f.provider.r_exp = true;
         self.remember(&out);
         Ok(Step::Out(out))
     }

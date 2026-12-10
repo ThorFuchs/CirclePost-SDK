@@ -487,6 +487,22 @@ fileprivate final class UniffiHandleMap<T>: @unchecked Sendable {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterUInt16: FfiConverterPrimitive {
+    typealias FfiType = UInt16
+    typealias SwiftType = UInt16
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UInt16 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterUInt32: FfiConverterPrimitive {
     typealias FfiType = UInt32
     typealias SwiftType = UInt32
@@ -708,8 +724,17 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
     func status(circleId: String) throws  -> CircleStatus
     
     /**
-     * After G03: the values for CDA activation. The Circle stays blocked for
-     * application records until [`Self::formation_mark_activated`].
+     * The person's explicit cancel of a bound attempt: records the sticky
+     * stop, then returns one signed advisory stop per bound counterpart
+     * (none before the own binding: then the stop is local only). With
+     * `provider_abort`, also schedules the provider formation-abort (needs a
+     * fixed R, before E) through [`Self::formation_provider_step`].
+     */
+    func formationAbort(formationId: String, reason: String, providerAbort: Bool, now: UInt64) throws  -> FormationOutput
+    
+    /**
+     * After G03: the values for CDA activation (informational; the requests
+     * themselves come from [`Self::formation_provider_step`]).
      */
     func formationActivation(formationId: String) throws  -> FormationActivation
     
@@ -729,6 +754,13 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
     func formationCreate(providerOrigin: String, ownLabel: String, otherLabels: [String], authorizationKey: AuthorizationKey, now: UInt64) throws  -> FormationStatus
     
     /**
+     * Explicit irreversible local discard of a stopped attempt: formation
+     * keys and the unfinished MLS state are erased; reconciliation and Leave
+     * for it are no longer possible. Makes no claim about the provider.
+     */
+    func formationDiscard(formationId: String) throws  -> FormationStatus
+    
+    /**
      * Creator: fixes the one FStart at F = `now` (every slot bound, inside
      * the human window) and returns one finalization-start envelope per
      * noncreator. There is never a second FStart for this attempt.
@@ -736,18 +768,32 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
     func formationFinalize(formationId: String, now: UInt64) throws  -> FormationOutput
     
     /**
-     * Records that the CDA provider confirmed activation of exactly this
-     * roster commitment R; from now on application records may be prepared.
-     * The app calls this only after the provider's verified confirmation.
-     */
-    func formationMarkActivated(formationId: String, rosterCommitment: String) throws  -> FormationStatus
-    
-    /**
      * Creator: the Q1 text (`CIR1:`) to show for one unbound slot. Shows the
      * live session again unchanged; after expiry it starts a new invitation
      * generation (at most 32) with a fresh session.
      */
     func formationPairingQr(formationId: String, slotId: String, now: UInt64) throws  -> String
+    
+    /**
+     * Integrates the correlated outcome of request `dispatch`. A reply to a
+     * superseded dispatch changes nothing. Local activation (the gate for
+     * application records) happens only here, on a matching `200 active`.
+     */
+    func formationProviderOutcome(formationId: String, dispatch: UInt64, outcome: ProviderOutcome, now: UInt64) throws  -> FormationStatus
+    
+    /**
+     * Explicit user resume or foreground re-entry: a new bounded episode
+     * (after E: an explicit reconciliation of already exposed requests).
+     */
+    func formationProviderResume(formationId: String, now: UInt64) throws  -> FormationStatus
+    
+    /**
+     * The next provider request, a wait, or why nothing is due. A returned
+     * request is already durably recorded as possibly exposed and counted;
+     * send it at most once and report with [`Self::formation_provider_outcome`].
+     * A later step supersedes an unreported request.
+     */
+    func formationProviderStep(formationId: String, now: UInt64) throws  -> ProviderStep
     
     /**
      * Either role: admits one received cir-oob-v1 envelope. The attempt is
@@ -1102,8 +1148,28 @@ open func status(circleId: String)throws  -> CircleStatus  {
 }
     
     /**
-     * After G03: the values for CDA activation. The Circle stays blocked for
-     * application records until [`Self::formation_mark_activated`].
+     * The person's explicit cancel of a bound attempt: records the sticky
+     * stop, then returns one signed advisory stop per bound counterpart
+     * (none before the own binding: then the stop is local only). With
+     * `provider_abort`, also schedules the provider formation-abort (needs a
+     * fixed R, before E) through [`Self::formation_provider_step`].
+     */
+open func formationAbort(formationId: String, reason: String, providerAbort: Bool, now: UInt64)throws  -> FormationOutput  {
+    return try  FfiConverterTypeFormationOutput_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_method_circlemls_formation_abort(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),
+        FfiConverterString.lower(reason),
+        FfiConverterBool.lower(providerAbort),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * After G03: the values for CDA activation (informational; the requests
+     * themselves come from [`Self::formation_provider_step`]).
      */
 open func formationActivation(formationId: String)throws  -> FormationActivation  {
     return try  FfiConverterTypeFormationActivation_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
@@ -1152,6 +1218,21 @@ open func formationCreate(providerOrigin: String, ownLabel: String, otherLabels:
 }
     
     /**
+     * Explicit irreversible local discard of a stopped attempt: formation
+     * keys and the unfinished MLS state are erased; reconciliation and Leave
+     * for it are no longer possible. Makes no claim about the provider.
+     */
+open func formationDiscard(formationId: String)throws  -> FormationStatus  {
+    return try  FfiConverterTypeFormationStatus_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_method_circlemls_formation_discard(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),uniffiCallStatus
+    )
+})
+}
+    
+    /**
      * Creator: fixes the one FStart at F = `now` (every slot bound, inside
      * the human window) and returns one finalization-start envelope per
      * noncreator. There is never a second FStart for this attempt.
@@ -1168,22 +1249,6 @@ open func formationFinalize(formationId: String, now: UInt64)throws  -> Formatio
 }
     
     /**
-     * Records that the CDA provider confirmed activation of exactly this
-     * roster commitment R; from now on application records may be prepared.
-     * The app calls this only after the provider's verified confirmation.
-     */
-open func formationMarkActivated(formationId: String, rosterCommitment: String)throws  -> FormationStatus  {
-    return try  FfiConverterTypeFormationStatus_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
-        uniffiCallStatus in
-    uniffi_circle_mls_fn_method_circlemls_formation_mark_activated(
-            self.uniffiCloneHandle(),
-        FfiConverterString.lower(formationId),
-        FfiConverterString.lower(rosterCommitment),uniffiCallStatus
-    )
-})
-}
-    
-    /**
      * Creator: the Q1 text (`CIR1:`) to show for one unbound slot. Shows the
      * live session again unchanged; after expiry it starts a new invitation
      * generation (at most 32) with a fresh session.
@@ -1195,6 +1260,56 @@ open func formationPairingQr(formationId: String, slotId: String, now: UInt64)th
             self.uniffiCloneHandle(),
         FfiConverterString.lower(formationId),
         FfiConverterString.lower(slotId),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Integrates the correlated outcome of request `dispatch`. A reply to a
+     * superseded dispatch changes nothing. Local activation (the gate for
+     * application records) happens only here, on a matching `200 active`.
+     */
+open func formationProviderOutcome(formationId: String, dispatch: UInt64, outcome: ProviderOutcome, now: UInt64)throws  -> FormationStatus  {
+    return try  FfiConverterTypeFormationStatus_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_method_circlemls_formation_provider_outcome(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),
+        FfiConverterUInt64.lower(dispatch),
+        FfiConverterTypeProviderOutcome_lower(outcome),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Explicit user resume or foreground re-entry: a new bounded episode
+     * (after E: an explicit reconciliation of already exposed requests).
+     */
+open func formationProviderResume(formationId: String, now: UInt64)throws  -> FormationStatus  {
+    return try  FfiConverterTypeFormationStatus_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_method_circlemls_formation_provider_resume(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The next provider request, a wait, or why nothing is due. A returned
+     * request is already durably recorded as possibly exposed and counted;
+     * send it at most once and report with [`Self::formation_provider_outcome`].
+     * A later step supersedes an unreported request.
+     */
+open func formationProviderStep(formationId: String, now: UInt64)throws  -> ProviderStep  {
+    return try  FfiConverterTypeProviderStep_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_method_circlemls_formation_provider_step(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),
         FfiConverterUInt64.lower(now),uniffiCallStatus
     )
 })
@@ -1923,6 +2038,18 @@ public struct FormationStatus: Equatable, Hashable {
      */
     public var readinessCount: UInt32
     public var memberCount: UInt32
+    /**
+     * CDA provider custody, once finalization has started.
+     */
+    public var provider: ProviderProgress?
+    /**
+     * Temporary formation keys and caches are erased (§5.5).
+     */
+    public var keysErased: Bool
+    /**
+     * The unfinished MLS state of this attempt is discarded (§5.5).
+     */
+    public var mlsStateErased: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -1950,7 +2077,16 @@ public struct FormationStatus: Equatable, Hashable {
          */rosterCommitment: String?, 
         /**
          * Verified ready statements held (own included).
-         */readinessCount: UInt32, memberCount: UInt32) {
+         */readinessCount: UInt32, memberCount: UInt32, 
+        /**
+         * CDA provider custody, once finalization has started.
+         */provider: ProviderProgress?, 
+        /**
+         * Temporary formation keys and caches are erased (§5.5).
+         */keysErased: Bool, 
+        /**
+         * The unfinished MLS state of this attempt is discarded (§5.5).
+         */mlsStateErased: Bool) {
         self.formationId = formationId
         self.circleId = circleId
         self.memberId = memberId
@@ -1967,6 +2103,9 @@ public struct FormationStatus: Equatable, Hashable {
         self.rosterCommitment = rosterCommitment
         self.readinessCount = readinessCount
         self.memberCount = memberCount
+        self.provider = provider
+        self.keysErased = keysErased
+        self.mlsStateErased = mlsStateErased
     }
 
     
@@ -2000,7 +2139,10 @@ public struct FfiConverterTypeFormationStatus: FfiConverterRustBuffer {
                 formationContextCommitment: FfiConverterOptionString.read(from: &buf), 
                 rosterCommitment: FfiConverterOptionString.read(from: &buf), 
                 readinessCount: FfiConverterUInt32.read(from: &buf), 
-                memberCount: FfiConverterUInt32.read(from: &buf)
+                memberCount: FfiConverterUInt32.read(from: &buf), 
+                provider: FfiConverterOptionTypeProviderProgress.read(from: &buf), 
+                keysErased: FfiConverterBool.read(from: &buf), 
+                mlsStateErased: FfiConverterBool.read(from: &buf)
         )
     }
 
@@ -2021,6 +2163,9 @@ public struct FfiConverterTypeFormationStatus: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.rosterCommitment, into: &buf)
         FfiConverterUInt32.write(value.readinessCount, into: &buf)
         FfiConverterUInt32.write(value.memberCount, into: &buf)
+        FfiConverterOptionTypeProviderProgress.write(value.provider, into: &buf)
+        FfiConverterBool.write(value.keysErased, into: &buf)
+        FfiConverterBool.write(value.mlsStateErased, into: &buf)
     }
 }
 
@@ -2248,6 +2393,286 @@ public func FfiConverterTypePreparedRecord_lift(_ buf: RustBuffer) throws -> Pre
 #endif
 @Sendable public func FfiConverterTypePreparedRecord_lower(_ value: PreparedRecord) -> RustBuffer {
     return FfiConverterTypePreparedRecord.lower(value)
+}
+
+
+/**
+ * A CircleStatus decoded by the validating CDA client.
+ */
+public struct ProviderCircleStatus: Equatable, Hashable {
+    public var circleId: String
+    public var formationId: String
+    /**
+     * Canonical base64url of the 32-octet roster commitment.
+     */
+    public var rosterCommitment: String
+    public var rosterSize: UInt64
+    public var confirmationsReceived: UInt64
+    public var expiresAt: UInt64
+    /**
+     * `pending`, `active` or `closed`.
+     */
+    public var state: String
+    /**
+     * `pending`, `activated`, `aborted` or `expired`.
+     */
+    public var formationOutcome: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(circleId: String, formationId: String, 
+        /**
+         * Canonical base64url of the 32-octet roster commitment.
+         */rosterCommitment: String, rosterSize: UInt64, confirmationsReceived: UInt64, expiresAt: UInt64, 
+        /**
+         * `pending`, `active` or `closed`.
+         */state: String, 
+        /**
+         * `pending`, `activated`, `aborted` or `expired`.
+         */formationOutcome: String) {
+        self.circleId = circleId
+        self.formationId = formationId
+        self.rosterCommitment = rosterCommitment
+        self.rosterSize = rosterSize
+        self.confirmationsReceived = confirmationsReceived
+        self.expiresAt = expiresAt
+        self.state = state
+        self.formationOutcome = formationOutcome
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ProviderCircleStatus: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProviderCircleStatus: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProviderCircleStatus {
+        return
+            try ProviderCircleStatus(
+                circleId: FfiConverterString.read(from: &buf), 
+                formationId: FfiConverterString.read(from: &buf), 
+                rosterCommitment: FfiConverterString.read(from: &buf), 
+                rosterSize: FfiConverterUInt64.read(from: &buf), 
+                confirmationsReceived: FfiConverterUInt64.read(from: &buf), 
+                expiresAt: FfiConverterUInt64.read(from: &buf), 
+                state: FfiConverterString.read(from: &buf), 
+                formationOutcome: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ProviderCircleStatus, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.circleId, into: &buf)
+        FfiConverterString.write(value.formationId, into: &buf)
+        FfiConverterString.write(value.rosterCommitment, into: &buf)
+        FfiConverterUInt64.write(value.rosterSize, into: &buf)
+        FfiConverterUInt64.write(value.confirmationsReceived, into: &buf)
+        FfiConverterUInt64.write(value.expiresAt, into: &buf)
+        FfiConverterString.write(value.state, into: &buf)
+        FfiConverterString.write(value.formationOutcome, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProviderCircleStatus_lift(_ buf: RustBuffer) throws -> ProviderCircleStatus {
+    return try FfiConverterTypeProviderCircleStatus.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeProviderCircleStatus_lower(_ value: ProviderCircleStatus) -> RustBuffer {
+    return FfiConverterTypeProviderCircleStatus.lower(value)
+}
+
+
+public struct ProviderProgress: Equatable, Hashable {
+    public var observation: ProviderObservation
+    /**
+     * Pre-E attempts used of 64.
+     */
+    public var attemptsUsed: UInt32
+    /**
+     * No request before this time.
+     */
+    public var nextAttemptAt: UInt64
+    /**
+     * Automatic scheduling is paused until an explicit resume.
+     */
+    public var paused: String?
+    public var readinessExposed: Bool
+    public var provisionExposed: Bool
+    public var confirmationExposed: Bool
+    public var abortExposed: Bool
+    public var abortRequested: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(observation: ProviderObservation, 
+        /**
+         * Pre-E attempts used of 64.
+         */attemptsUsed: UInt32, 
+        /**
+         * No request before this time.
+         */nextAttemptAt: UInt64, 
+        /**
+         * Automatic scheduling is paused until an explicit resume.
+         */paused: String?, readinessExposed: Bool, provisionExposed: Bool, confirmationExposed: Bool, abortExposed: Bool, abortRequested: Bool) {
+        self.observation = observation
+        self.attemptsUsed = attemptsUsed
+        self.nextAttemptAt = nextAttemptAt
+        self.paused = paused
+        self.readinessExposed = readinessExposed
+        self.provisionExposed = provisionExposed
+        self.confirmationExposed = confirmationExposed
+        self.abortExposed = abortExposed
+        self.abortRequested = abortRequested
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ProviderProgress: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProviderProgress: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProviderProgress {
+        return
+            try ProviderProgress(
+                observation: FfiConverterTypeProviderObservation.read(from: &buf), 
+                attemptsUsed: FfiConverterUInt32.read(from: &buf), 
+                nextAttemptAt: FfiConverterUInt64.read(from: &buf), 
+                paused: FfiConverterOptionString.read(from: &buf), 
+                readinessExposed: FfiConverterBool.read(from: &buf), 
+                provisionExposed: FfiConverterBool.read(from: &buf), 
+                confirmationExposed: FfiConverterBool.read(from: &buf), 
+                abortExposed: FfiConverterBool.read(from: &buf), 
+                abortRequested: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ProviderProgress, into buf: inout [UInt8]) {
+        FfiConverterTypeProviderObservation.write(value.observation, into: &buf)
+        FfiConverterUInt32.write(value.attemptsUsed, into: &buf)
+        FfiConverterUInt64.write(value.nextAttemptAt, into: &buf)
+        FfiConverterOptionString.write(value.paused, into: &buf)
+        FfiConverterBool.write(value.readinessExposed, into: &buf)
+        FfiConverterBool.write(value.provisionExposed, into: &buf)
+        FfiConverterBool.write(value.confirmationExposed, into: &buf)
+        FfiConverterBool.write(value.abortExposed, into: &buf)
+        FfiConverterBool.write(value.abortRequested, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProviderProgress_lift(_ buf: RustBuffer) throws -> ProviderProgress {
+    return try FfiConverterTypeProviderProgress.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeProviderProgress_lower(_ value: ProviderProgress) -> RustBuffer {
+    return FfiConverterTypeProviderProgress.lower(value)
+}
+
+
+/**
+ * One exact provider request. Send `body` unchanged, signed by the initial
+ * authorization key `key_id` of `member_id` with a fresh HTTP signature, and
+ * report the result with the same `dispatch`.
+ */
+public struct ProviderRequest: Equatable, Hashable {
+    public var dispatch: UInt64
+    public var operation: ProviderOperation
+    public var circleId: String
+    public var memberId: String
+    public var keyId: String
+    /**
+     * Exact JCS request body.
+     */
+    public var body: Data
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(dispatch: UInt64, operation: ProviderOperation, circleId: String, memberId: String, keyId: String, 
+        /**
+         * Exact JCS request body.
+         */body: Data) {
+        self.dispatch = dispatch
+        self.operation = operation
+        self.circleId = circleId
+        self.memberId = memberId
+        self.keyId = keyId
+        self.body = body
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ProviderRequest: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProviderRequest: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProviderRequest {
+        return
+            try ProviderRequest(
+                dispatch: FfiConverterUInt64.read(from: &buf), 
+                operation: FfiConverterTypeProviderOperation.read(from: &buf), 
+                circleId: FfiConverterString.read(from: &buf), 
+                memberId: FfiConverterString.read(from: &buf), 
+                keyId: FfiConverterString.read(from: &buf), 
+                body: FfiConverterData.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ProviderRequest, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.dispatch, into: &buf)
+        FfiConverterTypeProviderOperation.write(value.operation, into: &buf)
+        FfiConverterString.write(value.circleId, into: &buf)
+        FfiConverterString.write(value.memberId, into: &buf)
+        FfiConverterString.write(value.keyId, into: &buf)
+        FfiConverterData.write(value.body, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProviderRequest_lift(_ buf: RustBuffer) throws -> ProviderRequest {
+    return try FfiConverterTypeProviderRequest.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeProviderRequest_lower(_ value: ProviderRequest) -> RustBuffer {
+    return FfiConverterTypeProviderRequest.lower(value)
 }
 
 
@@ -3019,6 +3444,394 @@ public func FfiConverterTypePhase_lift(_ buf: RustBuffer) throws -> Phase {
 
 
 /**
+ * Validated provider observation (CDA-FP-001 §5.5).
+ */
+
+public enum ProviderObservation: Equatable, Hashable {
+    
+    case unknown
+    case pending
+    /**
+     * `409 formation_already_active` to an abort: not a full active status.
+     */
+    case activeReported
+    case active
+    case aborted
+    case expired
+    /**
+     * A first provision answered `410 formation_expired`: remote history unknown.
+     */
+    case expiredHistoryUnknown
+    /**
+     * Closed after activation.
+     */
+    case closed
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ProviderObservation: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProviderObservation: FfiConverterRustBuffer {
+    typealias SwiftType = ProviderObservation
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProviderObservation {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .unknown
+        
+        case 2: return .pending
+        
+        case 3: return .activeReported
+        
+        case 4: return .active
+        
+        case 5: return .aborted
+        
+        case 6: return .expired
+        
+        case 7: return .expiredHistoryUnknown
+        
+        case 8: return .closed
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ProviderObservation, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .unknown:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .pending:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .activeReported:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .active:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .aborted:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .expired:
+            writeInt(&buf, Int32(6))
+        
+        
+        case .expiredHistoryUnknown:
+            writeInt(&buf, Int32(7))
+        
+        
+        case .closed:
+            writeInt(&buf, Int32(8))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProviderObservation_lift(_ buf: RustBuffer) throws -> ProviderObservation {
+    return try FfiConverterTypeProviderObservation.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeProviderObservation_lower(_ value: ProviderObservation) -> RustBuffer {
+    return FfiConverterTypeProviderObservation.lower(value)
+}
+
+
+
+
+public enum ProviderOperation: Equatable, Hashable {
+    
+    /**
+     * `PUT /v1/circles/{circleID}` (creator).
+     */
+    case provision
+    /**
+     * `POST /v1/circles/{circleID}/activation`.
+     */
+    case activate
+    /**
+     * `POST /v1/circles/{circleID}/formation-abort`.
+     */
+    case abort
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ProviderOperation: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProviderOperation: FfiConverterRustBuffer {
+    typealias SwiftType = ProviderOperation
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProviderOperation {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .provision
+        
+        case 2: return .activate
+        
+        case 3: return .abort
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ProviderOperation, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .provision:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .activate:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .abort:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProviderOperation_lift(_ buf: RustBuffer) throws -> ProviderOperation {
+    return try FfiConverterTypeProviderOperation.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeProviderOperation_lower(_ value: ProviderOperation) -> RustBuffer {
+    return FfiConverterTypeProviderOperation.lower(value)
+}
+
+
+
+/**
+ * The correlated result of one dispatched request.
+ */
+
+public enum ProviderOutcome: Equatable, Hashable {
+    
+    /**
+     * A contract-validated CircleStatus success.
+     */
+    case status(httpStatus: UInt16, status: ProviderCircleStatus
+    )
+    /**
+     * A contract-validated CDA Problem.
+     */
+    case problem(httpStatus: UInt16, code: String, retryAfter: UInt64?
+    )
+    /**
+     * Timeout, transport failure, untrusted or inconsistent response: the
+     * provider outcome is unknown.
+     */
+    case unknown(reason: String
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ProviderOutcome: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProviderOutcome: FfiConverterRustBuffer {
+    typealias SwiftType = ProviderOutcome
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProviderOutcome {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .status(httpStatus: try FfiConverterUInt16.read(from: &buf), status: try FfiConverterTypeProviderCircleStatus.read(from: &buf)
+        )
+        
+        case 2: return .problem(httpStatus: try FfiConverterUInt16.read(from: &buf), code: try FfiConverterString.read(from: &buf), retryAfter: try FfiConverterOptionUInt64.read(from: &buf)
+        )
+        
+        case 3: return .unknown(reason: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ProviderOutcome, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .status(httpStatus,status):
+            writeInt(&buf, Int32(1))
+            FfiConverterUInt16.write(httpStatus, into: &buf)
+            FfiConverterTypeProviderCircleStatus.write(status, into: &buf)
+            
+        
+        case let .problem(httpStatus,code,retryAfter):
+            writeInt(&buf, Int32(2))
+            FfiConverterUInt16.write(httpStatus, into: &buf)
+            FfiConverterString.write(code, into: &buf)
+            FfiConverterOptionUInt64.write(retryAfter, into: &buf)
+            
+        
+        case let .unknown(reason):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(reason, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProviderOutcome_lift(_ buf: RustBuffer) throws -> ProviderOutcome {
+    return try FfiConverterTypeProviderOutcome.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeProviderOutcome_lower(_ value: ProviderOutcome) -> RustBuffer {
+    return FfiConverterTypeProviderOutcome.lower(value)
+}
+
+
+
+
+public enum ProviderStep: Equatable, Hashable {
+    
+    case send(request: ProviderRequest
+    )
+    /**
+     * Nothing before this trusted time (backoff or Retry-After).
+     */
+    case wait(notBefore: UInt64
+    )
+    /**
+     * Nothing to send automatically; the reason is for the UI.
+     */
+    case idle(reason: String
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ProviderStep: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProviderStep: FfiConverterRustBuffer {
+    typealias SwiftType = ProviderStep
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProviderStep {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .send(request: try FfiConverterTypeProviderRequest.read(from: &buf)
+        )
+        
+        case 2: return .wait(notBefore: try FfiConverterUInt64.read(from: &buf)
+        )
+        
+        case 3: return .idle(reason: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ProviderStep, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .send(request):
+            writeInt(&buf, Int32(1))
+            FfiConverterTypeProviderRequest.write(request, into: &buf)
+            
+        
+        case let .wait(notBefore):
+            writeInt(&buf, Int32(2))
+            FfiConverterUInt64.write(notBefore, into: &buf)
+            
+        
+        case let .idle(reason):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(reason, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProviderStep_lift(_ buf: RustBuffer) throws -> ProviderStep {
+    return try FfiConverterTypeProviderStep.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeProviderStep_lower(_ value: ProviderStep) -> RustBuffer {
+    return FfiConverterTypeProviderStep.lower(value)
+}
+
+
+
+/**
  * Result of processing the next log entry.
  */
 
@@ -3468,6 +4281,30 @@ fileprivate struct FfiConverterOptionTypePreparedRecord: FfiConverterRustBuffer 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeProviderProgress: FfiConverterRustBuffer {
+    typealias SwiftType = ProviderProgress?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeProviderProgress.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeProviderProgress.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
     typealias SwiftType = [String]
 
@@ -3653,7 +4490,10 @@ private let initializationResult: InitializationResult = {
     if (uniffi_circle_mls_checksum_method_circlemls_status() != 23573) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_circle_mls_checksum_method_circlemls_formation_activation() != 17676) {
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_abort() != 29076) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_activation() != 21530) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circle_mls_checksum_method_circlemls_formation_consent() != 45360) {
@@ -3662,13 +4502,22 @@ private let initializationResult: InitializationResult = {
     if (uniffi_circle_mls_checksum_method_circlemls_formation_create() != 42453) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_discard() != 12048) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_circle_mls_checksum_method_circlemls_formation_finalize() != 23921) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_circle_mls_checksum_method_circlemls_formation_mark_activated() != 24345) {
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_pairing_qr() != 59551) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_circle_mls_checksum_method_circlemls_formation_pairing_qr() != 59551) {
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_provider_outcome() != 10463) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_provider_resume() != 47942) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_provider_step() != 54741) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circle_mls_checksum_method_circlemls_formation_receive() != 30544) {

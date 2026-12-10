@@ -421,5 +421,17 @@ pub(crate) fn formation_awaiting_activation(tx: &Transaction, circle_id: &str) -
         .optional()?;
     let Some(state) = state else { return Ok(false) };
     let value: serde_json::Value = serde_json::from_str(&state).map_err(|e| CircleMlsError::Storage(e.to_string()))?;
-    Ok(value["finalization"]["activated"] != serde_json::Value::Bool(true))
+    let activated = value["finalization"]["activated"] == serde_json::Value::Bool(true);
+    Ok(!activated || !value["stopped"].is_null())
+}
+
+pub(crate) fn circle_exists(tx: &Transaction, circle_id: &str) -> Result<bool> {
+    Ok(tx.query_row("SELECT 1 FROM circle WHERE circle_id = ?1", params![circle_id], |_| Ok(())).optional()?.is_some())
+}
+
+/// Custody: drops cached formation responses (exact envelopes) of an attempt;
+/// the replay facts (envelope IDs, digests, semantic keys) stay.
+pub(crate) fn formation_clear_responses(tx: &Transaction, formation_id: &str) -> Result<()> {
+    tx.execute("UPDATE formation_input SET response = '[]' WHERE formation_id = ?1", params![formation_id])?;
+    Ok(())
 }

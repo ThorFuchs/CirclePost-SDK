@@ -546,6 +546,23 @@ impl CircleMls {
         Ok(result)
     }
 
+    /// Custody discard of an unfinished formation's MLS state (§5.5): the
+    /// engine state and any outbox entry go, the row stays as Erased so the
+    /// CircleID is never reused locally.
+    pub(crate) fn abandon_tx(tx: &Transaction, circle_id: &str) -> Result<()> {
+        if !store::circle_exists(tx, circle_id)? {
+            return Ok(());
+        }
+        let mut row = store::load(tx, circle_id)?;
+        if row.phase == Phase::Erased {
+            return Ok(());
+        }
+        row.engine = Vec::new();
+        row.phase = Phase::Erased;
+        store::delete_outbox(tx, circle_id)?;
+        store::save(tx, &row)
+    }
+
     pub(crate) fn readiness_exporter_tx(tx: &Transaction, circle_id: &str, context: Vec<u8>) -> Result<Vec<u8>> {
         let l = Self::load(tx, circle_id)?;
         if l.row.phase != Phase::Active {

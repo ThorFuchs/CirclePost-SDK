@@ -198,9 +198,30 @@ final class CircleMLSSmokeTests: XCTestCase {
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         XCTAssertEqual(json.count, 10)
         XCTAssertEqual(json["rosterCommitment"] as? String, activation.rosterCommitment)
-        let activated = try a.formationMarkActivated(
-            formationId: created.formationId, rosterCommitment: activation.rosterCommitment)
+        // Local activation only through a validated provider answer (§6.2).
+        guard case let .send(provision) = try a.formationProviderStep(formationId: created.formationId, now: f + 50) else {
+            return XCTFail("no provision request")
+        }
+        XCTAssertEqual(provision.operation, .provision)
+        XCTAssertEqual(provision.body, body)
+        func status(_ state: String, _ outcome: String, _ count: UInt64) -> ProviderCircleStatus {
+            ProviderCircleStatus(
+                circleId: circle, formationId: created.formationId, rosterCommitment: activation.rosterCommitment,
+                rosterSize: 2, confirmationsReceived: count, expiresAt: activation.expiresAt,
+                state: state, formationOutcome: outcome)
+        }
+        _ = try a.formationProviderOutcome(
+            formationId: created.formationId, dispatch: provision.dispatch,
+            outcome: .status(httpStatus: 201, status: status("pending", "pending", 0)), now: f + 51)
+        guard case let .send(confirm) = try a.formationProviderStep(formationId: created.formationId, now: f + 51) else {
+            return XCTFail("no activation request")
+        }
+        XCTAssertEqual(confirm.operation, .activate)
+        let activated = try a.formationProviderOutcome(
+            formationId: created.formationId, dispatch: confirm.dispatch,
+            outcome: .status(httpStatus: 200, status: status("active", "activated", 2)), now: f + 52)
         XCTAssertEqual(activated.stage, .activated)
+        XCTAssertTrue(activated.keysErased)
         _ = try a.prepareApplication(
             circleId: circle, atHead: 0, messageId: messageID(1), plaintext: Data("x".utf8), intentRef: nil)
     }

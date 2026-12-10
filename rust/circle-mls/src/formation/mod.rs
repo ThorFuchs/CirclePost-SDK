@@ -13,6 +13,8 @@ pub(crate) mod finalize;
 pub mod jcs;
 pub mod keys;
 pub(crate) mod pairing;
+pub(crate) mod provider;
+pub(crate) mod stop;
 pub mod qr;
 pub mod records;
 

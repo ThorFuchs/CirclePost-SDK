@@ -12,6 +12,8 @@ use serde_json::{json, Value};
 use crate::circle::{insert_forming, new_mls_identity};
 use crate::error::{CircleMlsError, Result};
 use crate::formation::finalize::{members, Engine};
+use crate::formation::provider::{self, Observation, Op};
+use crate::formation::stop::Discard;
 use crate::formation::pairing::{self, Disposition, FormationState, NewCreator, NewInvitee, Output, Role};
 use crate::formation::records::HUMAN_WINDOW;
 use crate::formation::keys::random_bytes;
@@ -137,6 +139,118 @@ pub struct FormationStatus {
     /// Verified ready statements held (own included).
     pub readiness_count: u32,
     pub member_count: u32,
+    /// CDA provider custody, once finalization has started.
+    pub provider: Option<ProviderProgress>,
+    /// Temporary formation keys and caches are erased (§5.5).
+    pub keys_erased: bool,
+    /// The unfinished MLS state of this attempt is discarded (§5.5).
+    pub mls_state_erased: bool,
+}
+
+/// Validated provider observation (CDA-FP-001 §5.5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum ProviderObservation {
+    Unknown,
+    Pending,
+    /// `409 formation_already_active` to an abort: not a full active status.
+    ActiveReported,
+    Active,
+    Aborted,
+    Expired,
+    /// A first provision answered `410 formation_expired`: remote history unknown.
+    ExpiredHistoryUnknown,
+    /// Closed after activation.
+    Closed,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ProviderProgress {
+    pub observation: ProviderObservation,
+    /// Pre-E attempts used of 64.
+    pub attempts_used: u32,
+    /// No request before this time.
+    pub next_attempt_at: u64,
+    /// Automatic scheduling is paused until an explicit resume.
+    pub paused: Option<String>,
+    pub readiness_exposed: bool,
+    pub provision_exposed: bool,
+    pub confirmation_exposed: bool,
+    pub abort_exposed: bool,
+    pub abort_requested: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum ProviderOperation {
+    /// `PUT /v1/circles/{circleID}` (creator).
+    Provision,
+    /// `POST /v1/circles/{circleID}/activation`.
+    Activate,
+    /// `POST /v1/circles/{circleID}/formation-abort`.
+    Abort,
+}
+
+/// One exact provider request. Send `body` unchanged, signed by the initial
+/// authorization key `key_id` of `member_id` with a fresh HTTP signature, and
+/// report the result with the same `dispatch`.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ProviderRequest {
+    pub dispatch: u64,
+    pub operation: ProviderOperation,
+    pub circle_id: String,
+    pub member_id: String,
+    pub key_id: String,
+    /// Exact JCS request body.
+    pub body: Vec<u8>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum ProviderStep {
+    Send { request: ProviderRequest },
+    /// Nothing before this trusted time (backoff or Retry-After).
+    Wait { not_before: u64 },
+    /// Nothing to send automatically; the reason is for the UI.
+    Idle { reason: String },
+}
+
+/// A CircleStatus decoded by the validating CDA client.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ProviderCircleStatus {
+    pub circle_id: String,
+    pub formation_id: String,
+    /// Canonical base64url of the 32-octet roster commitment.
+    pub roster_commitment: String,
+    pub roster_size: u64,
+    pub confirmations_received: u64,
+    pub expires_at: u64,
+    /// `pending`, `active` or `closed`.
+    pub state: String,
+    /// `pending`, `activated`, `aborted` or `expired`.
+    pub formation_outcome: String,
+}
+
+/// The correlated result of one dispatched request.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum ProviderOutcome {
+    /// A contract-validated CircleStatus success.
+    Status { http_status: u16, status: ProviderCircleStatus },
+    /// A contract-validated CDA Problem.
+    Problem { http_status: u16, code: String, retry_after: Option<u64> },
+    /// Timeout, transport failure, untrusted or inconsistent response: the
+    /// provider outcome is unknown.
+    Unknown { reason: String },
+}
+
+fn observation(o: Observation) -> ProviderObservation {
+    match o {
+        Observation::Unknown => ProviderObservation::Unknown,
+        Observation::Pending => ProviderObservation::Pending,
+        Observation::ActiveReported => ProviderObservation::ActiveReported,
+        Observation::Active => ProviderObservation::Active,
+        Observation::Aborted => ProviderObservation::Aborted,
+        Observation::Expired => ProviderObservation::Expired,
+        Observation::ExpiredHistoryUnknown => ProviderObservation::ExpiredHistoryUnknown,
+        Observation::Closed => ProviderObservation::Closed,
+    }
 }
 
 /// What the app needs to activate the formed Circle at the CDA provider
@@ -193,7 +307,25 @@ fn load(tx: &rusqlite::Transaction, formation_id: &str) -> Result<(FormationStat
     Ok((state, engine))
 }
 
-fn save(tx: &rusqlite::Transaction, state: &FormationState, engine: Option<&[u8]>) -> Result<()> {
+/// Writes the state after applying custody (§5.5): temporary keys, caches
+/// and, where the no-exposure predicate or a terminal outcome allows,
+/// unfinished MLS state are erased in the same transaction.
+fn save(tx: &rusqlite::Transaction, state: &mut FormationState, engine: Option<&[u8]>) -> Result<()> {
+    let mut engine = engine;
+    match state.custody() {
+        Discard::Nothing => {}
+        Discard::Keys => {
+            state.erase_keys();
+            store::formation_clear_responses(tx, &state.formation_id)?;
+        }
+        Discard::KeysAndMls => {
+            state.erase_keys();
+            store::formation_clear_responses(tx, &state.formation_id)?;
+            CircleMls::abandon_tx(tx, &state.circle_id)?;
+            state.mls_erased = true;
+            engine = None;
+        }
+    }
     let text = serde_json::to_string(state).map_err(|e| CircleMlsError::Storage(e.to_string()))?;
     store::save_formation(tx, &state.formation_id, &text, engine)
 }
@@ -302,6 +434,22 @@ fn status(state: &FormationState) -> Result<FormationStatus> {
         roster_commitment: fin.and_then(|f| f.r.clone()),
         readiness_count: fin.map_or(0, |f| f.readiness.len() as u32),
         member_count: manifest.and_then(|m| m["slots"].as_array()).map_or(0, |a| a.len() as u32),
+        provider: fin.map(|f| {
+            let p = &f.provider;
+            ProviderProgress {
+                observation: observation(p.observation),
+                attempts_used: p.attempts,
+                next_attempt_at: p.next_not_before,
+                paused: p.paused.clone(),
+                readiness_exposed: p.r_exp,
+                provision_exposed: p.p_exp,
+                confirmation_exposed: p.a_exp,
+                abort_exposed: p.abort_exp,
+                abort_requested: p.abort_requested,
+            }
+        }),
+        keys_erased: state.keys_erased,
+        mls_state_erased: state.mls_erased,
     })
 }
 
@@ -369,7 +517,7 @@ impl CircleMls {
             state.check_live()?;
             state.tick(now)?;
             let text = state.pairing_qr(&slot_id, now)?;
-            save(tx, &state, engine.as_deref())?;
+            save(tx, &mut state, engine.as_deref())?;
             Ok(text)
         })
     }
@@ -382,7 +530,7 @@ impl CircleMls {
             state.check_live()?;
             state.tick(now)?;
             let out = state.scan_response(&qr_text, now)?;
-            save(tx, &state, engine.as_deref())?;
+            save(tx, &mut state, engine.as_deref())?;
             output(out, &state)
         })
     }
@@ -447,7 +595,7 @@ impl CircleMls {
                     insert_forming(tx, &state.circle_id, &state.member_id, &origin, &key, e)?;
                 }
             }
-            save(tx, &state, engine.as_deref())?;
+            save(tx, &mut state, engine.as_deref())?;
             output(out, &state)
         })
     }
@@ -460,7 +608,7 @@ impl CircleMls {
             state.check_live()?;
             state.tick(now)?;
             let out = state.consent(now)?;
-            save(tx, &state, engine.as_deref())?;
+            save(tx, &mut state, engine.as_deref())?;
             output(out, &state)
         })
     }
@@ -471,7 +619,7 @@ impl CircleMls {
         self.with_tx(|tx| {
             let (mut state, engine) = load(tx, &formation_id)?;
             state.tick(now)?;
-            save(tx, &state, engine.as_deref())?;
+            save(tx, &mut state, engine.as_deref())?;
             Ok(state.retransmittable(now))
         })
     }
@@ -481,10 +629,13 @@ impl CircleMls {
     pub fn formation_stop(&self, formation_id: String, reason: String) -> Result<FormationStatus> {
         self.with_tx(|tx| {
             let (mut state, engine) = load(tx, &formation_id)?;
+            if state.finalization.as_ref().is_some_and(|f| f.activated) {
+                return Err(CircleMlsError::NotPermitted("the Circle is locally active: use ordinary Leave".into()));
+            }
             if state.stopped.is_none() {
                 state.stopped = Some(format!("local stop: {reason}"));
             }
-            save(tx, &state, engine.as_deref())?;
+            save(tx, &mut state, engine.as_deref())?;
             status(&state)
         })
     }
@@ -500,13 +651,13 @@ impl CircleMls {
             state.check_live()?;
             state.tick(now)?;
             let outbound = state.finalize(now)?;
-            save(tx, &state, engine.as_deref())?;
+            save(tx, &mut state, engine.as_deref())?;
             output(Output { disposition: Disposition::Accepted, outbound }, &state)
         })
     }
 
-    /// After G03: the values for CDA activation. The Circle stays blocked for
-    /// application records until [`Self::formation_mark_activated`].
+    /// After G03: the values for CDA activation (informational; the requests
+    /// themselves come from [`Self::formation_provider_step`]).
     pub fn formation_activation(&self, formation_id: String) -> Result<FormationActivation> {
         self.with_tx(|tx| {
             let (state, _) = load(tx, &formation_id)?;
@@ -528,22 +679,107 @@ impl CircleMls {
         })
     }
 
-    /// Records that the CDA provider confirmed activation of exactly this
-    /// roster commitment R; from now on application records may be prepared.
-    /// The app calls this only after the provider's verified confirmation.
-    pub fn formation_mark_activated(&self, formation_id: String, roster_commitment: String) -> Result<FormationStatus> {
+    // MARK: Advisory stop and custody (CDA-FP-001 §5.2.1, §5.5)
+
+    /// The person's explicit cancel of a bound attempt: records the sticky
+    /// stop, then returns one signed advisory stop per bound counterpart
+    /// (none before the own binding: then the stop is local only). With
+    /// `provider_abort`, also schedules the provider formation-abort (needs a
+    /// fixed R, before E) through [`Self::formation_provider_step`].
+    pub fn formation_abort(&self, formation_id: String, reason: String, provider_abort: bool, now: u64) -> Result<FormationOutput> {
         self.with_tx(|tx| {
             let (mut state, engine) = load(tx, &formation_id)?;
-            state.check_live()?;
-            if !state.readiness_complete() {
-                return Err(CircleMlsError::NotPermitted("activation requires the complete readiness set (G03)".into()));
-            }
-            let f = state.finalization.as_mut().expect("G03");
-            if f.r.as_deref() != Some(roster_commitment.as_str()) {
-                return Err(CircleMlsError::Formation("activation is for another roster commitment".into()));
-            }
-            f.activated = true;
-            save(tx, &state, engine.as_deref())?;
+            state.tick(now)?;
+            let outbound = state.abort(&reason, provider_abort, now)?;
+            save(tx, &mut state, engine.as_deref())?;
+            output(Output { disposition: Disposition::Accepted, outbound }, &state)
+        })
+    }
+
+    /// Explicit irreversible local discard of a stopped attempt: formation
+    /// keys and the unfinished MLS state are erased; reconciliation and Leave
+    /// for it are no longer possible. Makes no claim about the provider.
+    pub fn formation_discard(&self, formation_id: String) -> Result<FormationStatus> {
+        self.with_tx(|tx| {
+            let (mut state, engine) = load(tx, &formation_id)?;
+            state.discard()?;
+            save(tx, &mut state, engine.as_deref())?;
+            status(&state)
+        })
+    }
+
+    // MARK: CDA provider (CDA-FP-001 §6, §6.2.1)
+
+    /// The next provider request, a wait, or why nothing is due. A returned
+    /// request is already durably recorded as possibly exposed and counted;
+    /// send it at most once and report with [`Self::formation_provider_outcome`].
+    /// A later step supersedes an unreported request.
+    pub fn formation_provider_step(&self, formation_id: String, now: u64) -> Result<ProviderStep> {
+        self.with_tx(|tx| {
+            let (mut state, engine) = load(tx, &formation_id)?;
+            state.tick(now)?;
+            let step = state.provider_step(now)?;
+            let key_id = state.authorization_key["keyID"].as_str().unwrap_or_default().to_string();
+            save(tx, &mut state, engine.as_deref())?;
+            Ok(match step {
+                provider::Step::Send { dispatch, op, body } => ProviderStep::Send {
+                    request: ProviderRequest {
+                        dispatch,
+                        operation: match op {
+                            Op::Provision => ProviderOperation::Provision,
+                            Op::Activate => ProviderOperation::Activate,
+                            Op::Abort => ProviderOperation::Abort,
+                        },
+                        circle_id: state.circle_id.clone(),
+                        member_id: state.member_id.clone(),
+                        key_id,
+                        body,
+                    },
+                },
+                provider::Step::Wait(t) => ProviderStep::Wait { not_before: t },
+                provider::Step::Idle(reason) => ProviderStep::Idle { reason },
+            })
+        })
+    }
+
+    /// Integrates the correlated outcome of request `dispatch`. A reply to a
+    /// superseded dispatch changes nothing. Local activation (the gate for
+    /// application records) happens only here, on a matching `200 active`.
+    pub fn formation_provider_outcome(&self, formation_id: String, dispatch: u64, outcome: ProviderOutcome, now: u64) -> Result<FormationStatus> {
+        self.with_tx(|tx| {
+            let (mut state, engine) = load(tx, &formation_id)?;
+            state.tick(now)?;
+            let outcome = match outcome {
+                ProviderOutcome::Status { http_status, status: s } => provider::Outcome::Status {
+                    http: http_status,
+                    status: provider::Status {
+                        circle_id: s.circle_id,
+                        formation_id: s.formation_id,
+                        roster_commitment: s.roster_commitment,
+                        roster_size: s.roster_size,
+                        confirmations_received: s.confirmations_received,
+                        expires_at: s.expires_at,
+                        state: s.state,
+                        formation_outcome: s.formation_outcome,
+                    },
+                },
+                ProviderOutcome::Problem { http_status, code, retry_after } => provider::Outcome::Problem { http: http_status, code, retry_after },
+                ProviderOutcome::Unknown { .. } => provider::Outcome::Unknown,
+            };
+            state.provider_outcome(dispatch, outcome, now)?;
+            save(tx, &mut state, engine.as_deref())?;
+            status(&state)
+        })
+    }
+
+    /// Explicit user resume or foreground re-entry: a new bounded episode
+    /// (after E: an explicit reconciliation of already exposed requests).
+    pub fn formation_provider_resume(&self, formation_id: String, now: u64) -> Result<FormationStatus> {
+        self.with_tx(|tx| {
+            let (mut state, engine) = load(tx, &formation_id)?;
+            state.tick(now)?;
+            state.provider_resume(now)?;
+            save(tx, &mut state, engine.as_deref())?;
             status(&state)
         })
     }
