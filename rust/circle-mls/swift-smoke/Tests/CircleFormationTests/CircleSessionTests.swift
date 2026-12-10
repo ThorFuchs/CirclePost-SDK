@@ -11,7 +11,7 @@ import Foundation
 import XCTest
 
 extension FormationProviderDriverTests {
-    private func activated() async throws -> (CircleSession, CircleSession, Device, Device, FakeProvider) {
+    func activated() async throws -> (CircleSession, CircleSession, Device, Device, FakeProvider) {
         let h = UInt64(Date().timeIntervalSince1970) - 7200
         let (a, b, circle) = try formed(at: h)
         let clock = TestClock(h + 700)

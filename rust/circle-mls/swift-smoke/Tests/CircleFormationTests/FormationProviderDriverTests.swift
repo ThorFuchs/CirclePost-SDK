@@ -73,6 +73,10 @@ final class FakeProvider: CDATransport, @unchecked Sendable {
         var receipts: [String: [String: Any]] = [:]
         /// First retained sequence.
         var floor: UInt64 = 1
+        /// Key rotations by new keyID: (member, oldKeyID, confirmed).
+        var rotations: [String: (member: String, old: String, confirmed: Bool)] = [:]
+        /// Active keyID per Member, once a rotation was confirmed.
+        var activeKeys: [String: String] = [:]
     }
 
     struct Seen: Equatable {
@@ -104,6 +108,10 @@ final class FakeProvider: CDATransport, @unchecked Sendable {
         let parts = pathOnly.split(separator: "/").map(String.init)
         guard parts.count >= 3, parts[0] == "v1", parts[1] == "circles" else { return Self.problem(404, "cda.resource_not_found") }
         let id = parts[2]
+        if parts.count >= 7, parts[3] == "members", parts[5] == "authorization-key-rotations", var circle = circles[id] {
+            return rotation(&circle, id: id, member: parts[4], newKey: parts[6], confirm: parts.count == 8,
+                            signingKey: Self.keyID(request))
+        }
         switch (request.method, parts.count > 3 ? parts[3] : nil) {
         case ("PUT", nil):
             if let existing = circles[id] {
@@ -132,6 +140,9 @@ final class FakeProvider: CDATransport, @unchecked Sendable {
         case ("GET", "head"), ("GET", "messages"), ("POST", "messages"), ("POST", "leave"):
             guard var circle = circles[id], Self.roster(circle).contains(member) else {
                 return Self.problem(401, "cda.authentication_failed")
+            }
+            if let active = circle.activeKeys[member], active != Self.keyID(request) {
+                return Self.problem(403, "cda.authorization_key_inactive")
             }
             let head = UInt64(circle.log.count)
             if let receipt = circle.receipts[member] {
@@ -193,6 +204,47 @@ final class FakeProvider: CDATransport, @unchecked Sendable {
         default:
             return Self.problem(404, "cda.resource_not_found")
         }
+    }
+
+    /// CDA-KL-001, without expiry: Phase 1 signed by the active key
+    /// registers, the confirmation signed by the new key retires the old.
+    private func rotation(_ circle: inout Circle, id: String, member: String, newKey: String, confirm: Bool,
+                          signingKey: String) -> HTTPResponse {
+        defer { circles[id] = circle }
+        let status = { (r: (member: String, old: String, confirmed: Bool), http: Int) -> HTTPResponse in
+            var object: [String: Any] = ["memberID": r.member, "oldKeyID": r.old, "newKeyID": newKey,
+                                         "state": r.confirmed ? "confirmed" : "pending",
+                                         "createdAt": "2026-12-10T10:00:00Z", "expiresAt": "2026-12-10T11:00:00Z"]
+            if r.confirmed { object["confirmedAt"] = "2026-12-10T10:00:01Z" }
+            return Self.json(http, object)
+        }
+        if !confirm {
+            if let active = circle.activeKeys[member], active != signingKey {
+                return Self.problem(403, "cda.authorization_key_inactive")
+            }
+            if circle.rotations[newKey] != nil { return Self.problem(409, "cda.authorization_key_rotation_conflict") }
+            let r = (member: member, old: signingKey, confirmed: false)
+            circle.rotations[newKey] = r
+            return status(r, 201)
+        }
+        guard var r = circle.rotations[newKey], r.member == member, signingKey == newKey else {
+            return Self.problem(404, "cda.resource_not_found")
+        }
+        r.confirmed = true
+        circle.rotations[newKey] = r
+        circle.activeKeys[member] = newKey
+        return status(r, 200)
+    }
+
+    static func keyID(_ request: SignedRequest) -> String {
+        let input = request.headers.first { $0.name == "Signature-Input" }?.value ?? ""
+        guard let range = input.range(of: "keyid=\"") else { return "" }
+        return String(input[range.upperBound...].prefix { $0 != "\"" })
+    }
+
+    /// Rotations seen for a Circle, by new keyID.
+    func rotations(_ circleID: String) -> [String: Bool] {
+        lock.withLock { circles[circleID]?.rotations.mapValues(\.confirmed) ?? [:] }
     }
 
     /// Number of fresh Appends answered with 503 before they are stored.
