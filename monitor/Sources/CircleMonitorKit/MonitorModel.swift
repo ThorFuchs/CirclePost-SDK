@@ -33,7 +33,7 @@ public final class MonitorModel {
     private var refreshScheduled = false
 
     public init(settings: MonitorSettings = MonitorSettings(), logCapacity: Int = 5000,
-                capabilities: @escaping () throws -> [UInt8] = { try ProviderHost.bundledCapabilities() }) {
+                capabilities: @escaping () throws -> [UInt8] = { ProviderHost.bundledCapabilities() }) {
         self.settings = settings
         self.log = ActivityLog(capacity: logCapacity)
         self.capabilities = capabilities

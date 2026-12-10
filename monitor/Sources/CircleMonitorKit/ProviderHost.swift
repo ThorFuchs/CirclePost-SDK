@@ -37,14 +37,12 @@ public enum ProviderHostError: Error, Equatable, CustomStringConvertible {
     case alreadyRunning
     case notRunning
     case didNotStart(String)
-    case missingFixture
 
     public var description: String {
         switch self {
         case .alreadyRunning: "Der Provider läuft bereits."
         case .notRunning: "Der Provider läuft nicht."
         case .didNotStart(let reason): "Der Provider ist nicht gestartet: \(reason)"
-        case .missingFixture: "Die Capabilities-Datei fehlt im Bundle."
         }
     }
 }
@@ -62,11 +60,8 @@ public actor ProviderHost {
 
     /// The frozen F1 discovery fixture (`capabilities-core.json`), the same
     /// bytes as the CDA repository's and the SDK test fixture.
-    public static func bundledCapabilities() throws -> [UInt8] {
-        guard let url = Bundle.module.url(forResource: "capabilities-core", withExtension: "json") else {
-            throw ProviderHostError.missingFixture
-        }
-        return [UInt8](try Data(contentsOf: url))
+    public static func bundledCapabilities() -> [UInt8] {
+        CapabilitiesFixture.bytes
     }
 
     /// Starts the provider and returns its session and its metadata event

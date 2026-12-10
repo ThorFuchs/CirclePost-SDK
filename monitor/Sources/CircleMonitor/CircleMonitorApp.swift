@@ -17,13 +17,29 @@ import SwiftUI
 
 @main
 struct CircleMonitorApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model: MonitorModel
     private let options = LaunchOptions(CommandLine.arguments)
 
     init() {
         var settings = SettingsStore.load()
         options.apply(to: &settings)
-        _model = State(initialValue: MonitorModel(settings: settings))
+        let model = MonitorModel(settings: settings)
+        _model = State(initialValue: model)
+        // The provider starts with the app, not with the window, so that it
+        // also runs while the window is closed or not yet shown.
+        let start = options.start
+        AppDelegate.didLaunch = {
+            print("circle-monitor launched: windows \(NSApp.windows.count), screens \(NSScreen.screens.count)")
+            guard start else { return }
+            Task { @MainActor in
+                await model.start()
+                switch model.phase {
+                case .running(let s): print("circle-monitor provider: listen \(s.listen), control \(s.control ?? "off")")
+                default: print("circle-monitor provider: \(model.phase)")
+                }
+            }
+        }
         // A bare executable (swift run) is no bundled app: give it a Dock
         // icon and a menu bar.
         NSApplication.shared.setActivationPolicy(.regular)
@@ -33,10 +49,7 @@ struct CircleMonitorApp: App {
         Window("Circle Monitor", id: "monitor") {
             ContentView(model: model, options: options)
                 .frame(minWidth: 980, minHeight: 620)
-                .task {
-                    NSApp.activate()
-                    if options.start { await model.start() }
-                }
+                .task { NSApp.activate() }
                 .onChange(of: model.settings) { _, settings in SettingsStore.save(settings) }
         }
         .commands {
@@ -62,6 +75,18 @@ struct CircleMonitorApp: App {
             SettingsView(model: model)
         }
     }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    static var didLaunch: (@MainActor () -> Void)?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        setvbuf(stdout, nil, _IOLBF, 0)
+        Self.didLaunch?()
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
 /// Steps for the forward-only test clock.

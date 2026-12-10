@@ -1,3 +1,10 @@
+/// The frozen F1 discovery fixture `capabilities-core.json`, byte for byte
+/// (SHA-256 da258261…e063, the same bytes as the CDA repository's
+/// protocol/fixtures copy and the SDK test fixture; a test compares them).
+/// Embedded as source so that the app needs no resource bundle; the blank
+/// line before the closing delimiter is the file's final newline.
+enum CapabilitiesFixture {
+    static let bytes: [UInt8] = Array(#"""
 {
   "protocol": "CDA",
   "version": "0.1.0-draft.20",
@@ -53,4 +60,7 @@
     "maxLiveCircles": 100,
     "maxLifetimeCircleIDs": 10000
   }
+}
+
+"""#.utf8)
 }

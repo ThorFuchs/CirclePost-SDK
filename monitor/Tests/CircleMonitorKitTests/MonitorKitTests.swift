@@ -62,7 +62,7 @@ func event(_ operation: String?, circle: String? = "C", member: String? = nil, s
     @Test func theBundledFixtureIsTheSDKFixture() throws {
         let sdk = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../../Tests/CircleSDKTests/Fixtures/capabilities-core.json").standardized
-        #expect(try ProviderHost.bundledCapabilities() == [UInt8](try Data(contentsOf: sdk)))
+        #expect(ProviderHost.bundledCapabilities() == [UInt8](try Data(contentsOf: sdk)))
     }
 }
 
