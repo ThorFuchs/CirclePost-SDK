@@ -18,8 +18,7 @@ var targets: [Target] = [
             .product(name: "CircleProviderServer", package: "provider"),
             .product(name: "ServiceLifecycle", package: "swift-service-lifecycle"),
             .product(name: "Logging", package: "swift-log"),
-        ],
-        resources: [.copy("Resources/capabilities-core.json")]
+        ]
     ),
     .testTarget(name: "CircleMonitorKitTests", dependencies: ["CircleMonitorKit"]),
 ]
