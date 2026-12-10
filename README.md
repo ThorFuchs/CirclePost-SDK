@@ -22,7 +22,8 @@ Native SDK for accountless, local-first, end-to-end encrypted Circles on the Cir
 | `rust/circle-mls` | CDA-MLS-001 engine facade over OpenMLS 0.9.2 with transactional SQLite state ([SDK-D01](docs/decisions/SDK-D01-mls-engine.md), accepted); see its [README](rust/circle-mls/README.md) |
 | `rust/circle-mls/bindings/swift` | Committed UniFFI 0.33 Swift bindings (generated; CI fails if they drift from the Rust interface) |
 | `rust/circle-mls/swift-smoke` | Swift smoke test of the bindings against the static library |
-| `scripts/` | Wire-contract generator, bindings generator/check, Swift smoke runner, macOS XCFramework build |
+| `provider/` | Local CDA development provider in Swift (Hummingbird 2, Swift-SQLite, Swift-JSON), a port of the CDA repository's Node S04 harness; separate package, no conformance claim ([SDK-D08](docs/decisions/SDK-D08-s10-swift-provider.md), [README](provider/README.md)) |
+| `scripts/` | Wire-contract generator, bindings generator/check, Swift smoke runner, macOS XCFramework build, S04 interop runner (`CIRCLE_INTEROP_PROVIDER=node\|swift`) |
 
 ## Build and test
 
@@ -38,6 +39,10 @@ cargo test --manifest-path rust/circle-mls/Cargo.toml
 
 ```bash
 scripts/circle-mls-swift-smoke.sh
+```
+
+```bash
+swift test --package-path provider
 ```
 
 On a Mac, `scripts/build-xcframework.sh` builds `build/xcframework/CircleMLSFFI.xcframework` (iOS device, iOS simulator and macOS; arm64 and x86_64) with its zip checksum.
@@ -101,6 +106,12 @@ This is local evidence only. It is not CDA conformance, not native-device eviden
 | S06 | Close the NOT_RUN gaps over HTTP | done (Linux, [SDK-D05](docs/decisions/SDK-D05-s06-closing-the-gaps.md)): formation abort after provisioning, pending-rotation expiry (`rotationExpired`), data and control rate limits with `Retry-After`, 8 members; one harness per test (8/8, 273 requests). Circle capacity, daily Append budget, key budget and Push NOT_RUN. |
 | S07 | CircleCore on iOS | simulator done ([SDK-D06](docs/decisions/SDK-D06-s07-ios.md)): all package tests pass on the iOS 27.2 simulator against the XCFramework, and all 8 interop tests pass there against the local harness (273 requests). iPhone run pending (owner signing); interop from a device needs a TLS origin. |
 | S08 | App integration on iOS | done for Linux, macOS and the simulator ([SDK-D07](docs/decisions/SDK-D07-s08-app-integration.md)): `AuthorizationKeyStore` (Keychain, AfterFirstUnlockThisDeviceOnly, active/pending slots), `CircleStorage` (own directory, no backup, completeUntilFirstUserAuthentication) and the `CircleMember` facade with crash-safe rotation and `recover()`. 9/9 interop tests pass on Linux, macOS and the iOS simulator (313 requests). Keychain and file protection need a signed device run. |
+| S10 | Local development provider in Swift | done for Linux, macOS and the iOS simulator ([SDK-D08](docs/decisions/SDK-D08-s10-swift-provider.md)): `provider/` ports the Node S04 harness to Hummingbird 2 and Swift-SQLite, with a strict Ed25519 key check that agrees with noble-curves on 640 vectors and a metadata-only event stream. Interop: 9/9 against both the Swift and the Node provider on Linux (313 requests each, same per-status and per-code counts), and 9/9 against the Swift provider on macOS and with the iOS simulator. All four runs give a byte-identical provider-observed table. |
+| S11 | macOS monitor app for the local provider (metadata only, never contents) | planned |
+| S12 | Kotlin SDK | planned |
+| S13 | iOS demo chat | planned |
+| S14 | Android demo chat, iOS ↔ Android | planned |
+| S15 | LAN TLS with a local CA, real devices | planned |
 
 ## Consumer independence
 
