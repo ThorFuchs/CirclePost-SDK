@@ -29,6 +29,12 @@ strip_appledouble "$root"
 
 targets=(aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-apple-darwin x86_64-apple-darwin)
 rustup target add "${targets[@]}"
+# Use rustup's toolchain, whose targets were just added, even when another
+# cargo/rustc (e.g. Homebrew's rust formula) comes first in PATH: that one
+# has no standard library for the iOS targets (E0463 "can't find crate for core").
+toolchain_bin="$(dirname "$(rustup which cargo)")"
+export PATH="$toolchain_bin:$PATH"
+echo "rust toolchain: $(rustc --version) ($toolchain_bin)"
 for t in "${targets[@]}"; do
   cargo build --locked --release --lib --manifest-path "$crate/Cargo.toml" --target "$t"
 done
