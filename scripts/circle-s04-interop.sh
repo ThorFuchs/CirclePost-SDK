@@ -12,6 +12,9 @@
 # there through xcodebuild against the XCFramework (build it first); the
 # harness values reach the test process as TEST_RUNNER_ variables. A
 # simulator shares the Mac's loopback interface.
+# With CIRCLE_INTEROP_PROVIDER=swift the tests run against the Swift local
+# provider of this repository (provider/, circle-provider) instead of the
+# Node harness; it reads the capabilities fixture of the same checkout.
 # Local interop evidence only; no conformance claim, nothing is deployed.
 set -euo pipefail
 cda="$(cd "${1:?path to a Circle-Delivery-API checkout}" && pwd)"
@@ -19,11 +22,26 @@ shift
 filters=("$@")
 root="$(cd "$(dirname "$0")/.." && pwd)"
 origin="https://provider.example:8443"
-stage="$("$cda/providers/cloudflare/research/s04-local-provider/stage.sh")"
+kind="${CIRCLE_INTEROP_PROVIDER:-node}"
 scratch="$(mktemp -d)"
+stage=""
 provider=""
 trap '[ -n "$provider" ] && kill "$provider" 2>/dev/null; rm -rf "$stage" "$scratch"' EXIT
-echo "local provider: $origin, CDA $(git -C "$cda" rev-parse --short HEAD)"
+case "$kind" in
+  node)
+    stage="$("$cda/providers/cloudflare/research/s04-local-provider/stage.sh")"
+    start_provider() { exec node --no-warnings "$stage/providers/cloudflare/research/s04-local-provider/server.mjs" \
+      --origin "$origin" --port 0 --control-port 0 --dir "$1"; } ;;
+  swift)
+    pflags=(--package-path "$root/provider" --product circle-provider)
+    [ "$(uname -s)" = "Darwin" ] && pflags+=(--scratch-path "$scratch/provider-build")
+    swift build "${pflags[@]}"
+    provider_bin="$(swift build "${pflags[@]}" --show-bin-path)/circle-provider"
+    start_provider() { exec "$provider_bin" --capabilities "$cda/protocol/fixtures/capabilities-core.json" \
+      --origin "$origin" --port 0 --control-port 0 --dir "$1"; } ;;
+  *) echo "CIRCLE_INTEROP_PROVIDER must be node or swift" >&2; exit 1 ;;
+esac
+echo "local provider ($kind): $origin, CDA $(git -C "$cda" rev-parse --short HEAD)"
 
 # Interop tests by source: "Class/testMethod".
 tests=()
@@ -67,8 +85,7 @@ all="$scratch/all-requests.log"
 for test in "${tests[@]}"; do
   class="${test//\//.}"
   log="$scratch/$class.log"
-  node --no-warnings "$stage/providers/cloudflare/research/s04-local-provider/server.mjs" \
-    --origin "$origin" --port 0 --control-port 0 --dir "$scratch/$class-data" > "$log" 2>&1 &
+  start_provider "$scratch/$class-data" > "$log" 2>&1 &
   provider=$!
   for _ in $(seq 1 50); do grep -q '"listen"' "$log" 2>/dev/null && break; sleep 0.2; done
   line="$(grep '"kind":"cda-s04-local-provider"' "$log" | head -1)"
