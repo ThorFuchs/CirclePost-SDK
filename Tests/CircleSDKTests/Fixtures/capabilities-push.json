@@ -1,6 +1,6 @@
 {
   "protocol": "CDA",
-  "version": "0.1.0-draft.20",
+  "version": "0.1.0-draft.22",
   "limits": {
     "maxMembers": 8,
     "maxMessageBytes": 65536,
@@ -62,7 +62,6 @@
     "cda-formation-async-v1"
   ],
   "namespaceCapacity": {
-    "maxLiveCircles": 100,
-    "maxLifetimeCircleIDs": 10000
+    "maxLiveCircles": 100
   }
 }

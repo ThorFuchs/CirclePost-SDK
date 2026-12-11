@@ -1,3 +1,4 @@
+import Crypto
 import Foundation
 import XCTest
 @testable import CircleSDK
@@ -48,7 +49,11 @@ final class ModelTests: XCTestCase {
             ("push name without push", { $0["supportedOptionalFeatures"] = ["push"] }),
             ("negative push with fields", { $0["push"] = ["supported": false, "modes": ["generic-alert"]] }),
             ("formation profile", { $0["formationProfiles"] = ["cda-formation-v0"] }),
-            ("namespace", { $0["namespaceCapacity"] = ["maxLiveCircles": 11, "maxLifetimeCircleIDs": 10] }),
+            ("namespace zero", { $0["namespaceCapacity"] = ["maxLiveCircles": 0] }),
+            // draft.22 (E04): no lifetime CircleID ceiling any more.
+            ("lifetime ceiling", { $0["namespaceCapacity"] = ["maxLiveCircles": 100, "maxLifetimeCircleIDs": 10_000] }),
+            ("draft.21 edition", { $0["version"] = "0.1.0-draft.21" }),
+            ("draft.20 edition", { $0["version"] = "0.1.0-draft.20" }),
             ("deliveryReceipts", { $0["deliveryReceipts"] = ["supported": false] }),
         ]
         for (label, change) in cases {
@@ -61,6 +66,74 @@ final class ModelTests: XCTestCase {
         }), "duplicate platform")
         // An unknown, non-prohibited optional feature may be ignored.
         XCTAssertNoThrow(try Capabilities(json: mutate("capabilities-core.json") { $0["supportedOptionalFeatures"] = ["future-thing"] }))
+    }
+
+    /// A valid CDA-CA-001 §2 object; the "DER" is opaque to the SDK, only
+    /// tokenKeyID = SHA-256(DER) is checked.
+    static func clientAdmission(_ change: (inout [String: Any]) -> Void = { _ in }) -> [String: Any] {
+        let der = Data((0..<294).map { UInt8($0 % 251) })
+        let id = Base64URL.encode(Data(SHA256.hash(data: der)))
+        var o: [String: Any] = [
+            "profile": "cda-client-admission-v1",
+            "required": ["provision"],
+            "attesters": ["apple-app-attest", "enrollment-token"],
+            "tokenType": 2,
+            "issuerKeys": [["tokenKeyID": id, "publicKey": Base64URL.encode(der), "notAfter": 1_767_225_600]],
+            "issuance": ["maxTokensPerRequest": 8, "tokensPerCredentialPerDay": 20, "requestsPerMinute": 600],
+            "newCirclesPerHour": 1000,
+        ]
+        change(&o)
+        return o
+    }
+
+    func testClientAdmissionIsParsedNotUsed() throws {
+        let caps = try Capabilities(json: mutate("capabilities-core.json") {
+            $0["supportedOptionalFeatures"] = ["client-admission"]
+            $0["clientAdmission"] = Self.clientAdmission()
+        })
+        let admission = try XCTUnwrap(caps.clientAdmission)
+        XCTAssertEqual(admission.required, ["provision"])
+        XCTAssertFalse(admission.requiredForActivation)
+        XCTAssertEqual(admission.attesters, ["apple-app-attest", "enrollment-token"])
+        XCTAssertEqual(admission.issuerKeys.count, 1)
+        XCTAssertEqual(admission.newCirclesPerHour, 1000)
+        XCTAssertNil(try CDAResponse.decode(Capabilities.self, from: fixture("capabilities-core.json")).clientAdmission)
+        let both = try Capabilities(json: mutate("capabilities-core.json") {
+            $0["supportedOptionalFeatures"] = ["client-admission"]
+            $0["clientAdmission"] = Self.clientAdmission { $0["required"] = ["provision", "activation"] }
+        })
+        XCTAssertEqual(both.clientAdmission?.requiredForActivation, true)
+
+        let bad: [(String, (inout [String: Any]) -> Void)] = [
+            ("profile", { $0["profile"] = "cda-client-admission-v2" }),
+            ("required activation only", { $0["required"] = ["activation"] }),
+            ("required order", { $0["required"] = ["activation", "provision"] }),
+            ("no attester", { $0["attesters"] = [String]() }),
+            ("unknown attester", { $0["attesters"] = ["play-integrity"] }),
+            ("duplicate attester", { $0["attesters"] = ["enrollment-token", "enrollment-token"] }),
+            ("token type", { $0["tokenType"] = 1 }),
+            ("no key", { $0["issuerKeys"] = [[String: Any]]() }),
+            ("key id", { o in
+                var k = (o["issuerKeys"] as! [[String: Any]])[0]; k["tokenKeyID"] = String(repeating: "A", count: 43); o["issuerKeys"] = [k]
+            }),
+            ("three keys", { o in let k = (o["issuerKeys"] as! [[String: Any]])[0]; o["issuerKeys"] = [k, k, k] }),
+            ("key order", { o in
+                var a = (o["issuerKeys"] as! [[String: Any]])[0], b = a
+                a["notAfter"] = 1_767_225_601; b["notAfter"] = 1_767_225_600; o["issuerKeys"] = [a, b]
+            }),
+            ("issuance zero", { $0["issuance"] = ["maxTokensPerRequest": 0, "tokensPerCredentialPerDay": 20, "requestsPerMinute": 600] }),
+            ("circles per hour", { $0["newCirclesPerHour"] = 0 }),
+            ("unknown member", { $0["extra"] = true }),
+        ]
+        for (label, change) in bad {
+            XCTAssertThrowsError(try Capabilities(json: mutate("capabilities-core.json") {
+                $0["supportedOptionalFeatures"] = ["client-admission"]
+                $0["clientAdmission"] = Self.clientAdmission(change)
+            }), label)
+        }
+        // Present exactly when the optional name is advertised.
+        XCTAssertThrowsError(try Capabilities(json: mutate("capabilities-core.json") { $0["supportedOptionalFeatures"] = ["client-admission"] }))
+        XCTAssertThrowsError(try Capabilities(json: mutate("capabilities-core.json") { $0["clientAdmission"] = Self.clientAdmission() }))
     }
 
     func testCircleStatus() throws {

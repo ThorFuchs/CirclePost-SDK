@@ -40,7 +40,12 @@ public struct Identifier16: Hashable, Sendable, CustomStringConvertible {
     public var description: String { text }
 }
 
+/// Provider-assigned at the first admitted provision (CDA-FP-001 §6.1); a
+/// client never proposes one.
 public typealias CircleID = Identifier16
+/// Client-chosen scope of one formation attempt; addresses the three
+/// formation routes and is the MLS group_id (CDA-FP-001 §1, CDA-MLS-001 §2).
+public typealias FormationID = Identifier16
 public typealias MemberID = Identifier16
 public typealias KeyID = Identifier16
 public typealias SignatureNonce = Identifier16

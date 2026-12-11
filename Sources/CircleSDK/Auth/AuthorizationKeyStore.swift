@@ -3,6 +3,12 @@
 // signs requests, and a pending replacement that must be retained securely
 // before rotation Phase 1 is sent. Keys never leave the device: the Keychain
 // store is device-only and never synchronized.
+//
+// Keys are stored under the membership's FormationID, not its CircleID: the
+// initial key is chosen during formation and must be durable before the first
+// provider request, but the Provider assigns the CircleID only in its answer
+// to that request (CDA-FP-001 §6.1, erratum E04). One FormationID names one
+// local membership for its whole life, before and after the CircleID is pinned.
 import Crypto
 import Foundation
 #if canImport(Security)
@@ -17,14 +23,14 @@ public enum AuthorizationKeySlot: String, Sendable, CaseIterable {
     case pending
 }
 
-/// Persistent, per-Circle storage of authorization keys.
+/// Persistent storage of authorization keys, per membership (FormationID).
 public protocol AuthorizationKeyStore: Sendable {
     /// Stores `key` in `slot`, replacing any key there. Returns only once the
     /// key is durable.
-    func save(_ key: AuthorizationKey, circleID: CircleID, slot: AuthorizationKeySlot) throws
-    func load(circleID: CircleID, slot: AuthorizationKeySlot) throws -> AuthorizationKey?
+    func save(_ key: AuthorizationKey, formationID: FormationID, slot: AuthorizationKeySlot) throws
+    func load(formationID: FormationID, slot: AuthorizationKeySlot) throws -> AuthorizationKey?
     /// Removes the key in `slot`; no error if there is none.
-    func delete(circleID: CircleID, slot: AuthorizationKeySlot) throws
+    func delete(formationID: FormationID, slot: AuthorizationKeySlot) throws
 }
 
 public enum AuthorizationKeyStoreError: Error, Equatable {
@@ -56,18 +62,18 @@ public final class InMemoryAuthorizationKeyStore: AuthorizationKeyStore, @unchec
 
     public init() {}
 
-    private func name(_ circleID: CircleID, _ slot: AuthorizationKeySlot) -> String { circleID.text + "." + slot.rawValue }
+    private func name(_ formationID: FormationID, _ slot: AuthorizationKeySlot) -> String { formationID.text + "." + slot.rawValue }
 
-    public func save(_ key: AuthorizationKey, circleID: CircleID, slot: AuthorizationKeySlot) throws {
-        lock.withLock { keys[name(circleID, slot)] = key.storageRepresentation }
+    public func save(_ key: AuthorizationKey, formationID: FormationID, slot: AuthorizationKeySlot) throws {
+        lock.withLock { keys[name(formationID, slot)] = key.storageRepresentation }
     }
 
-    public func load(circleID: CircleID, slot: AuthorizationKeySlot) throws -> AuthorizationKey? {
-        try lock.withLock { keys[name(circleID, slot)] }.map(AuthorizationKey.init(storageRepresentation:))
+    public func load(formationID: FormationID, slot: AuthorizationKeySlot) throws -> AuthorizationKey? {
+        try lock.withLock { keys[name(formationID, slot)] }.map(AuthorizationKey.init(storageRepresentation:))
     }
 
-    public func delete(circleID: CircleID, slot: AuthorizationKeySlot) throws {
-        _ = lock.withLock { keys.removeValue(forKey: name(circleID, slot)) }
+    public func delete(formationID: FormationID, slot: AuthorizationKeySlot) throws {
+        _ = lock.withLock { keys.removeValue(forKey: name(formationID, slot)) }
     }
 }
 
@@ -77,7 +83,7 @@ public final class InMemoryAuthorizationKeyStore: AuthorizationKeyStore, @unchec
 ///   (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`), so they are never
 ///   synchronized, never in a backup and never restored to another device;
 /// - in the data protection keychain on macOS too;
-/// - one item per Circle and slot, under `service`, optionally in a shared
+/// - one item per membership (FormationID) and slot, under `service`, optionally in a shared
 ///   `accessGroup` (e.g. for an app extension).
 public struct KeychainAuthorizationKeyStore: AuthorizationKeyStore {
     public let service: String
@@ -88,20 +94,20 @@ public struct KeychainAuthorizationKeyStore: AuthorizationKeyStore {
         self.accessGroup = accessGroup
     }
 
-    private func query(_ circleID: CircleID, _ slot: AuthorizationKeySlot) -> [String: Any] {
+    private func query(_ formationID: FormationID, _ slot: AuthorizationKeySlot) -> [String: Any] {
         var q: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: circleID.text + "." + slot.rawValue,
+            kSecAttrAccount as String: formationID.text + "." + slot.rawValue,
             kSecUseDataProtectionKeychain as String: true,
         ]
         if let accessGroup { q[kSecAttrAccessGroup as String] = accessGroup }
         return q
     }
 
-    public func save(_ key: AuthorizationKey, circleID: CircleID, slot: AuthorizationKeySlot) throws {
+    public func save(_ key: AuthorizationKey, formationID: FormationID, slot: AuthorizationKeySlot) throws {
         let data = key.storageRepresentation
-        let base = query(circleID, slot)
+        let base = query(formationID, slot)
         let update: [String: Any] = [
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
@@ -117,8 +123,8 @@ public struct KeychainAuthorizationKeyStore: AuthorizationKeyStore {
         guard status == errSecSuccess else { throw AuthorizationKeyStoreError.keychain(status) }
     }
 
-    public func load(circleID: CircleID, slot: AuthorizationKeySlot) throws -> AuthorizationKey? {
-        var q = query(circleID, slot)
+    public func load(formationID: FormationID, slot: AuthorizationKeySlot) throws -> AuthorizationKey? {
+        var q = query(formationID, slot)
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
@@ -128,8 +134,8 @@ public struct KeychainAuthorizationKeyStore: AuthorizationKeyStore {
         return try AuthorizationKey(storageRepresentation: data)
     }
 
-    public func delete(circleID: CircleID, slot: AuthorizationKeySlot) throws {
-        let status = SecItemDelete(query(circleID, slot) as CFDictionary)
+    public func delete(formationID: FormationID, slot: AuthorizationKeySlot) throws {
+        let status = SecItemDelete(query(formationID, slot) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw AuthorizationKeyStoreError.keychain(status) }
     }
 

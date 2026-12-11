@@ -19,11 +19,13 @@ final class AppIntegrationInteropTests: XCTestCase {
         guard harness.control != nil else { throw XCTSkip("harness started without --control-port") }
         let dir = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
-        let (members, circle) = try harness.formed(2, labels: ["Anna", "Ben"], dir: dir)
-        try await harness.activate(members)
+        let members = try harness.formed(2, labels: ["Anna", "Ben"], dir: dir)
+        let circle = try await harness.activate(members)
         let (a, b) = (members[0], members[1])
         let sb = try harness.session(b, circle)
+        // Keys live under the FormationID, the session uses the pinned CircleID.
         let keys = InMemoryAuthorizationKeyStore()
+        let formation = try FormationID(a.formationID)
         let clock = harness.clock
 
         /// The app starting up: the engine reopened from its file, the keys
@@ -31,7 +33,7 @@ final class AppIntegrationInteropTests: XCTestCase {
         func launch() async throws -> (CircleMember, Bool) {
             let engine = try CircleMls.open(path: dir.appendingPathComponent("m0.sqlite").path)
             let member = CircleMember(engine: engine, client: try harness.client, memberID: a.credential.memberID,
-                                      circleID: circle, keys: keys, clock: { clock.now })
+                                      formationID: formation, circleID: circle, keys: keys, clock: { clock.now })
             let recovered = try await member.recover()
             return (member, recovered)
         }
@@ -47,7 +49,7 @@ final class AppIntegrationInteropTests: XCTestCase {
         try anna.adopt(formationKey: a.credential.key)
         try await says(anna, "Anna: Formationsschlüssel")
         let first = try await anna.rotateKey()
-        XCTAssertNil(try keys.load(circleID: circle, slot: .pending))
+        XCTAssertNil(try keys.load(formationID: formation, slot: .pending))
         try await says(anna, "Anna: erste Rotation")
         do {
             _ = try await harness.client.head(circle, as: a.credential)
@@ -58,7 +60,7 @@ final class AppIntegrationInteropTests: XCTestCase {
 
         // Crash 1: after Phase 1. The provider restarts too.
         let second = CircleSDK.AuthorizationKey.generate()
-        try keys.save(second, circleID: circle, slot: .pending)
+        try keys.save(second, formationID: formation, slot: .pending)
         let phaseOne = try await harness.client.registerKeyRotation(
             circle, newKeyID: second.keyID, body: rotationBody(second), as: try anna.credential())
         XCTAssertEqual(phaseOne.state, .pending)
@@ -67,25 +69,25 @@ final class AppIntegrationInteropTests: XCTestCase {
         (anna, recovered) = try await launch()
         XCTAssertTrue(recovered)
         XCTAssertEqual(try anna.credential().key.keyID, second.keyID)
-        XCTAssertNil(try keys.load(circleID: circle, slot: .pending))
+        XCTAssertNil(try keys.load(formationID: formation, slot: .pending))
         try await says(anna, "Anna: nach Absturz eins")
 
         // Crash 2: confirmed at the provider, killed before the promotion.
         let third = CircleSDK.AuthorizationKey.generate()
         let confirmed = try await anna.session().rotateAuthorizationKey(to: third) {
-            try keys.save($0, circleID: circle, slot: .pending)
+            try keys.save($0, formationID: formation, slot: .pending)
         }
         XCTAssertEqual(confirmed.key.keyID, third.keyID)
         XCTAssertEqual(try anna.credential().key.keyID, second.keyID, "not promoted yet")
         (anna, recovered) = try await launch()
         XCTAssertTrue(recovered, "Phase 1 with the retired key is refused; the confirmed retry replays")
         XCTAssertEqual(try anna.credential().key.keyID, third.keyID)
-        XCTAssertNil(try keys.load(circleID: circle, slot: .pending))
+        XCTAssertNil(try keys.load(formationID: formation, slot: .pending))
         try await says(anna, "Anna: nach Absturz zwei")
 
         // Away for more than an hour after Phase 1: the rotation expired.
         let spent = CircleSDK.AuthorizationKey.generate()
-        try keys.save(spent, circleID: circle, slot: .pending)
+        try keys.save(spent, formationID: formation, slot: .pending)
         _ = try await harness.client.registerKeyRotation(
             circle, newKeyID: spent.keyID, body: rotationBody(spent), as: try anna.credential())
         try await harness.advanceClock(by: 3600)
@@ -95,7 +97,7 @@ final class AppIntegrationInteropTests: XCTestCase {
         } catch let error as CircleSessionError {
             XCTAssertEqual(error, .rotationExpired(newKeyID: spent.keyID.text))
         }
-        XCTAssertNil(try keys.load(circleID: circle, slot: .pending), "the spent key is dropped")
+        XCTAssertNil(try keys.load(formationID: formation, slot: .pending), "the spent key is dropped")
         (anna, recovered) = try await launch()
         XCTAssertFalse(recovered)
         XCTAssertEqual(try anna.credential().key.keyID, third.keyID)
@@ -107,7 +109,7 @@ final class AppIntegrationInteropTests: XCTestCase {
         try anna.erase()
         XCTAssertEqual(try anna.engine.status(circleId: circle.text).phase, .erased)
         for slot in AuthorizationKeySlot.allCases {
-            XCTAssertNil(try keys.load(circleID: circle, slot: slot))
+            XCTAssertNil(try keys.load(formationID: formation, slot: slot))
         }
     }
 }

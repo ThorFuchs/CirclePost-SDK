@@ -114,7 +114,7 @@ struct Harness: Sendable {
     /// Pairs and binds `n` members, one person after another, then finalizes
     /// to G03 by routing every transfer to the device holding its recipient
     /// key (a deferred input is offered again). Index 0 is the creator.
-    func formed(_ n: Int, labels: [String], dir: URL) throws -> ([Member], CircleID) {
+    func formed(_ n: Int, labels: [String], dir: URL) throws -> [Member] {
         precondition(labels.count == n)
         // H lies in the past: OpenMLS checks KeyPackage lifetimes against
         // the system clock, and every logical time must stay before now.
@@ -170,24 +170,34 @@ struct Harness: Sendable {
         let members = try devices.map { engine, fid, signing in
             let status = try engine.formationStatus(formationId: fid)
             XCTAssertEqual(status.stage, .readinessComplete)
+            XCTAssertNil(status.circleId, "no CircleID before the provider assigns one")
             return Member(engine: engine, formationID: fid, credential: MemberCredential(memberID: try MemberID(status.memberId), key: signing))
         }
-        return (members, try CircleID(created.circleId))
+        return members
     }
 
     /// CDA-FP-001 §6 activation over HTTP: the creator provisions and
     /// confirms, every invitee confirms, then everyone observes `active`.
-    func activate(_ members: [Member]) async throws {
+    /// Returns the Provider-assigned CircleID every member pinned (E04).
+    @discardableResult
+    func activate(_ members: [Member]) async throws -> CircleID {
         _ = try await driver(members[0], maxWait: 0).run(formationID: members[0].formationID)
         for m in members.dropFirst() {
             _ = try await driver(m, maxWait: 0).run(formationID: m.formationID)
         }
         for m in members {
             let run = try await driver(m, maxWait: 5).run(formationID: m.formationID)
-            guard case let .idle(_, status) = run else { return XCTFail("\(run)") }
+            guard case let .idle(_, status) = run else {
+                XCTFail("\(run)")
+                throw CDAError.invalidRequest("activation did not settle")
+            }
             XCTAssertEqual(status.stage, .activated)
             XCTAssertTrue(status.keysErased)
         }
+        let pinned = try members.map { try XCTUnwrap(try $0.engine.formationStatus(formationId: $0.formationID).circleId) }
+        XCTAssertEqual(Set(pinned).count, 1, "every member pinned the same CircleID")
+        XCTAssertNotEqual(pinned[0], members[0].formationID, "the CircleID is not the FormationID")
+        return try CircleID(pinned[0])
     }
 }
 

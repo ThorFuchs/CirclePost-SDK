@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # S04/S05: runs the interop tests (swift-smoke CircleInteropTests) against the
 # local reference provider harness of a Circle-Delivery-API checkout
-# (providers/cloudflare/research/s04-local-provider). Every test gets a fresh
+# (providers/cloudflare/local-provider). Every test gets a fresh
 # harness (own storage directory, own test clock, loopback control listener),
 # because the harness clock only moves forward. Needs Node 22.5+ (built-in
 # SQLite), npm, cargo and Swift. Usage:
@@ -35,8 +35,8 @@ provider=""
 trap '[ -n "$provider" ] && kill "$provider" 2>/dev/null; rm -rf "$stage" "$scratch"' EXIT
 case "$kind" in
   node)
-    stage="$("$cda/providers/cloudflare/research/s04-local-provider/stage.sh")"
-    start_provider() { exec node --no-warnings "$stage/providers/cloudflare/research/s04-local-provider/server.mjs" \
+    stage="$("$cda/providers/cloudflare/local-provider/stage.sh")"
+    start_provider() { exec node --no-warnings "$stage/providers/cloudflare/local-provider/server.mjs" \
       --origin "$origin" --port 0 --control-port 0 --dir "$1"; } ;;
   swift)
     pflags=(--package-path "$root/provider" --product circle-provider)

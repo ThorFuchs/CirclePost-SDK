@@ -23,14 +23,16 @@ final class GapClosingInteropTests: XCTestCase {
         guard harness.control != nil else { throw XCTSkip("harness started without --control-port") }
         let dir = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
-        let (members, circle) = try harness.formed(2, labels: ["Anna", "Ben"], dir: dir)
+        let members = try harness.formed(2, labels: ["Anna", "Ben"], dir: dir)
         let (a, b) = (members[0], members[1])
         let client = try harness.client
 
-        // Provision and the creator's confirmation: pending.
+        // Provision and the creator's confirmation: pending. The creator
+        // pinned the CircleID the provider assigned in its provision answer.
         let first = try await harness.fastDriver(a, maxWait: 0).run(formationID: a.formationID)
         guard case let .deferred(_, pending) = first else { return XCTFail("\(first)") }
         XCTAssertEqual(pending.provider?.observation, .pending)
+        let circle = try CircleID(XCTUnwrap(pending.circleId))
 
         // The creator changes their mind before the invitee confirms. The
         // core schedules the provider abort; waits advance the test clock.
@@ -64,8 +66,8 @@ final class GapClosingInteropTests: XCTestCase {
         guard harness.control != nil else { throw XCTSkip("harness started without --control-port") }
         let dir = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
-        let (members, circle) = try harness.formed(2, labels: ["Anna", "Ben"], dir: dir)
-        try await harness.activate(members)
+        let members = try harness.formed(2, labels: ["Anna", "Ben"], dir: dir)
+        let circle = try await harness.activate(members)
         let a = members[0]
         let client = try harness.client
         let sa = try harness.session(a, circle)
@@ -105,8 +107,8 @@ final class GapClosingInteropTests: XCTestCase {
         guard harness.control != nil else { throw XCTSkip("harness started without --control-port") }
         let dir = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
-        let (members, circle) = try harness.formed(2, labels: ["Anna", "Ben"], dir: dir)
-        try await harness.activate(members)
+        let members = try harness.formed(2, labels: ["Anna", "Ben"], dir: dir)
+        let circle = try await harness.activate(members)
         let (a, b) = (members[0], members[1])
         let client = try harness.client
         let sa = try harness.session(a, circle), sb = try harness.session(b, circle)
@@ -182,8 +184,8 @@ final class GapClosingInteropTests: XCTestCase {
         let dir = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
         let names = ["Anna", "Ben", "Cleo", "Dina", "Emil", "Finn", "Greta", "Hugo"]
-        let (members, circle) = try harness.formed(8, labels: names, dir: dir)
-        try await harness.activate(members)
+        let members = try harness.formed(8, labels: names, dir: dir)
+        let circle = try await harness.activate(members)
         let sessions = try members.map { try harness.session($0, circle) }
 
         for (s, name) in zip(sessions, names) {

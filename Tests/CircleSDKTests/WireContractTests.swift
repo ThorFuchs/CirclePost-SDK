@@ -5,20 +5,25 @@ import XCTest
 final class WireContractTests: XCTestCase {
     static let allOperations: [CDAOperation] = {
         let c = try! CircleID("AAECAwQFBgcICQoLDA0ODw")
+        let f = try! FormationID("v9ka8LHbOyB33Xld05-LcQ")
         let m = try! MemberID("EBESExQVFhcYGRobHB0eHw")
         let k = try! KeyID("MDEyMzQ1Njc4OTo7PD0-Pw")
         let id = try! MessageID("m1.1796040000.AAAAAAAAAAAAAAAAAAAAAA")
         return [
-            .getCapabilities, .provisionCircle(c, body: Data("{}".utf8)), .confirmCircleActivation(c, body: Data("{}".utf8)),
+            .getCapabilities, .provisionCircle(f, body: Data("{}".utf8)), .confirmCircleActivation(f, body: Data("{}".utf8)),
             .getCircleHead(c), .appendMessage(c, atHead: 0, messageID: id, payload: Data([1])),
             .fetchMessages(c, after: 0, limit: nil), .leaveCircle(c),
             .registerPushSubscription(c, subscriptionID: k, body: Data("{}".utf8)), .unregisterPushSubscription(c, subscriptionID: k),
             .registerAuthorizationKeyRotation(c, memberID: m, newKeyID: k, body: Data("{}".utf8)),
-            .confirmAuthorizationKeyRotation(c, memberID: m, newKeyID: k), .abortCircleFormation(c, body: Data("{}".utf8)),
+            .confirmAuthorizationKeyRotation(c, memberID: m, newKeyID: k), .abortCircleFormation(f, body: Data("{}".utf8)),
         ]
     }()
 
-    /// The generated table equals the F1 wire-contract.json fixture exactly.
+    /// Operations of the wire contract this SDK does not implement: the
+    /// optional CDA-CA-001 token issuance (client admission is out of scope).
+    static let unimplemented: Set<String> = ["issueAdmissionTokens"]
+
+    /// The generated table equals the draft.22 wire-contract.json fixture exactly.
     func testGeneratedTableMatchesFixture() throws {
         let json = try StrictJSON.parse(fixture("wire-contract.json"))
         guard case let .string(edition)? = json["edition"] else { return XCTFail("edition") }
@@ -29,8 +34,8 @@ final class WireContractTests: XCTestCase {
         XCTAssertEqual(json["maxResponseHeaderBytes"], .integer(UInt64(WireContract.maxResponseHeaderBytes)))
         XCTAssertEqual(json["requiredCoreFeatures"], .array(WireContract.requiredCoreFeatures.map(JSONValue.string)))
         guard case let .array(ops)? = json["operations"] else { return XCTFail("operations") }
-        XCTAssertEqual(ops.count, 12)
-        XCTAssertEqual(WireContract.operations.count, 12)
+        XCTAssertEqual(ops.count, 13)
+        XCTAssertEqual(WireContract.operations.count, 13)
         for op in ops {
             guard case let .string(id)? = op["id"], let c = WireContract.operations[id] else { return XCTFail("op") }
             XCTAssertEqual(op["method"], .string(c.method))
@@ -49,7 +54,11 @@ final class WireContractTests: XCTestCase {
     }
 
     func testOperationsMapToContract() throws {
-        XCTAssertEqual(Set(Self.allOperations.map(\.operationID)), Set(WireContract.operations.keys))
+        XCTAssertEqual(Set(Self.allOperations.map(\.operationID)), Set(WireContract.operations.keys).subtracting(Self.unimplemented))
+        // draft.22 (E04): the three formation operations use the formation scope.
+        for id in ["provisionCircle", "confirmCircleActivation", "abortCircleFormation"] {
+            XCTAssertTrue(try XCTUnwrap(WireContract.operations[id]).path.hasPrefix("/v1/formations/{formationID}"), id)
+        }
         for op in Self.allOperations {
             XCTAssertEqual(op.method, op.contract.method, op.operationID)
             XCTAssertEqual(op.content.mediaType, op.contract.requestMedia, op.operationID)

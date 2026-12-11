@@ -1,5 +1,5 @@
 // Authorization keys as files, for platforms without a keychain (Linux).
-// One file per Circle and slot, `<CircleID>.<slot>.key`, mode 0600 inside a
+// One file per membership and slot, `<FormationID>.<slot>.key`, mode 0600 inside a
 // directory of mode 0700 (CSDK-LP-001 LP-7). A key is written to a fresh
 // 0600 temporary file, synced and renamed over the old one, so a crash
 // leaves either the old or the new key, and the secret is never readable by
@@ -27,14 +27,14 @@ public final class FileAuthorizationKeyStore: AuthorizationKeyStore, @unchecked 
         try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
     }
 
-    private func file(_ circleID: CircleID, _ slot: AuthorizationKeySlot) -> URL {
-        directory.appendingPathComponent("\(circleID.text).\(slot.rawValue).key")
+    private func file(_ formationID: FormationID, _ slot: AuthorizationKeySlot) -> URL {
+        directory.appendingPathComponent("\(formationID.text).\(slot.rawValue).key")
     }
 
-    public func save(_ key: AuthorizationKey, circleID: CircleID, slot: AuthorizationKeySlot) throws {
+    public func save(_ key: AuthorizationKey, formationID: FormationID, slot: AuthorizationKeySlot) throws {
         try lock.withLock {
-            let target = file(circleID, slot)
-            let temporary = directory.appendingPathComponent(".\(circleID.text).\(slot.rawValue).\(UInt64.random(in: 0 ... .max)).tmp")
+            let target = file(formationID, slot)
+            let temporary = directory.appendingPathComponent(".\(formationID.text).\(slot.rawValue).\(UInt64.random(in: 0 ... .max)).tmp")
             let fd = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
             guard fd >= 0 else { throw FileAuthorizationKeyStoreError.io("open", errno) }
             let data = key.storageRepresentation
@@ -54,17 +54,17 @@ public final class FileAuthorizationKeyStore: AuthorizationKeyStore, @unchecked 
         }
     }
 
-    public func load(circleID: CircleID, slot: AuthorizationKeySlot) throws -> AuthorizationKey? {
+    public func load(formationID: FormationID, slot: AuthorizationKeySlot) throws -> AuthorizationKey? {
         try lock.withLock {
-            let url = file(circleID, slot)
+            let url = file(formationID, slot)
             guard FileManager.default.fileExists(atPath: url.path) else { return nil }
             return try AuthorizationKey(storageRepresentation: Data(contentsOf: url))
         }
     }
 
-    public func delete(circleID: CircleID, slot: AuthorizationKeySlot) throws {
+    public func delete(formationID: FormationID, slot: AuthorizationKeySlot) throws {
         try lock.withLock {
-            let url = file(circleID, slot)
+            let url = file(formationID, slot)
             if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
             Self.syncDirectory(directory)
         }

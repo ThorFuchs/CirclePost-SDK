@@ -15,11 +15,15 @@ public enum CDAError: Error, Equatable, Sendable {
     case inconsistentResponse(String)
     /// The request violates a CDA client-side bound and was not sent.
     case invalidRequest(String)
+    /// A formation response carries a CircleID different from the one pinned
+    /// for this formation: a sticky safety conflict, handled like
+    /// `409 cda.circle_conflict` (CDA-FP-001 §6.4, erratum E04 §1.3).
+    case circleIDConflict(pinned: CircleID, received: CircleID)
 
     /// Whether the provider may or may not have applied a mutating request.
     public var outcomeUnknown: Bool {
         switch self {
-        case .problem, .invalidRequest: false
+        case .problem, .invalidRequest, .circleIDConflict: false
         case .untrustedResponse, .transport, .inconsistentResponse: true
         }
     }

@@ -1,6 +1,7 @@
 import CircleChatKit
-import CircleChatSQLite
+@testable import CircleChatSQLite
 import CircleSDK
+import SQLiteSwift
 import Foundation
 import XCTest
 
@@ -69,8 +70,8 @@ final class LocalProfileTests: XCTestCase {
         let anna = try registry.create(name: "Anna")
         let ben = try registry.create(name: "Ben")
         let keys = try FileAuthorizationKeyStore(directory: registry.directory(of: anna.id).appendingPathComponent("keys"))
-        let circle = try CircleID("AAAAAAAAAAAAAAAAAAAAAA")
-        try keys.save(AuthorizationKey.generate(), circleID: circle, slot: .active)
+        let formation = try FormationID("AAAAAAAAAAAAAAAAAAAAAA")
+        try keys.save(AuthorizationKey.generate(), formationID: formation, slot: .active)
         var erased: [String] = []
         try registry.delete(anna.id) { profile in
             erased.append(profile.id)
@@ -85,24 +86,26 @@ final class LocalProfileTests: XCTestCase {
     func testFileKeyStore() throws {
         let dir = try temporaryDirectory()
         let keys = try FileAuthorizationKeyStore(directory: dir.appendingPathComponent("keys"))
-        let circle = try CircleID("AAAAAAAAAAAAAAAAAAAAAA")
-        XCTAssertNil(try keys.load(circleID: circle, slot: .active))
+        // Keys are kept per membership under its FormationID (the CircleID
+        // is not known when the formation key must already be durable).
+        let circle = try FormationID("AAAAAAAAAAAAAAAAAAAAAA")
+        XCTAssertNil(try keys.load(formationID: circle, slot: .active))
         let first = AuthorizationKey.generate(), second = AuthorizationKey.generate()
-        try keys.save(first, circleID: circle, slot: .active)
-        try keys.save(second, circleID: circle, slot: .pending)
-        XCTAssertEqual(try keys.load(circleID: circle, slot: .active)?.storageRepresentation, first.storageRepresentation)
-        try keys.save(second, circleID: circle, slot: .active)
-        XCTAssertEqual(try keys.load(circleID: circle, slot: .active)?.storageRepresentation, second.storageRepresentation)
+        try keys.save(first, formationID: circle, slot: .active)
+        try keys.save(second, formationID: circle, slot: .pending)
+        XCTAssertEqual(try keys.load(formationID: circle, slot: .active)?.storageRepresentation, first.storageRepresentation)
+        try keys.save(second, formationID: circle, slot: .active)
+        XCTAssertEqual(try keys.load(formationID: circle, slot: .active)?.storageRepresentation, second.storageRepresentation)
         let file = keys.directory.appendingPathComponent("\(circle.text).active.key")
         let mode = (try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? NSNumber)?.intValue
         XCTAssertEqual(mode, 0o600)
         // A fresh store on the same directory reads the same key.
         let reopened = try FileAuthorizationKeyStore(directory: keys.directory)
-        XCTAssertEqual(try reopened.load(circleID: circle, slot: .pending)?.storageRepresentation, second.storageRepresentation)
-        try keys.delete(circleID: circle, slot: .pending)
-        XCTAssertNil(try keys.load(circleID: circle, slot: .pending))
+        XCTAssertEqual(try reopened.load(formationID: circle, slot: .pending)?.storageRepresentation, second.storageRepresentation)
+        try keys.delete(formationID: circle, slot: .pending)
+        XCTAssertNil(try keys.load(formationID: circle, slot: .pending))
         try keys.deleteAll()
-        XCTAssertNil(try keys.load(circleID: circle, slot: .active))
+        XCTAssertNil(try keys.load(formationID: circle, slot: .active))
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: keys.directory.path), [])
     }
 }
@@ -112,6 +115,27 @@ final class ChatStoreContractTests: XCTestCase {
     func testJSONArchive() async throws {
         let dir = try temporaryDirectory()
         try await Self.contract { try ChatArchive(directory: dir) }
+    }
+
+    /// A chat database of the draft.20 schema (circle_id NOT NULL) keeps its
+    /// rows and accepts records without a CircleID after migration 3.
+    func testSQLiteMigratesToProviderAssignedCircleIDs() async throws {
+        let dir = try temporaryDirectory()
+        let path = dir.appendingPathComponent("chat.sqlite").path
+        let old = try await SQLiteDatabase.open(SQLiteConfiguration(path: path), migrations: Array(SQLiteChatStore.migrations.prefix(2)))
+        let before = CircleRecord(formationID: "F0", circleID: "C0", memberID: "M0", creator: true, providerOrigin: "https://p.example",
+                                  labels: ["M0": "Anna"], createdAt: 1_600_000_000)
+        try await SQLiteChatStore(database: old).save(before)
+        await old.close()
+        let store = try await SQLiteChatStore.open(path: path)
+        let kept = try await store.record(formationID: "F0")
+        XCTAssertEqual(kept, before)
+        let fresh = CircleRecord(formationID: "F1", memberID: "M1", creator: false, providerOrigin: "https://p.example",
+                                 labels: [:], createdAt: 1_600_000_100)
+        try await store.save(fresh)
+        let reread = try await store.record(formationID: "F1")
+        XCTAssertEqual(reread, fresh)
+        await store.close()
     }
 
     func testSQLite() async throws {
@@ -137,11 +161,15 @@ final class ChatStoreContractTests: XCTestCase {
         _ open: () async throws -> any ChatStore, close: () async -> Void = {}
     ) async throws {
         var store = try await open()
-        var record = CircleRecord(formationID: "F1", circleID: "C1", memberID: "M1", creator: true, providerOrigin: "https://p.example",
+        // Before the provider assigned a CircleID (draft.22, E04) the record has none.
+        var record = CircleRecord(formationID: "F1", memberID: "M1", creator: true, providerOrigin: "https://p.example",
                                   labels: ["M1": "Anna", "M2": "Bän"], createdAt: 1_700_000_000)
         try await store.save(record)
+        let unpinned = try await store.record(formationID: "F1")
+        XCTAssertNil(unpinned?.circleID)
         try await store.save(CircleRecord(formationID: "F2", circleID: "C2", memberID: "M9", creator: false, providerOrigin: "",
                                           labels: [:], createdAt: 1_700_000_100))
+        record.circleID = "C1"  // pinned
         record.activated = true
         record.stopped = nil
         try await store.save(record)

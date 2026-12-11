@@ -6,6 +6,9 @@ import Foundation
 import XCTest
 
 private let origin = "https://provider.example"
+/// The client-chosen formation scope (MLS group_id, CDA-MLS-001 §2).
+private let formation = "v9ka8LHbOyB33Xld05-LcQ"
+/// Stands in for the Provider-assigned CircleID (CDA-FP-001 §6.1).
 private let circle = "AAECAwQFBgcICQoLDA0ODw"
 
 private func memberID(_ i: UInt8) -> String {
@@ -28,18 +31,21 @@ private extension Data {
 }
 
 final class CircleMLSSmokeTests: XCTestCase {
-    /// Forms a two-member Circle; returns (creator, joiner, roster).
+    /// Forms a two-member Circle under the FormationID and pins the
+    /// Provider-assigned CircleID on both; returns (creator, joiner).
     private func form(_ a: CircleMls, _ b: CircleMls) throws -> [FormationResult] {
-        let ka = try a.beginFormation(circleId: circle, memberId: memberID(1), origin: origin)
-        let kb = try b.beginFormation(circleId: circle, memberId: memberID(2), origin: origin)
+        let ka = try a.beginFormation(formationId: formation, memberId: memberID(1), origin: origin)
+        let kb = try b.beginFormation(formationId: formation, memberId: memberID(2), origin: origin)
         let roster = [
             RosterEntry(memberId: memberID(1), signatureKey: ka),
             RosterEntry(memberId: memberID(2), signatureKey: kb),
         ]
         let now = UInt64(Date().timeIntervalSince1970)
-        let kp = try b.createKeyPackage(circleId: circle, notBefore: now - 60, notAfter: now + 3600)
-        let created = try a.createGroup(circleId: circle, roster: roster, keyPackages: [kp])
-        let joined = try b.joinGroup(circleId: circle, roster: roster, welcome: XCTUnwrap(created.welcome))
+        let kp = try b.createKeyPackage(formationId: formation, notBefore: now - 60, notAfter: now + 3600)
+        let created = try a.createGroup(formationId: formation, roster: roster, keyPackages: [kp])
+        let joined = try b.joinGroup(formationId: formation, roster: roster, welcome: XCTUnwrap(created.welcome))
+        try a.pinCircleId(formationId: formation, circleId: circle)
+        try b.pinCircleId(formationId: formation, circleId: circle)
         return [created, joined]
     }
 
@@ -50,8 +56,8 @@ final class CircleMLSSmokeTests: XCTestCase {
         XCTAssertEqual(results.map(\.epoch), [1, 1])
         XCTAssertEqual(results[0].epochAuthenticator, results[1].epochAuthenticator)
         XCTAssertEqual(
-            try a.readinessExporter(circleId: circle, context: Data("ctx".utf8)),
-            try b.readinessExporter(circleId: circle, context: Data("ctx".utf8))
+            try a.readinessExporter(formationId: formation, context: Data("ctx".utf8)),
+            try b.readinessExporter(formationId: formation, context: Data("ctx".utf8))
         )
 
         let record = try a.prepareApplication(
@@ -82,8 +88,42 @@ final class CircleMLSSmokeTests: XCTestCase {
         XCTAssertThrowsError(try a.status(circleId: circle)) { error in
             guard case CircleMlsError.UnknownCircle = error else { return XCTFail("\(error)") }
         }
-        XCTAssertThrowsError(try a.beginFormation(circleId: "not-a-circle", memberId: memberID(1), origin: origin)) { error in
+        XCTAssertThrowsError(try a.beginFormation(formationId: "not-a-formation", memberId: memberID(1), origin: origin)) { error in
             guard case CircleMlsError.InvalidInput = error else { return XCTFail("\(error)") }
+        }
+    }
+
+    /// Erratum E04 across the FFI: the edition, ordinary operations only
+    /// under the pinned CircleID, and the sticky pin.
+    func testCircleIDPinningAcrossFFI() throws {
+        XCTAssertEqual(cdaEdition(), "0.1.0-draft.22")
+        let a = try CircleMls.openInMemory()
+        let b = try CircleMls.openInMemory()
+        let ka = try a.beginFormation(formationId: formation, memberId: memberID(1), origin: origin)
+        let kb = try b.beginFormation(formationId: formation, memberId: memberID(2), origin: origin)
+        let roster = [RosterEntry(memberId: memberID(1), signatureKey: ka), RosterEntry(memberId: memberID(2), signatureKey: kb)]
+        let now = UInt64(Date().timeIntervalSince1970)
+        let kp = try b.createKeyPackage(formationId: formation, notBefore: now - 60, notAfter: now + 3600)
+        _ = try a.createGroup(formationId: formation, roster: roster, keyPackages: [kp])
+        // Unpinned: neither the FormationID nor the future CircleID addresses it.
+        for id in [formation, circle] {
+            XCTAssertThrowsError(try a.status(circleId: id)) { error in
+                guard case CircleMlsError.UnknownCircle = error else { return XCTFail("\(error)") }
+            }
+        }
+        try a.pinCircleId(formationId: formation, circleId: circle)
+        try a.pinCircleId(formationId: formation, circleId: circle) // same value: no-op
+        XCTAssertEqual(try a.status(circleId: circle).epoch, 1)
+        XCTAssertThrowsError(try a.status(circleId: formation))
+        // A different CircleID later is a sticky conflict; the first pin stays.
+        try a.pinCircleId(formationId: formation, circleId: memberID(9))
+        XCTAssertThrowsError(try a.status(circleId: memberID(9)))
+        XCTAssertNotNil(try a.status(circleId: circle).blocked)
+        // A CircleID pinned by another local membership is refused.
+        let other = "BAUGBwgJCgsMDQ4PEBESEw"
+        _ = try a.beginFormation(formationId: other, memberId: memberID(3), origin: origin)
+        XCTAssertThrowsError(try a.pinCircleId(formationId: other, circleId: circle)) { error in
+            guard case CircleMlsError.NotPermitted = error else { return XCTFail("\(error)") }
         }
     }
 
@@ -189,20 +229,23 @@ final class CircleMLSSmokeTests: XCTestCase {
         XCTAssertEqual(done.status.rosterCommitment, complete.status.rosterCommitment)
         XCTAssertEqual(done.status.readinessCount, 2)
 
-        let circle = created.circleId
-        XCTAssertEqual(try a.status(circleId: circle).epoch, 1)
-        XCTAssertThrowsError(try a.prepareApplication(
-            circleId: circle, atHead: 0, messageId: messageID(1), plaintext: Data("x".utf8), intentRef: nil))
+        // No CircleID before the provider assigns one (erratum E04).
+        XCTAssertNil(created.circleId)
+        XCTAssertNil(done.status.circleId)
+        XCTAssertThrowsError(try a.status(circleId: circle))
         let activation = try a.formationActivation(formationId: created.formationId)
         let body = try XCTUnwrap(activation.provisionBody)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
-        XCTAssertEqual(json.count, 10)
+        XCTAssertEqual(json.count, 9)
+        XCTAssertNil(json["circleID"])
+        XCTAssertEqual(json["formationID"] as? String, created.formationId)
         XCTAssertEqual(json["rosterCommitment"] as? String, activation.rosterCommitment)
         // Local activation only through a validated provider answer (§6.2).
         guard case let .send(provision) = try a.formationProviderStep(formationId: created.formationId, now: f + 50) else {
             return XCTFail("no provision request")
         }
         XCTAssertEqual(provision.operation, .provision)
+        XCTAssertEqual(provision.formationId, created.formationId)
         XCTAssertEqual(provision.body, body)
         func status(_ state: String, _ outcome: String, _ count: UInt64) -> ProviderCircleStatus {
             ProviderCircleStatus(
@@ -210,9 +253,14 @@ final class CircleMLSSmokeTests: XCTestCase {
                 rosterSize: 2, confirmationsReceived: count, expiresAt: activation.expiresAt,
                 state: state, formationOutcome: outcome)
         }
-        _ = try a.formationProviderOutcome(
+        let pinned = try a.formationProviderOutcome(
             formationId: created.formationId, dispatch: provision.dispatch,
             outcome: .status(httpStatus: 201, status: status("pending", "pending", 0)), now: f + 51)
+        // The first validated status pins the Provider-assigned CircleID.
+        XCTAssertEqual(pinned.circleId, circle)
+        XCTAssertEqual(try a.status(circleId: circle).epoch, 1)
+        XCTAssertThrowsError(try a.prepareApplication(
+            circleId: circle, atHead: 0, messageId: messageID(1), plaintext: Data("x".utf8), intentRef: nil))
         guard case let .send(confirm) = try a.formationProviderStep(formationId: created.formationId, now: f + 51) else {
             return XCTFail("no activation request")
         }

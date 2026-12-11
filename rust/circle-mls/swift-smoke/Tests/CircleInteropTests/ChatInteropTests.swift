@@ -33,12 +33,19 @@ final class ChatInteropTests: XCTestCase {
             return try await group.reduce(into: []) { $0.append($1) }
         }
         XCTAssertEqual(outcomes, [.activated, .activated, .activated])
+        // Every record carries the same Provider-assigned CircleID now (E04).
+        var circleIDs: Set<String?> = []
         for device in mesh.devices {
             let all = try await device.records()
             XCTAssertEqual(all.first?.activated, true)
+            circleIDs.insert(all.first?.circleID)
             let forming = try await device.formingIDs()
             XCTAssertEqual(forming, [])
         }
+
+        XCTAssertEqual(circleIDs.count, 1)
+        let circleID = try XCTUnwrap(circleIDs.first ?? nil)
+        XCTAssertNotEqual(circleID, fid)
 
         let anna = try await mesh.devices[0].chat(fid)
         let ben = try await mesh.devices[1].chat(fid)
@@ -75,11 +82,11 @@ final class ChatInteropTests: XCTestCase {
             XCTAssertNotNil(finalHead)
         }
         let reopened = try ChatArchive(directory: dir.appendingPathComponent("device0/chat"))
-        XCTAssertEqual(reopened.messages(circleID: records[0].circleID).filter { $0.delivery == .stored }.map(\.text), ["Hallo zusammen", "Hi Anna"])
+        XCTAssertEqual(reopened.messages(circleID: circleID).filter { $0.delivery == .stored }.map(\.text), ["Hallo zusammen", "Hi Anna"])
         // Ben's records and messages are in the SQLite store (ChatMesh): read
         // them through a second, read-only use of the same file.
         let benStore = try await SQLiteChatStore.open(path: dir.appendingPathComponent("device1/chat.sqlite").path)
-        let benLines = try await benStore.messages(circleID: records[0].circleID)
+        let benLines = try await benStore.messages(circleID: circleID)
         XCTAssertEqual(benLines.filter { $0.delivery == .stored }.map(\.text), ["Hallo zusammen", "Hi Anna"])
         await benStore.close()
     }

@@ -1,8 +1,10 @@
+import Crypto
 import Foundation
 
-/// The CDA edition this SDK implements (Frozen Baseline F1).
+/// The CDA edition this SDK implements (F1 plus errata E01–E04: provider-assigned
+/// CircleIDs, formation routes under `/v1/formations/{formationID}`).
 public enum CDAEdition {
-    public static let current = "0.1.0-draft.20"
+    public static let current = "0.1.0-draft.22"
     public static let formationProfile = "cda-formation-async-v1"
 }
 
@@ -68,6 +70,85 @@ public struct PushCapability: Sendable, Equatable {
     public let modes: Set<String>
 }
 
+/// Optional client-admission advertisement (CDA-CA-001 §2). Parsed and
+/// validated only: this SDK does not implement client admission, never sends
+/// `CDA-Admission-Token` and never calls `POST /v1/admission/tokens`. A
+/// provider that requires admission rejects this SDK's provision (and, with
+/// `required == ["provision","activation"]`, its activation) with
+/// `403 cda.admission_required`.
+public struct ClientAdmissionCapability: Sendable, Equatable {
+    public struct IssuerKey: Sendable, Equatable {
+        /// Raw 32-octet SHA-256 of the DER SubjectPublicKeyInfo.
+        public let tokenKeyID: Data
+        /// DER SubjectPublicKeyInfo (RSASSA-PSS 2048), not interpreted here.
+        public let publicKey: Data
+        public let notAfter: UInt64
+    }
+
+    public static let profile = "cda-client-admission-v1"
+
+    /// Exactly `["provision"]` or `["provision", "activation"]`.
+    public let required: [String]
+    public let attesters: Set<String>
+    public let issuerKeys: [IssuerKey]
+    public let maxTokensPerRequest: UInt64
+    public let tokensPerCredentialPerDay: UInt64
+    public let requestsPerMinute: UInt64
+    public let newCirclesPerHour: UInt64
+
+    /// Whether the provider requires an admission token for activation too.
+    public var requiredForActivation: Bool { required.contains("activation") }
+
+    init(json: JSONValue) throws {
+        let r = try WireReader(json, "Capabilities.clientAdmission", allowed: [
+            "profile", "required", "attesters", "tokenType", "issuerKeys", "issuance", "newCirclesPerHour",
+        ])
+        guard try r.string("profile") == Self.profile else { throw r.fail("profile") }
+        func strings(_ v: JSONValue?, _ key: String) throws -> [String] {
+            guard case let .array(items)? = v else { throw r.fail(key) }
+            return try items.map { item in
+                guard case let .string(s) = item else { throw r.fail(key) }
+                return s
+            }
+        }
+        required = try strings(r.members["required"], "required")
+        guard required == ["provision"] || required == ["provision", "activation"] else { throw r.fail("required") }
+        let attesters = try strings(r.members["attesters"], "attesters")
+        guard (1...3).contains(attesters.count), Set(attesters).count == attesters.count,
+              Set(attesters).isSubset(of: ["apple-app-attest", "android-key-attestation", "enrollment-token"])
+        else { throw r.fail("attesters") }
+        self.attesters = Set(attesters)
+        guard try r.integer("tokenType") == 2 else { throw r.fail("tokenType") }
+        guard case let .array(keys)? = r.members["issuerKeys"], (1...2).contains(keys.count) else { throw r.fail("issuerKeys") }
+        issuerKeys = try keys.map { key in
+            let k = try WireReader(key, "Capabilities.clientAdmission.issuerKeys", allowed: ["tokenKeyID", "publicKey", "notAfter"])
+            guard let id = Base64URL.decodeCanonical(try k.string("tokenKeyID"), length: 32) else { throw k.fail("tokenKeyID") }
+            let pkText = try k.string("publicKey")
+            guard (1...1024).contains(pkText.utf8.count), let pk = Base64URL.decodeCanonical(pkText), !pk.isEmpty else {
+                throw k.fail("publicKey")
+            }
+            // tokenKeyID = SHA-256(DER SPKI) (CDA-CA-001 §2, RFC 9578 §6.5).
+            guard Data(SHA256.hash(data: pk)) == id else { throw k.fail("tokenKeyID") }
+            return IssuerKey(tokenKeyID: id, publicKey: pk, notAfter: try k.integer("notAfter", max: maxUnixSecond))
+        }
+        // Ordered by notAfter.
+        guard zip(issuerKeys, issuerKeys.dropFirst()).allSatisfy({ $0.notAfter <= $1.notAfter }) else {
+            throw r.fail("issuerKeys")
+        }
+        let issuance = try WireReader(r.members["issuance"] ?? .null, "Capabilities.clientAdmission.issuance", allowed: [
+            "maxTokensPerRequest", "tokensPerCredentialPerDay", "requestsPerMinute",
+        ])
+        maxTokensPerRequest = try issuance.integer("maxTokensPerRequest")
+        tokensPerCredentialPerDay = try issuance.integer("tokensPerCredentialPerDay")
+        requestsPerMinute = try issuance.integer("requestsPerMinute")
+        guard maxTokensPerRequest >= 1, tokensPerCredentialPerDay >= 1, requestsPerMinute >= 1 else {
+            throw issuance.fail("positive")
+        }
+        newCirclesPerHour = try r.integer("newCirclesPerHour")
+        guard newCirclesPerHour >= 1 else { throw r.fail("newCirclesPerHour") }
+    }
+}
+
 /// Strictly validated discovery document (OpenAPI `Capabilities`, CDA-0001 G.3).
 /// Decoding succeeds only for a provider compatible with this SDK's edition.
 public struct Capabilities: CDAWireObject, Sendable, Equatable {
@@ -76,7 +157,9 @@ public struct Capabilities: CDAWireObject, Sendable, Equatable {
     /// `nil` when Push is absent or advertised as unsupported.
     public let push: PushCapability?
     public let maxLiveCircles: UInt64
-    public let maxLifetimeCircleIDs: UInt64
+    /// Optional CDA-CA-001 advertisement; `nil` when absent. Present exactly
+    /// when `supportedOptionalFeatures` contains `client-admission`.
+    public let clientAdmission: ClientAdmissionCapability?
 
     static let prohibitedFeatureNames: Set<String> = [
         "welcome-delivery", "delivery-receipts", "delivery-receipt", "read-receipts", "read-receipt",
@@ -86,7 +169,7 @@ public struct Capabilities: CDAWireObject, Sendable, Equatable {
     public init(json: JSONValue) throws {
         let r = try WireReader(json, "Capabilities", allowed: [
             "protocol", "version", "limits", "retention", "welcomeDelivery", "push", "supportedCoreFeatures",
-            "supportedOptionalFeatures", "formationProfiles", "namespaceCapacity",
+            "supportedOptionalFeatures", "formationProfiles", "namespaceCapacity", "clientAdmission",
         ])
         guard try r.string("protocol") == "CDA" else { throw r.fail("protocol") }
         guard try r.string("version") == CDAEdition.current else { throw r.fail("version") }
@@ -154,11 +237,20 @@ public struct Capabilities: CDAWireObject, Sendable, Equatable {
         self.push = push
 
         let ns = try WireReader(r.members["namespaceCapacity"] ?? .null, "Capabilities.namespaceCapacity", allowed: [
-            "maxLiveCircles", "maxLifetimeCircleIDs",
+            "maxLiveCircles",
         ])
         maxLiveCircles = try ns.integer("maxLiveCircles")
-        maxLifetimeCircleIDs = try ns.integer("maxLifetimeCircleIDs")
-        guard maxLiveCircles >= 1, maxLiveCircles <= maxLifetimeCircleIDs else { throw ns.fail("maxLiveCircles") }
+        guard maxLiveCircles >= 1 else { throw ns.fail("maxLiveCircles") }
+
+        // `clientAdmission` is present exactly when `client-admission` is advertised.
+        if let admission = r.members["clientAdmission"] {
+            clientAdmission = try ClientAdmissionCapability(json: admission)
+        } else {
+            clientAdmission = nil
+        }
+        guard (clientAdmission != nil) == supportedOptionalFeatures.contains("client-admission") else {
+            throw r.fail("clientAdmission")
+        }
     }
 
     /// The part of the offer that is durably pinned per Circle before first

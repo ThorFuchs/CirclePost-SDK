@@ -54,7 +54,7 @@ public actor FormationHub {
     // MARK: Creator
 
     /// Starts a formation for the intended roster (own label first). The
-    /// caller stores `key` for the returned CircleID before anything else.
+    /// caller stores `key` under the returned FormationID before anything else.
     public func create(
         providerOrigin: String, ownLabel: String, otherLabels: [String], key: CircleSDK.AuthorizationKey
     ) throws -> FormationStatus {
@@ -88,7 +88,7 @@ public actor FormationHub {
     // MARK: Invitee
 
     /// The invitee scanned Q1; show `responseQr` to the creator's device.
-    /// The caller stores `key` for `status.circleId` before anything else.
+    /// The caller stores `key` under `status.formationId` before anything else.
     public func scanInvitation(qrText: String, key: CircleSDK.AuthorizationKey) throws -> InvitationScan {
         try engine.formationScanInvitation(qrText: qrText, authorizationKey: Self.public(key), now: clock())
     }

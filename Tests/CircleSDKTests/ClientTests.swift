@@ -35,7 +35,7 @@ final class ClientTests: XCTestCase {
     }
 
     func testIncompatibleDiscoveryIsUntrusted() async throws {
-        let old = String(decoding: try fixture("capabilities-core.json"), as: UTF8.self).replacingOccurrences(of: "draft.20", with: "draft.19")
+        let old = String(decoding: try fixture("capabilities-core.json"), as: UTF8.self).replacingOccurrences(of: "draft.22", with: "draft.21")
         let transport = MockTransport([.success(.json(200, old))])
         do {
             _ = try await client(transport).capabilities()
@@ -119,6 +119,49 @@ final class ClientTests: XCTestCase {
             XCTFail("oversize control body")
         } catch CDAError.invalidRequest {}
         XCTAssertTrue(transport.sent.isEmpty)
+    }
+
+    /// draft.22 (E04): provision goes to the formation route, sends no
+    /// CircleID and returns the Provider-assigned one; a status for another
+    /// formation is inconsistent; a different CircleID than the pinned one is a
+    /// sticky conflict.
+    func testProvisionUsesFormationRouteAndReturnsAssignedCircleID() async throws {
+        let formation = try FormationID("v9ka8LHbOyB33Xld05-LcQ")
+        let assigned = try CircleID("TRjm85alm3_OKH87tozdHg")
+        func status(_ circleID: String, formationID: String = formation.text, http: Int = 201) -> HTTPResponse {
+            .json(http, """
+            {"circleID":"\(circleID)","state":"pending","rosterCommitment":"\(String(repeating: "A", count: 43))",\
+            "rosterSize":2,"confirmationsReceived":1,"formationID":"\(formationID)","expiresAt":1796299200,"formationOutcome":"pending"}
+            """)
+        }
+        let body = try fixture("circle-provision.jcs.json")
+        let transport = MockTransport([
+            .success(status(assigned.text)), .success(status(assigned.text, formationID: circle.text)), .success(status(circle.text, http: 202)),
+        ])
+        let c = client(transport)
+        let result = try await c.provisionCircle(formation, body: body, as: credential)
+        XCTAssertEqual(result.httpStatus, 201)
+        XCTAssertEqual(result.status.circleID, assigned)
+        XCTAssertEqual(result.status.formationID, formation)
+        let sent = try XCTUnwrap(transport.sent.first)
+        XCTAssertEqual(sent.request.method, "PUT")
+        XCTAssertEqual(sent.request.targetURI, "https://provider.example/v1/formations/v9ka8LHbOyB33Xld05-LcQ")
+        XCTAssertFalse(String(decoding: try XCTUnwrap(sent.request.body), as: UTF8.self).contains("circleID"))
+        XCTAssertNil(sent.request.header("CDA-Admission-Token"))
+        do {
+            _ = try await c.provisionCircle(formation, body: body, as: credential)
+            XCTFail("status for another formation")
+        } catch let error as CDAError {
+            guard case .inconsistentResponse = error else { return XCTFail("\(error)") }
+        }
+        do {
+            _ = try await c.confirmActivation(formation, body: Data("{}".utf8), as: credential, pinnedCircleID: assigned)
+            XCTFail("different CircleID accepted")
+        } catch let error as CDAError {
+            XCTAssertEqual(error, .circleIDConflict(pinned: assigned, received: circle))
+            XCTAssertFalse(error.outcomeUnknown)
+        }
+        XCTAssertEqual(transport.sent[2].request.targetURI, "https://provider.example/v1/formations/v9ka8LHbOyB33Xld05-LcQ/activation")
     }
 
     func testFetchPageChecks() async throws {

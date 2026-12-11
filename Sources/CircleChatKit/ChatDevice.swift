@@ -1,10 +1,13 @@
 // Everything one chat device holds: the engine database, the formation hub,
 // the app archive and the authorization keys, with the order of steps that
 // keeps them consistent:
-// - a formation's authorization key is stored for its CircleID right after
-//   the core created or joined the attempt, before any provider request;
-// - activation runs the core's provider requests (FormationProviderDriver)
-//   and only a locally `activated` formation becomes a chat;
+// - a formation's authorization key is stored under its FormationID right
+//   after the core created or joined the attempt, before any provider
+//   request (the Provider assigns the CircleID only in its answer);
+// - activation runs the core's provider requests (FormationProviderDriver);
+//   the core pins the Provider-assigned CircleID from the first validated
+//   status and the record takes it over from the core's status;
+// - only a locally `activated` (hence pinned) formation becomes a chat;
 // - labels come from the bound roster the core verified.
 import CircleCore
 import CircleFormation
@@ -68,7 +71,7 @@ public actor ChatDevice {
     public func createCircle(ownLabel: String, otherLabels: [String], providerOrigin: String) async throws -> CircleRecord {
         let key = CircleSDK.AuthorizationKey.generate()
         let status = try await hub.create(providerOrigin: providerOrigin, ownLabel: ownLabel, otherLabels: otherLabels, key: key)
-        try keys.save(key, circleID: try CircleID(status.circleId), slot: .active)
+        try keys.save(key, formationID: try FormationID(status.formationId), slot: .active)
         var record = CircleRecord(formationID: status.formationId, circleID: status.circleId, memberID: status.memberId,
                                   creator: true, providerOrigin: providerOrigin, labels: [:], createdAt: clock())
         record.labels = Self.labels(status)
@@ -80,7 +83,7 @@ public actor ChatDevice {
     public func scanInvitation(_ qrText: String) async throws -> (CircleRecord, responseQR: String) {
         let key = CircleSDK.AuthorizationKey.generate()
         let scan = try await hub.scanInvitation(qrText: qrText, key: key)
-        try keys.save(key, circleID: try CircleID(scan.status.circleId), slot: .active)
+        try keys.save(key, formationID: try FormationID(scan.status.formationId), slot: .active)
         let record = CircleRecord(formationID: scan.status.formationId, circleID: scan.status.circleId, memberID: scan.status.memberId,
                                   creator: false, providerOrigin: scan.status.providerOrigin ?? "", labels: Self.labels(scan.status),
                                   createdAt: clock())
@@ -96,6 +99,8 @@ public actor ChatDevice {
             let labels = Self.labels(status)
             if !labels.isEmpty { record.labels = labels }
             if let origin = status.providerOrigin, !origin.isEmpty { record.providerOrigin = origin }
+            // The core's pin is authoritative and never changes once set.
+            if let circleID = status.circleId { record.circleID = circleID }
             record.stopped = status.stopped
             if status.stage == .activated { record.activated = true }
             if record != before { try await store.save(record) }
@@ -152,9 +157,11 @@ public actor ChatDevice {
     /// The chat of an activated Circle.
     public func chat(_ formationID: String) async throws -> CircleChat {
         if let chat = chats[formationID] { return chat }
-        guard let record = try await store.record(formationID: formationID), record.activated else { throw ChatDeviceError.unknownFormation(formationID) }
+        guard let record = try await store.record(formationID: formationID), record.activated, let circleID = record.circleID
+        else { throw ChatDeviceError.unknownFormation(formationID) }
         let member = CircleMember(engine: engine, client: try makeClient(record.providerOrigin), memberID: try MemberID(record.memberID),
-                                  circleID: try CircleID(record.circleID), keys: keys, clock: clock)
+                                  formationID: try FormationID(record.formationID), circleID: try CircleID(circleID),
+                                  keys: keys, clock: clock)
         if let chat = chats[formationID] { return chat }  // another call finished first
         let chat = CircleChat(member: member, store: store, clock: clock)
         chats[formationID] = chat
@@ -171,7 +178,7 @@ public actor ChatDevice {
     // MARK: -
 
     private func credential(_ record: CircleRecord) throws -> MemberCredential {
-        guard let key = try keys.load(circleID: try CircleID(record.circleID), slot: .active) else { throw CircleMemberError.noAuthorizationKey }
+        guard let key = try keys.load(formationID: try FormationID(record.formationID), slot: .active) else { throw CircleMemberError.noAuthorizationKey }
         return MemberCredential(memberID: try MemberID(record.memberID), key: key)
     }
 
