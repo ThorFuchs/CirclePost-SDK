@@ -29,6 +29,7 @@ extension SlotState {
         case .open: "offen"
         case .pairing: "Paarung läuft"
         case .bound: "gepaart"
+        case .unknown: "unbekannt"
         }
     }
 }
