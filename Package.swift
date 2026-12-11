@@ -31,6 +31,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
     products.append(.library(name: "CircleFormation", targets: ["CircleFormation"]))
     products.append(.library(name: "CircleCore", targets: ["CircleCore"]))
     products.append(.library(name: "CircleChatKit", targets: ["CircleChatKit"]))
+    products.append(.library(name: "CircleChatSQLite", targets: ["CircleChatSQLite"]))
     targets += [
         .binaryTarget(name: "CircleMLSFFI", path: xcframework),
         .target(
@@ -49,6 +50,15 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
             name: "CircleChatKit",
             dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")]
         ),
+        // The ChatStore on Swift-SQLite (macOS, Linux; CSDK-LP-001 profiles).
+        .target(
+            name: "CircleChatSQLite",
+            dependencies: [
+                "CircleChatKit",
+                .product(name: "SQLiteSwift", package: "Swift-SQLite"),
+                .product(name: "SQLiteSwiftModels", package: "Swift-SQLite"),
+            ]
+        ),
         .testTarget(
             name: "CircleMLSSmokeTests",
             dependencies: ["CircleMLS"],
@@ -61,13 +71,13 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
         ),
         .testTarget(
             name: "CircleChatKitTests",
-            dependencies: ["CircleChatKit", "CircleCore", "CircleMLS", "CircleSDK"],
+            dependencies: ["CircleChatKit", "CircleChatSQLite", "CircleCore", "CircleMLS", "CircleSDK"],
             path: "rust/circle-mls/swift-smoke/Tests/CircleChatKitTests"
         ),
         // S04 interop; skipped unless scripts/circle-s04-interop.sh runs it.
         .testTarget(
             name: "CircleInteropTests",
-            dependencies: ["CircleChatKit", "CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")],
+            dependencies: ["CircleChatKit", "CircleChatSQLite", "CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")],
             path: "rust/circle-mls/swift-smoke/Tests/CircleInteropTests"
         ),
     ]
@@ -75,11 +85,13 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
 
 let package = Package(
     name: "CircleSDK",
-    platforms: [.iOS(.v17), .macOS(.v14)],
+    // iOS 18 / macOS 15: the minimums of Swift-SQLite (CircleChatSQLite).
+    platforms: [.iOS(.v18), .macOS(.v15)],
     products: products,
     dependencies: [
         // On Apple platforms `Crypto` re-exports CryptoKit; on Linux it uses BoringSSL.
         .package(url: "https://github.com/apple/swift-crypto.git", "3.0.0" ..< "6.0.0"),
+        .package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", from: "1.5.1"),
     ],
     targets: targets
 )

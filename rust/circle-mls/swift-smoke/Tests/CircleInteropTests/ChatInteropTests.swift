@@ -3,6 +3,7 @@
 // chat with the archive as the only plaintext store, and one Leave closes the
 // Circle for everyone.
 import CircleChatKit
+import CircleChatSQLite
 import CircleCore
 import CircleMLS
 import CircleSDK
@@ -33,9 +34,9 @@ final class ChatInteropTests: XCTestCase {
         }
         XCTAssertEqual(outcomes, [.activated, .activated, .activated])
         for device in mesh.devices {
-            let all = await device.records()
+            let all = try await device.records()
             XCTAssertEqual(all.first?.activated, true)
-            let forming = await device.formingIDs()
+            let forming = try await device.formingIDs()
             XCTAssertEqual(forming, [])
         }
 
@@ -50,7 +51,7 @@ final class ChatInteropTests: XCTestCase {
         // The same two lines in the same log order everywhere; own lines are
         // stored with their sequence once the own echo came back.
         let lines = try await [anna, ben, cleo].asyncMap { chat in
-            await chat.messages().sorted { ($0.sequence ?? .max) < ($1.sequence ?? .max) }
+            try await chat.messages().sorted { ($0.sequence ?? .max) < ($1.sequence ?? .max) }
         }
         for (i, messages) in lines.enumerated() {
             XCTAssertEqual(messages.map(\.text), ["Hallo zusammen", "Hi Anna"], "device \(i)")
@@ -58,7 +59,7 @@ final class ChatInteropTests: XCTestCase {
             XCTAssertEqual(messages.map(\.sequence), lines[0].map(\.sequence))
             XCTAssertEqual(messages.map(\.own), [i == 0, i == 2])
         }
-        let benRecords = await mesh.devices[1].records()
+        let benRecords = try await mesh.devices[1].records()
         let benRecord = try XCTUnwrap(benRecords.first)
         XCTAssertEqual(lines[1].map { benRecord.labels[$0.sender ?? ""] }, ["Anna", "Cleo"])
 
@@ -75,6 +76,12 @@ final class ChatInteropTests: XCTestCase {
         }
         let reopened = try ChatArchive(directory: dir.appendingPathComponent("device0/chat"))
         XCTAssertEqual(reopened.messages(circleID: records[0].circleID).filter { $0.delivery == .stored }.map(\.text), ["Hallo zusammen", "Hi Anna"])
+        // Ben's records and messages are in the SQLite store (ChatMesh): read
+        // them through a second, read-only use of the same file.
+        let benStore = try await SQLiteChatStore.open(path: dir.appendingPathComponent("device1/chat.sqlite").path)
+        let benLines = try await benStore.messages(circleID: records[0].circleID)
+        XCTAssertEqual(benLines.filter { $0.delivery == .stored }.map(\.text), ["Hallo zusammen", "Hi Anna"])
+        await benStore.close()
     }
 }
 

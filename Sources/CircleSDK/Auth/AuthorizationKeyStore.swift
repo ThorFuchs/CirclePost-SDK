@@ -132,5 +132,18 @@ public struct KeychainAuthorizationKeyStore: AuthorizationKeyStore {
         let status = SecItemDelete(query(circleID, slot) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw AuthorizationKeyStoreError.keychain(status) }
     }
+
+    /// Removes every key under this store's service (profile deletion,
+    /// CSDK-LP-001 LP-12).
+    public func deleteAll() throws {
+        var q: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecUseDataProtectionKeychain as String: true,
+        ]
+        if let accessGroup { q[kSecAttrAccessGroup as String] = accessGroup }
+        let status = SecItemDelete(q as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw AuthorizationKeyStoreError.keychain(status) }
+    }
 }
 #endif

@@ -31,34 +31,35 @@ public enum ChatDeviceError: Error, Equatable {
 public actor ChatDevice {
     public let engine: CircleMls
     public let hub: FormationHub
-    public let archive: ChatArchive
+    public let store: any ChatStore
     public let keys: any AuthorizationKeyStore
     private let makeClient: @Sendable (String) throws -> CDAClient
     private let clock: @Sendable () -> UInt64
     private var chats: [String: CircleChat] = [:]
 
-    /// Opens the engine in `directory/engine` and the archive in
+    /// Opens the engine in `directory/engine` and uses `store` for the app's
+    /// records and messages; without one, the JSON ChatArchive in
     /// `directory/chat`. `makeClient` builds the CDA client for a Circle's
     /// provider origin (the app decides the transport, e.g. loopback in
     /// development).
     public init(
-        directory: URL, keys: any AuthorizationKeyStore,
+        directory: URL, keys: any AuthorizationKeyStore, store: (any ChatStore)? = nil,
         makeClient: @escaping @Sendable (String) throws -> CDAClient,
         clock: @escaping @Sendable () -> UInt64 = { UInt64(Date().timeIntervalSince1970) }
     ) throws {
         engine = try CircleStorage.openEngine(in: directory.appendingPathComponent("engine"))
-        archive = try ChatArchive(directory: directory.appendingPathComponent("chat"))
+        self.store = try store ?? ChatArchive(directory: directory.appendingPathComponent("chat"))
         hub = FormationHub(engine: engine, clock: clock)
         self.keys = keys
         self.makeClient = makeClient
         self.clock = clock
     }
 
-    public func records() -> [CircleRecord] { archive.records() }
+    public func records() async throws -> [CircleRecord] { try await store.records() }
 
     /// FormationIDs whose envelopes may still move (not activated, not stopped).
-    public func formingIDs() -> [String] {
-        archive.records().filter { !$0.activated && $0.stopped == nil }.map(\.formationID)
+    public func formingIDs() async throws -> [String] {
+        try await store.records().filter { !$0.activated && $0.stopped == nil }.map(\.formationID)
     }
 
     // MARK: Formation
@@ -71,7 +72,7 @@ public actor ChatDevice {
         var record = CircleRecord(formationID: status.formationId, circleID: status.circleId, memberID: status.memberId,
                                   creator: true, providerOrigin: providerOrigin, labels: [:], createdAt: clock())
         record.labels = Self.labels(status)
-        try archive.save(record)
+        try await store.save(record)
         return record
     }
 
@@ -83,21 +84,21 @@ public actor ChatDevice {
         let record = CircleRecord(formationID: scan.status.formationId, circleID: scan.status.circleId, memberID: scan.status.memberId,
                                   creator: false, providerOrigin: scan.status.providerOrigin ?? "", labels: Self.labels(scan.status),
                                   createdAt: clock())
-        try archive.save(record)
+        try await store.save(record)
         return (record, scan.responseQr)
     }
 
     /// The core's status, with the record's labels, origin and stop refreshed.
     public func status(_ formationID: String) async throws -> FormationStatus {
         let status = try await hub.status(formationID: formationID)
-        if var record = archive.record(formationID: formationID) {
+        if var record = try await store.record(formationID: formationID) {
             let before = record
             let labels = Self.labels(status)
             if !labels.isEmpty { record.labels = labels }
             if let origin = status.providerOrigin, !origin.isEmpty { record.providerOrigin = origin }
             record.stopped = status.stopped
             if status.stage == .activated { record.activated = true }
-            if record != before { try archive.save(record) }
+            if record != before { try await store.save(record) }
         }
         return status
     }
@@ -111,7 +112,7 @@ public actor ChatDevice {
     /// Runs the core's provider requests once (CDA-FP-001 §6), waiting at most
     /// `maxWait` seconds for a scheduled request.
     public func activate(_ formationID: String, maxWait: UInt64 = 10) async throws -> ActivationProgress {
-        guard let record = archive.record(formationID: formationID) else { throw ChatDeviceError.unknownFormation(formationID) }
+        guard let record = try await store.record(formationID: formationID) else { throw ChatDeviceError.unknownFormation(formationID) }
         let current = try await status(formationID)
         if current.stage == .activated { return .activated }
         if let stopped = current.stopped { return .stopped(stopped) }
@@ -149,21 +150,22 @@ public actor ChatDevice {
     // MARK: Chat
 
     /// The chat of an activated Circle.
-    public func chat(_ formationID: String) throws -> CircleChat {
+    public func chat(_ formationID: String) async throws -> CircleChat {
         if let chat = chats[formationID] { return chat }
-        guard let record = archive.record(formationID: formationID), record.activated else { throw ChatDeviceError.unknownFormation(formationID) }
+        guard let record = try await store.record(formationID: formationID), record.activated else { throw ChatDeviceError.unknownFormation(formationID) }
         let member = CircleMember(engine: engine, client: try makeClient(record.providerOrigin), memberID: try MemberID(record.memberID),
                                   circleID: try CircleID(record.circleID), keys: keys, clock: clock)
-        let chat = CircleChat(member: member, archive: archive, clock: clock)
+        if let chat = chats[formationID] { return chat }  // another call finished first
+        let chat = CircleChat(member: member, store: store, clock: clock)
         chats[formationID] = chat
         return chat
     }
 
     /// Marks a Circle closed in the list once its chat saw the closure.
-    public func markClosed(_ formationID: String) throws {
-        guard var record = archive.record(formationID: formationID), !record.closed else { return }
+    public func markClosed(_ formationID: String) async throws {
+        guard var record = try await store.record(formationID: formationID), !record.closed else { return }
         record.closed = true
-        try archive.save(record)
+        try await store.save(record)
     }
 
     // MARK: -

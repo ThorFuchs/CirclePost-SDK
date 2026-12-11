@@ -110,7 +110,7 @@ final class AppModel: ObservableObject {
 
     private func retransmit() async {
         guard let device else { return }
-        await device.hub.retransmit(formationIDs: await device.formingIDs())
+        await device.hub.retransmit(formationIDs: (try? await device.formingIDs()) ?? [])
     }
 
     /// Reads records and statuses, updates the carrier's attempts and starts
@@ -118,12 +118,13 @@ final class AppModel: ObservableObject {
     func reload() async {
         guard let device else { return }
         var statuses: [String: FormationStatus] = [:]
-        for record in await device.records() where !record.activated || self.statuses[record.formationID]?.stage != .activated {
+        let current = (try? await device.records()) ?? []
+        for record in current where !record.activated || self.statuses[record.formationID]?.stage != .activated {
             if let status = try? await device.status(record.formationID) { statuses[record.formationID] = status }
         }
         self.statuses.merge(statuses) { $1 }
-        records = await device.records().sorted { $0.createdAt > $1.createdAt }
-        carrier.setTags(Set(await device.formingIDs().map { Rendezvous.tag(formationID: $0) }))
+        records = ((try? await device.records()) ?? records).sorted { $0.createdAt > $1.createdAt }
+        carrier.setTags(Set(((try? await device.formingIDs()) ?? []).map { Rendezvous.tag(formationID: $0) }))
         for (id, status) in statuses where status.stage == .readinessComplete && activationTasks[id] == nil {
             startActivation(id)
         }

@@ -1,6 +1,10 @@
 // An in-memory carrier for tests: every envelope a device emits goes to every
-// other device, as a nearby mesh would deliver it.
+// other device, as a nearby mesh would deliver it. Odd devices keep their
+// records and messages in the SQLite store, even ones in the JSON archive, so
+// both ChatStores run in the same formations and chats; odd devices keep
+// their keys in files, as on Linux.
 import CircleChatKit
+import CircleChatSQLite
 import CircleMLS
 import CircleSDK
 import Foundation
@@ -18,8 +22,15 @@ final class ChatMesh: @unchecked Sendable {
          clock: @escaping @Sendable () -> UInt64 = { UInt64(Date().timeIntervalSince1970) }) async throws {
         var devices: [ChatDevice] = []
         for i in 0..<count {
-            devices.append(try ChatDevice(directory: directory.appendingPathComponent("device\(i)"),
-                                          keys: InMemoryAuthorizationKeyStore(), makeClient: makeClient, clock: clock))
+            let dir = directory.appendingPathComponent("device\(i)")
+            if i % 2 == 1 {
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                let store = try await SQLiteChatStore.open(path: dir.appendingPathComponent("chat.sqlite").path)
+                devices.append(try ChatDevice(directory: dir, keys: try FileAuthorizationKeyStore(directory: dir.appendingPathComponent("keys")),
+                                              store: store, makeClient: makeClient, clock: clock))
+            } else {
+                devices.append(try ChatDevice(directory: dir, keys: InMemoryAuthorizationKeyStore(), makeClient: makeClient, clock: clock))
+            }
         }
         self.devices = devices
         for (i, device) in devices.enumerated() {
