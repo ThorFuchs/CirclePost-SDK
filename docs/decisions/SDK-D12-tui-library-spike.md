@@ -1,6 +1,6 @@
 # SDK-D12 — Linux terminal client: TUI library spike
 
-**Status:** RECOMMENDATION, owner decision pending
+**Status:** ACCEPTED — owner decision 2026-12-11: SwiftTUI/swift-tui ("Wir gehen mit Swift TUI")
 **Date:** 2026-12-11
 **Method:** architecture and API review of the two repositories the owner shortlisted. Nothing was built or run. Read-only clones at the commits below.
 
