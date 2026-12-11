@@ -1,6 +1,6 @@
 # CSDK-CA-001 — Client admission and envelope credentials in the SDK
 
-**Status:** PROPOSED (2026-12-11), together with CDA erratum E03. Not in force until the owner approves E03 and this text.
+**Status:** PROPOSED (2026-12-11), together with CDA errata E03 and E04 (edition 0.1.0-draft.21). Not in force until the owner approves E03 and this text.
 **Scope:** Circle SDK (Swift, Kotlin, Rust core) and the apps built on it. This document is the client side of the draft CDA profile CDA-CA-001 (`Circle-Delivery-API/specification/errata/proposed/CDA-CA-001-client-admission.md`) and of the non-normative envelope blueprint CDA-02B.
 **Related:** CDA-D15 (rationale and measurements), CSDK-LP-001 (local profiles).
 
@@ -31,7 +31,7 @@ Some providers create Circles only for admitted client software (CDA-CA-001). Ot
   - never refill in the background on a timer.
 
   Background refills at regular times would make issuance a usage signal.
-- **CA-6:** Before the first `PUT` of a formation attempt, the SDK takes one token out of the wallet and stores it durably with that attempt's formation record. Every retry of the same provision sends the same token. The token is deleted only once the outcome is known. A lost token is never replaced automatically within the same attempt.
+- **CA-6:** Before the first `PUT /v1/formations/{formationID}` of a formation attempt, the SDK takes one token out of the wallet and stores it durably with that attempt's formation record. Every retry of the same provision sends the same token. The token is deleted only once the outcome is known. A lost token is never replaced automatically within the same attempt.
 - **CA-7:** The same rule applies to activation when `required` contains `activation`: one token per Membership, bound to its activation record.
 - **CA-8:** On `403 cda.admission_required`, the SDK discards that token and retries once with a fresh token, only if the provision has certainly not been reserved (a definite 403, not an uncertain outcome). A second 403 is reported as `admissionRejected`.
 
