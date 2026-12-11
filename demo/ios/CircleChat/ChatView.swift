@@ -86,12 +86,14 @@ struct ChatView: View {
             } else {
                 HStack {
                     TextField("Nachricht", text: $draft, axis: .vertical)
+                        .accessibilityIdentifier("draft")
                         .textFieldStyle(.roundedBorder).lineLimit(1...4)
                     Button {
                         let text = draft
                         draft = ""
                         Task { await model.send(text) }
                     } label: { Image(systemName: "arrow.up.circle.fill").font(.title2) }
+                        .accessibilityIdentifier("send")
                         .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 .padding(8)

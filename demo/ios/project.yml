@@ -49,3 +49,24 @@ targets:
           - _circle-chat._udp
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+  CircleChatUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: CircleChatUITests
+    dependencies:
+      - target: CircleChat
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.circle.demo.chat.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: CircleChat
+schemes:
+  CircleChat:
+    build:
+      targets:
+        CircleChat: all
+        CircleChatUITests: [test]
+    test:
+      targets:
+        - CircleChatUITests
