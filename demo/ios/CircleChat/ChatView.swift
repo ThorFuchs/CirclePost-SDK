@@ -11,19 +11,19 @@ final class ChatModel: ObservableObject {
 
     func attach(_ chat: CircleChat) async {
         self.chat = chat
-        messages = await chat.messages()
+        messages = (try? await chat.messages()) ?? messages
     }
 
     func refresh() async {
         guard let chat else { return }
         do { state = try await chat.refresh() } catch { self.error = String(describing: error) }
-        messages = await chat.messages()
+        messages = (try? await chat.messages()) ?? messages
     }
 
     func send(_ text: String) async {
         guard let chat else { return }
         do { try await chat.send(text) } catch { self.error = Self.describe(error) }
-        messages = await chat.messages()
+        messages = (try? await chat.messages()) ?? messages
         state = try? await chat.state()
     }
 

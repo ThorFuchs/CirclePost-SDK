@@ -20,7 +20,7 @@ public struct ChatState: Equatable, Sendable {
 
 public actor CircleChat {
     public let member: CircleMember
-    public let archive: ChatArchive
+    public let store: any ChatStore
     public nonisolated var circleID: String { member.circleID.text }
     /// How often a message is prepared again after a head change.
     public static let maxAttempts = 3
@@ -30,14 +30,14 @@ public actor CircleChat {
     private var locked = false
     private var waiters: [CheckedContinuation<Void, Never>] = []
 
-    public init(member: CircleMember, archive: ChatArchive, clock: @escaping @Sendable () -> UInt64 = { UInt64(Date().timeIntervalSince1970) }) {
+    public init(member: CircleMember, store: any ChatStore, clock: @escaping @Sendable () -> UInt64 = { UInt64(Date().timeIntervalSince1970) }) {
         self.member = member
-        self.archive = archive
+        self.store = store
         self.clock = clock
     }
 
-    public func messages() -> [ChatMessage] {
-        archive.messages(circleID: circleID)
+    public func messages() async throws -> [ChatMessage] {
+        try await store.messages(circleID: circleID)
     }
 
     /// Resends a pending record when due, pulls to the head and archives
@@ -49,7 +49,7 @@ public actor CircleChat {
         let session = try member.session()
         try await resumeIfDue(session)
         _ = try await session.pull()
-        try archiveEvents(session)
+        try await archiveEvents(session)
         return try state()
     }
 
@@ -60,27 +60,34 @@ public actor CircleChat {
         await acquire()
         defer { release() }
         let intent = UUID().uuidString.lowercased()
-        try archive.updateMessages(circleID: circleID) {
-            $0.append(ChatMessage(id: intent, sequence: nil, sender: member.memberID.text, own: true, kind: .text,
-                                  text: text, delivery: .sending, epoch: nil))
-        }
+        try await store.apply([.append(ChatMessage(id: intent, sequence: nil, sender: member.memberID.text, own: true, kind: .text,
+                                                   text: text, delivery: .sending, epoch: nil))], circleID: circleID)
         let session = try member.session()
-        try await resumeIfDue(session, force: true)
-        defer { try? archiveEvents(session) }
+        do {
+            try await resumeIfDue(session, force: true)
+            try await sendAttempts(payload, intent: intent, session: session)
+        } catch {
+            try? await archiveEvents(session)
+            throw error
+        }
+        try? await archiveEvents(session)
+    }
+
+    private func sendAttempts(_ payload: Data, intent: String, session: CircleSession) async throws {
         for _ in 0..<Self.maxAttempts {
             switch try await session.send(payload, intentRef: intent) {
             case .accepted:
                 retryAfter = nil
                 return
             case .notAccepted:
-                try archiveEvents(session)
+                try await archiveEvents(session)
                 continue
             case let .pending(_, _, after):
                 retryAfter = after.map { clock() + $0 }
                 return
             }
         }
-        try setDelivery(intent, .failed)
+        try await store.apply([.setDelivery(id: intent, .failed)], circleID: circleID)
     }
 
     /// Leaves the Circle (CDA-CL-001); the chat stays readable.
@@ -89,7 +96,7 @@ public actor CircleChat {
         defer { release() }
         let outcome = try await member.leave()
         let session = try member.session()
-        try? archiveEvents(session)
+        try? await archiveEvents(session)
         return outcome
     }
 
@@ -111,36 +118,25 @@ public actor CircleChat {
     }
 
     /// Archives the engine's events, then acknowledges them.
-    private func archiveEvents(_ session: CircleSession) throws {
+    private func archiveEvents(_ session: CircleSession) async throws {
         let events = try session.events()
         guard let last = events.last else { return }
-        try archive.updateMessages(circleID: circleID) { messages in
-            for event in events {
-                switch event.kind {
-                case .application:
-                    guard !messages.contains(where: { $0.sequence == event.sequence }) else { continue }
-                    let text = event.plaintext.flatMap(ChatPayload.decode)
-                    messages.append(ChatMessage(
-                        id: event.messageId ?? "seq-\(event.sequence)", sequence: event.sequence, sender: event.senderMemberId,
-                        own: false, kind: text == nil ? .unsupported : .text, text: text ?? "", delivery: .stored, epoch: event.epoch))
-                case .ownEcho:
-                    if let intent = event.intentRef, let i = messages.firstIndex(where: { $0.own && $0.id == intent }) {
-                        messages[i].sequence = event.sequence
-                        messages[i].delivery = .stored
-                        messages[i].epoch = event.epoch
-                    }
-                case .peerCommit, .attemptNotAccepted:
-                    continue
-                }
+        var changes: [ChatStoreChange] = []
+        for event in events {
+            switch event.kind {
+            case .application:
+                let text = event.plaintext.flatMap(ChatPayload.decode)
+                changes.append(.append(ChatMessage(
+                    id: event.messageId ?? "seq-\(event.sequence)", sequence: event.sequence, sender: event.senderMemberId,
+                    own: false, kind: text == nil ? .unsupported : .text, text: text ?? "", delivery: .stored, epoch: event.epoch)))
+            case .ownEcho:
+                if let intent = event.intentRef { changes.append(.ownEcho(intent: intent, sequence: event.sequence, epoch: event.epoch)) }
+            case .peerCommit, .attemptNotAccepted:
+                continue
             }
         }
+        if !changes.isEmpty { try await store.apply(changes, circleID: circleID) }
         try session.acknowledge(through: last.sequence)
-    }
-
-    private func setDelivery(_ id: String, _ delivery: ChatMessage.Delivery) throws {
-        try archive.updateMessages(circleID: circleID) { messages in
-            if let i = messages.firstIndex(where: { $0.id == id }) { messages[i].delivery = delivery }
-        }
     }
 
     private func acquire() async {

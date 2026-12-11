@@ -24,6 +24,7 @@ Native SDK for accountless, local-first, end-to-end encrypted Circles on the Cir
 | `rust/circle-mls/swift-smoke` | Swift smoke test of the bindings against the static library |
 | `provider/` | Local CDA development provider in Swift (Hummingbird 2, Swift-SQLite, Swift-JSON), a port of the CDA repository's Node S04 harness; separate package, no conformance claim ([SDK-D08](docs/decisions/SDK-D08-s10-swift-provider.md), [README](provider/README.md)) |
 | `monitor/` | Circle Monitor, a macOS SwiftUI app that runs the local provider and shows its Circles, members and requests, metadata only ([SDK-D09](docs/decisions/SDK-D09-s11-monitor-app.md), [README](monitor/README.md)) |
+| `Sources/CircleChatSQLite`, `docs/spec` | The ChatStore on Swift-SQLite; SDK-level specifications such as [CSDK-LP-001 local profiles](docs/spec/CSDK-LP-001-local-profiles.md) |
 | `Sources/CircleChatKit`, `demo/ios` | Demo chat: platform-neutral chat logic (formation over a nearby carrier, archive, chat) and the iOS SwiftUI app with MultipeerConnectivity and QR pairing ([SDK-D11](docs/decisions/SDK-D11-s13-ios-demo-chat.md), [README](demo/ios/README.md)) |
 | `kotlin/` | Kotlin SDK for the JVM and Android (Gradle 9.9.4, Kotlin 2.5.0, JVM 17): `circle-sdk` (CDA layer), `circle-mls` (UniFFI Kotlin bindings over JNA), `circle-core` (`CircleSession`, formation driver) ([SDK-D10](docs/decisions/SDK-D10-s12-kotlin-sdk.md), [README](kotlin/README.md)) |
 | `rust/circle-mls/bindings/kotlin` | Committed UniFFI Kotlin bindings, package `org.circle.mls` (generated; CI fails if they drift) |
@@ -115,8 +116,13 @@ This is local evidence only. It is not CDA conformance, not native-device eviden
 | S11 | macOS monitor app for the local provider (metadata only, never contents) | done ([SDK-D09](docs/decisions/SDK-D09-s11-monitor-app.md)): `monitor/` runs the provider in the app and shows provider status, Circles, members and every request; `CircleProvider.overview()` gives Circle and member metadata without payloads, keys or commitments. Interop: 9/9 against a fresh app process per test on macOS (313 requests, same table as the CLI providers); kit tests pass on Linux and macOS. |
 | S12 | Kotlin SDK | done for the JVM on Linux ([SDK-D10](docs/decisions/SDK-D10-s12-kotlin-sdk.md)): `kotlin/` ports the CDA layer (shared byte-exact fixtures, exact signature vector, generated wire contract, OkHttp transport without silent retries), the UniFFI Kotlin bindings over JNA and `CircleSession`/formation driver. Tests: 57 SDK, 5 MLS smoke, 2 core. Interop with the Kotlin client: 3/3 against both the Node and the Swift provider (63 requests each, identical table). Android, macOS and Swift ↔ Kotlin in one Circle NOT_RUN. |
 | S13 | iOS demo chat | done for the iOS simulator ([SDK-D11](docs/decisions/SDK-D11-s13-ios-demo-chat.md)): `CircleChatKit` (formation hub over a nearby carrier, archive, chat) and the SwiftUI app `demo/ios` with QR pairing and MultipeerConnectivity. Kit: 7 tests on Linux; new chat interop test (3 devices, 21 requests; suite 10/10, 334 requests). Two-device UI test on two iOS 27.2 simulators: Anna creates, Ben joins, both chat, with envelopes over MultipeerConnectivity (29 requests). iPhone, 3–8 people through the UI and background Pull NOT_RUN. |
-| S14 | Android demo chat, iOS ↔ Android | planned |
-| S15 | LAN TLS with a local CA, real devices | planned |
+| S14 | Local profiles and ChatStore | done for Linux ([SDK-D13](docs/decisions/SDK-D13-s14-profiles-and-chat-store.md), [CSDK-LP-001](docs/spec/CSDK-LP-001-local-profiles.md)): profiles with a per-profile lock and key namespace, `FileAuthorizationKeyStore`, async `ChatStore` with atomic message batches, `CircleChatSQLite` on Swift-SQLite's model layer. Kit tests 14/14; interop 10/10 (334 requests) with JSON and SQLite devices in the same Circles. macOS/iOS run of this change pending. |
+| S15 | Network carrier (DNS-SD + TCP) for macOS, Linux and Android | planned |
+| S16 | Direct code pairing (CDA-PC-001, erratum E02) in the Rust core | planned |
+| S17 | macOS SwiftUI chat app | planned |
+| S18 | Linux terminal chat on SwiftTUI ([SDK-D12](docs/decisions/SDK-D12-tui-library-spike.md)) | planned |
+| S19 | Android demo chat, iOS ↔ Android | planned |
+| S20 | LAN TLS with a local CA, real devices | planned |
 
 ## Consumer independence
 

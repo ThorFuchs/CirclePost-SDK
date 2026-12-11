@@ -18,13 +18,13 @@ final class FormationHubTests: XCTestCase {
             let status = try await device.status(record.formationID)
             XCTAssertEqual(status.stage, .readinessComplete)
             XCTAssertEqual(status.readinessCount, 3)
-            let all = await device.records()
+            let all = try await device.records()
             let saved = try XCTUnwrap(all.first)
             XCTAssertEqual(Set(saved.labels.values), ["Anna", "Ben", "Cleo"])
             XCTAssertEqual(saved.ownLabel, ["Anna", "Ben", "Cleo"][records.firstIndex(of: record)!])
             XCTAssertEqual(saved.providerOrigin, "https://provider.circle.test")
             XCTAssertFalse(saved.activated)
-            let value1 = await device.formingIDs()
+            let value1 = try await device.formingIDs()
             XCTAssertEqual(value1, [record.formationID])
         }
         XCTAssertGreaterThan(mesh.notForThisDevice, 0, "broadcast reaches devices without the key")
@@ -62,9 +62,9 @@ final class FormationHubTests: XCTestCase {
         try await mesh.devices[1].stop(record.formationID)
         let value4 = try await mesh.devices[1].status(record.formationID).stopped
         XCTAssertNotNil(value4)
-        let value5 = await mesh.devices[1].records().first?.stopped
+        let value5 = try await mesh.devices[1].records().first?.stopped
         XCTAssertNotNil(value5)
-        let value6 = await mesh.devices[1].formingIDs()
+        let value6 = try await mesh.devices[1].formingIDs()
         XCTAssertEqual(value6, [])
     }
 }

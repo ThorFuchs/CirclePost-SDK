@@ -10,9 +10,10 @@ import PackageDescription
 let package = Package(
     name: "CircleMLSSmoke",
     // Same minimums as the root package: CircleSDK uses Regex (macOS 13+).
-    platforms: [.iOS(.v17), .macOS(.v14)],
+    platforms: [.iOS(.v18), .macOS(.v15)],
     dependencies: [
         .package(url: "https://github.com/apple/swift-crypto.git", "3.0.0" ..< "6.0.0"),
+        .package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", from: "1.5.1"),
     ],
     targets: [
         .systemLibrary(name: "circle_mlsFFI", path: "Sources/circle_mlsFFI"),
@@ -31,11 +32,20 @@ let package = Package(
         ),
         .testTarget(name: "CircleMLSSmokeTests", dependencies: ["CircleMLS"]),
         .testTarget(name: "CircleFormationTests", dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK"]),
-        .testTarget(name: "CircleChatKitTests", dependencies: ["CircleChatKit", "CircleCore", "CircleMLS", "CircleSDK"]),
+        // The ChatStore on Swift-SQLite (macOS, Linux).
+        .target(
+            name: "CircleChatSQLite",
+            dependencies: [
+                "CircleChatKit",
+                .product(name: "SQLiteSwift", package: "Swift-SQLite"),
+                .product(name: "SQLiteSwiftModels", package: "Swift-SQLite"),
+            ]
+        ),
+        .testTarget(name: "CircleChatKitTests", dependencies: ["CircleChatKit", "CircleChatSQLite", "CircleCore", "CircleMLS", "CircleSDK"]),
         // Runs only when scripts/circle-s04-interop.sh provides a local provider.
         .testTarget(
             name: "CircleInteropTests",
-            dependencies: ["CircleChatKit", "CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")]
+            dependencies: ["CircleChatKit", "CircleChatSQLite", "CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")]
         ),
     ]
 )

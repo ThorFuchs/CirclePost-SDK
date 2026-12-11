@@ -65,9 +65,22 @@ public struct ChatMessage: Codable, Equatable, Sendable, Identifiable {
     public var text: String
     public var delivery: Delivery
     public var epoch: UInt64?
+
+    public init(id: String, sequence: UInt64?, sender: String?, own: Bool, kind: Kind, text: String, delivery: Delivery, epoch: UInt64?) {
+        self.id = id
+        self.sequence = sequence
+        self.sender = sender
+        self.own = own
+        self.kind = kind
+        self.text = text
+        self.delivery = delivery
+        self.epoch = epoch
+    }
 }
 
-public final class ChatArchive: @unchecked Sendable {
+/// The JSON ChatStore: circles.json and one `<CircleID>.messages.json` per
+/// Circle, each written atomically.
+public final class ChatArchive: ChatStore, @unchecked Sendable {
     public let directory: URL
     private let lock = NSLock()
 
@@ -121,6 +134,10 @@ public final class ChatArchive: @unchecked Sendable {
             try write(all, file)
             return result
         }
+    }
+
+    public func apply(_ changes: [ChatStoreChange], circleID: String) throws {
+        try updateMessages(circleID: circleID) { ChatStoreChange.apply(changes, to: &$0) }
     }
 
     public func eraseMessages(circleID: String) throws {
