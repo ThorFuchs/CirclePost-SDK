@@ -8,7 +8,7 @@ public struct ResponseContract: Sendable, Equatable {
     public let codes: Set<String>
 }
 
-/// Request and response inventory for one of the 12 operations.
+/// Request and response inventory for one of the operations.
 public struct OperationContract: Sendable, Equatable {
     public let id: String
     public let method: String

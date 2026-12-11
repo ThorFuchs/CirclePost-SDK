@@ -5,7 +5,7 @@ package org.circle.sdk
 /** Allowed origin-generated response for one status of one operation (CDA-0001 G.4). */
 public data class ResponseContract(val media: String?, val schema: String?, val codes: Set<String>)
 
-/** Request and response inventory for one of the 12 operations. */
+/** Request and response inventory for one of the operations. */
 public data class OperationContract(
     val id: String,
     val method: String,

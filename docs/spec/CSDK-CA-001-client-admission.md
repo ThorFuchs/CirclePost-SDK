@@ -1,7 +1,7 @@
 # CSDK-CA-001 — Client admission and envelope credentials in the SDK
 
-**Status:** PROPOSED (2026-12-11), together with CDA errata E03 and E04 (edition 0.1.0-draft.21). Not in force until the owner approves E03 and this text.
-**Scope:** Circle SDK (Swift, Kotlin, Rust core) and the apps built on it. This document is the client side of the draft CDA profile CDA-CA-001 (`Circle-Delivery-API/specification/errata/proposed/CDA-CA-001-client-admission.md`) and of the non-normative envelope blueprint CDA-02B.
+**Status:** PROPOSED (2026-12-11). CDA errata E03 and E04 are incorporated in CDA edition 0.1.0-draft.22, where CDA-CA-001 is a candidate optional profile. Not in force until the owner approves this text.
+**Scope:** Circle SDK (Swift, Kotlin, Rust core) and the apps built on it. This document is the client side of the draft CDA profile CDA-CA-001 (`Circle-Delivery-API/specification/profiles/CDA-CA-001-client-admission.md`) and of the non-normative envelope blueprint CDA-02B.
 **Related:** CDA-D15 (rationale and measurements), CSDK-LP-001 (local profiles).
 
 The keywords MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119 and RFC 8174.
