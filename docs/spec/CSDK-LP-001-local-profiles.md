@@ -2,7 +2,7 @@
 
 **Status:** ACCEPTED for the SDK (owner decision 2026-12-11)
 **Scope:** Circle SDK (Swift, Kotlin, Rust core) and applications built on it. This is a client-side contract. It does not change CDA, the provider, any wire format or any CDA-FP-001 transcript.
-**Related:** CDA-0001 §1.2 (identity boundaries), CDA-FP-001, CDA-PT-001, proposed CDA erratum E01.
+**Related:** CDA-0001 §1.2 (identity boundaries), CDA-FP-001, CDA-PT-001, CDA erratum E01 (in force 2026-12-11).
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be interpreted as in RFC 2119 and RFC 8174.
 
