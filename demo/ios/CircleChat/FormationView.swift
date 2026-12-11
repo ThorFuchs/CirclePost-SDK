@@ -86,7 +86,7 @@ struct FormationView: View {
     }
 }
 
-extension FormationSlot: Identifiable {
+extension FormationSlot: @retroactive Identifiable {
     public var id: String { slotId }
 }
 
