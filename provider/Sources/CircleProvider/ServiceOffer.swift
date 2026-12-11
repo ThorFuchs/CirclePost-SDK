@@ -1,8 +1,10 @@
 import Foundation
 import JSON
 
-/// The provider's service offer, derived from the frozen F1 discovery
-/// fixture (protocol/fixtures/capabilities-core.json), never defaulted.
+/// The provider's service offer, derived from the discovery fixture
+/// (protocol/fixtures/capabilities-core.json), never defaulted. Namespace
+/// capacity is `maxLiveCircles` only (CDA-RL-001 §6, CDA-E04): there is no
+/// lifetime ceiling, because the provider generates every CircleID.
 public struct ServiceOffer: Sendable, Equatable {
     public var origin: String
     public var retentionSeconds: Int64
@@ -12,7 +14,6 @@ public struct ServiceOffer: Sendable, Equatable {
     public var controlRequestsPerMemberPerMinute: Int64
     public var newAppendsPerMemberPerDay: Int64
     public var maxLiveCircles: Int64
-    public var maxLifetimeCircleIDs: Int64
 
     /// The authority (`host[:port]`) of the https origin the clients pin.
     public var authority: String
@@ -24,6 +25,10 @@ public struct ServiceOffer: Sendable, Equatable {
 
 /// The discovery document and the offer derived from it.
 public struct Capabilities: Sendable {
+    /// The CDA edition this provider implements; the fixture must name it
+    /// exactly (CDA-0001 §3.3: exact edition equality, no fallback).
+    public static let edition = "0.1.0-draft.22"
+
     public var offer: ServiceOffer
     /// The compact discovery answer (`JSON.stringify` of the fixture).
     var discoveryBody: WireJSON
@@ -34,6 +39,14 @@ public struct Capabilities: Sendable {
               root["push"]?.objectValue?["supported"]?.booleanValue == false,
               let limits = root["limits"]?.objectValue, let capacity = root["namespaceCapacity"]?.objectValue
         else { throw ServiceOffer.Invalid(description: "unexpected capabilities fixture") }
+        guard root["version"]?.stringValue == Capabilities.edition else {
+            throw ServiceOffer.Invalid(description: "the capabilities fixture is not edition \(Capabilities.edition)")
+        }
+        // Exactly maxLiveCircles, as validateServiceOffer of the Node provider
+        // takes the namespaceCapacity fields as offer fields.
+        guard capacity.members.map(\.key.string) == ["maxLiveCircles"] else {
+            throw ServiceOffer.Invalid(description: "namespaceCapacity must hold exactly maxLiveCircles")
+        }
         func integer(_ object: JSONObject, _ name: String, _ low: Int64, _ high: Int64 = 9_007_199_254_740_991) throws -> Int64 {
             guard let n = object[name]?.safeInteger, n >= low, n <= high else {
                 throw ServiceOffer.Invalid(description: "invalid offer integer \(name)")
@@ -52,9 +65,10 @@ public struct Capabilities: Sendable {
             controlRequestsPerMemberPerMinute: try integer(limits, "controlRequestsPerMemberPerMinute", 1),
             newAppendsPerMemberPerDay: try integer(limits, "newAppendsPerMemberPerDay", 1),
             maxLiveCircles: try integer(capacity, "maxLiveCircles", 1),
-            maxLifetimeCircleIDs: try integer(capacity, "maxLifetimeCircleIDs", 1),
             authority: authority)
-        guard offer.maxLiveCircles <= offer.maxLifetimeCircleIDs else {
+        // validateServiceOffer: the derived per-Circle bounds stay safe integers.
+        guard 48 * (offer.dataRequestsPerMemberPerMinute + offer.controlRequestsPerMemberPerMinute) <= 9_007_199_254_740_991,
+              8 * offer.newAppendsPerMemberPerDay <= 9_007_199_254_740_991 else {
             throw ServiceOffer.Invalid(description: "invalid derived offer bound")
         }
         discoveryBody = try Capabilities.wire(json)

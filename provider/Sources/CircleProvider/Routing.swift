@@ -24,7 +24,13 @@ struct Route: Sendable {
     var kind: RouteKind
     var method: String
     var target: String
+    /// The Provider-assigned CircleID: from the path on the /v1/circles
+    /// routes; for the formation routes the provider fills it in once the
+    /// FormationID resolves to a current record.
     var circleID: String = ""
+    /// The client FormationID of the three formation routes
+    /// (/v1/formations/{formationID}); empty on every other route.
+    var formationID: String = ""
     var memberID: String?
     var keyID: String?
     var after: UInt64 = 0
@@ -38,9 +44,11 @@ struct Route: Sendable {
 enum Routing {
     private static let table: [(String, [String], RouteKind)] = [
         ("GET", ["v1", "capabilities"], .discovery),
-        ("PUT", ["v1", "circles", ":circleID"], .provision),
-        ("POST", ["v1", "circles", ":circleID", "activation"], .activate),
-        ("POST", ["v1", "circles", ":circleID", "formation-abort"], .abort),
+        // Formation operations are scoped by the client FormationID
+        // (CDA-E04); every other operation by the Provider-assigned CircleID.
+        ("PUT", ["v1", "formations", ":formationID"], .provision),
+        ("POST", ["v1", "formations", ":formationID", "activation"], .activate),
+        ("POST", ["v1", "formations", ":formationID", "formation-abort"], .abort),
         ("GET", ["v1", "circles", ":circleID", "head"], .head),
         ("POST", ["v1", "circles", ":circleID", "messages"], .append),
         ("GET", ["v1", "circles", ":circleID", "messages"], .fetch),
@@ -80,6 +88,7 @@ enum Routing {
                 guard Syntax.isID(s) else { throw .invalid }
                 switch p {
                 case ":circleID": route.circleID = s
+                case ":formationID": route.formationID = s
                 case ":memberID": route.memberID = s
                 case ":keyID": route.keyID = s
                 default: break

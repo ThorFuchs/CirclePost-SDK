@@ -6,6 +6,8 @@ import Synchronization
 /// What a request did, for the provider's metadata event stream: never a
 /// payload, a key or a body.
 struct EventNote: Sendable {
+    /// The Provider-assigned CircleID the request resolved to, if any.
+    var circleID: String?
     var memberID: String?
     var sequence: Int64?
     var payloadBytes: Int?
@@ -22,6 +24,7 @@ struct Engine {
     let offer: ServiceOffer
     let now: Int64
     let keys: ValidatedKeys
+    let generateCircleID: @Sendable () -> String
     var note = EventNote()
 
     static let maxSequence = Int64.max - 1
@@ -30,44 +33,100 @@ struct Engine {
     static let maxLifetimeKeys: Int64 = 64
     static let maxPageRows = 100
     static let maxPageBytes = 524_288
+    /// A CSPRNG collision with a current record is drawn again; repeated
+    /// collisions mean a broken generator, never permission to reuse an ID.
+    static let circleIDAttempts = 4
 
-    init(tx: Tx, offer: ServiceOffer, now: Int64, keys: ValidatedKeys) {
+    init(tx: Tx, offer: ServiceOffer, now: Int64, keys: ValidatedKeys,
+         generateCircleID: @escaping @Sendable () -> String = Engine.randomCircleID) {
         self.tx = tx
         self.offer = offer
         self.now = now
         self.keys = keys
+        self.generateCircleID = generateCircleID
+    }
+
+    /// A Provider-assigned CircleID (CDA-FP-001 §6.1): 16 octets from a
+    /// CSPRNG, canonical unpadded base64url, not derived from any request field.
+    static func randomCircleID() -> String {
+        SymmetricKey(size: .bits128).withUnsafeBytes { Base64.url(Array($0)) }
     }
 
     // MARK: - Namespace
 
+    /// A current namespace record: FormationID -> CircleID and its phase.
+    struct Record {
+        var formationID: String
+        var circleID: String
+        var phase: String
+
+        init(_ r: SQLiteRow) throws {
+            formationID = try r.text("formation_id")
+            circleID = try r.text("circle_id")
+            phase = try r.text("phase")
+            guard Syntax.isID(formationID), Syntax.isID(circleID), phase == "reserved" || phase == "committed" else {
+                throw ProviderFault("invalid namespace record")
+            }
+        }
+    }
+
+    private func record(formationID: String) throws -> Record? {
+        try tx.row("SELECT * FROM circle_records WHERE formation_id=?", [.text(formationID)]).map(Record.init)
+    }
+
+    private func record(circleID: String) throws -> Record? {
+        try tx.row("SELECT * FROM circle_records WHERE circle_id=?", [.text(circleID)]).map(Record.init)
+    }
+
+    /// The namespace lookup of the Node provider: formation routes resolve
+    /// their FormationID, every other route its CircleID, to a current record.
     mutating func run(_ request: ProviderRequest, route: Route) throws -> ProviderResponse {
-        let phase = try tx.row("SELECT phase FROM custody WHERE circle_id=?", [.text(route.circleID)])?.text("phase")
-        switch phase {
-        case "committed": return try existing(request, route: route)
+        let found = route.kind.isFormation ? try record(formationID: route.formationID)
+                                           : try record(circleID: route.circleID)
+        switch found?.phase {
+        case "committed":
+            // From here on the route carries the Provider-assigned CircleID,
+            // which scopes keys, nonces and every Circle row.
+            var resolved = route
+            resolved.circleID = found!.circleID
+            note.circleID = found!.circleID
+            return try existing(request, route: resolved)
         case nil where route.kind == .provision: return try firstProvision(request, route: route)
-        // No key can be resolved for a Circle that was never provisioned here.
+        // No key can be resolved for a formation or Circle without a current record.
         case nil: throw Denial.failed
         default: throw Denial.unavailable
         }
     }
 
-    /// A first PUT for a never-provisioned CircleID: verified with the
-    /// creator key the body names, then validated and created in full.
+    /// A first PUT for a FormationID without a current record: verified
+    /// with the creator key the body names, validated, admitted within the
+    /// live ceiling, and created in full with a fresh Provider-generated
+    /// CircleID. The record is reserved and committed in this one
+    /// transaction, so no uncertain reservation can survive a fault.
     private mutating func firstProvision(_ request: ProviderRequest, route: Route) throws -> ProviderResponse {
         let signed = try Authentication.inspect(request, route: route, offer: offer)
-        guard let key = Formation.submittedCreatorKey(signed.body, origin: offer.origin, circleID: route.circleID,
+        guard let key = Formation.submittedCreatorKey(signed.body, origin: offer.origin, formationID: route.formationID,
                                                       memberID: signed.memberID, keyID: signed.keyID),
               keys.isValid(key), signed.verify(publicKey: key) else { throw Denial.failed }
         note.memberID = signed.memberID
         guard signed.validTime(now) else { throw Denial.signatureExpired }
         let d = try Formation.validateProvisionBody(signed.body)
-        try Formation.checkFirstProvision(d, origin: offer.origin, circleID: route.circleID,
+        try Formation.checkFirstProvision(d, origin: offer.origin, formationID: route.formationID,
                                           memberID: signed.memberID, keyID: signed.keyID, now: now)
-        let lifetime = try tx.count("SELECT count(*) AS n FROM custody")
-        let live = try tx.count("SELECT count(*) AS n FROM custody WHERE phase<>'retired'")
-        guard live < offer.maxLiveCircles, lifetime < offer.maxLifetimeCircleIDs else { throw Denial.unavailable }
-        let c = SQLiteValue.text(d.circleID)
-        try tx.exec("INSERT INTO custody(circle_id,phase) VALUES (?,'committed')", [c])
+        let live = try tx.count("SELECT count(*) AS n FROM circle_records")
+        guard live < offer.maxLiveCircles else { throw Denial.unavailable }
+        var circleID: String?
+        for _ in 0..<Engine.circleIDAttempts where circleID == nil {
+            let candidate = generateCircleID()
+            guard Syntax.isID(candidate) else { throw ProviderFault("invalid generated CircleID") }
+            if try candidate == d.formationID || record(circleID: candidate) != nil { continue }
+            circleID = candidate
+        }
+        guard let circleID else { throw ProviderFault("the CircleID generator keeps colliding with current records") }
+        note.circleID = circleID
+        let c = SQLiteValue.text(circleID)
+        try tx.exec("INSERT INTO circle_records(formation_id,circle_id,phase) VALUES (?,?,'reserved')",
+                    [.text(d.formationID), c])
         try tx.exec("""
             INSERT INTO circles(circle_id,circle_state,formation_id,formation_profile,creator_member_id,
               formation_issued_at,formation_expires_at,formation_outcome,formation_context_commitment,
@@ -92,7 +151,9 @@ struct Engine {
         try tx.exec("""
             INSERT INTO request_nonces(circle_id,member_id,key_id,nonce,expires_at,consumed_at) VALUES (?,?,?,?,?,?)
             """, [c, .text(signed.memberID), .text(signed.keyID), .text(signed.nonce), .integer(signed.expiresAt), .integer(now)])
-        return try formationResponse(try meta(d.circleID), status: 201)
+        try tx.exec("UPDATE circle_records SET phase='committed' WHERE formation_id=? AND circle_id=? AND phase='reserved'",
+                    [.text(d.formationID), c])
+        return try formationResponse(try meta(circleID), status: 201)
     }
 
     // MARK: - Existing Circle
@@ -696,6 +757,69 @@ struct Engine {
         try tx.exec("UPDATE circles SET circle_state='active',formation_outcome='activated' WHERE circle_id=? AND circle_state='pending'", [c])
         return try formationResponse(try meta(m.circleID), status: 200)
     }
+}
+
+extension Engine {
+    // MARK: - Retirement
+
+    /// Private maintenance, never reachable over HTTP: logical retirement of
+    /// a terminal Circle (CDA-RT-001) once every proof, receipt and retention
+    /// window has ended, as `retireCommittedCircle` and
+    /// `NamespaceAdmission.retire` of the Node provider. All rows of the
+    /// Circle and its namespace record are deleted: no tombstone remains,
+    /// the live slot is released, and the CircleID is absent from then on
+    /// (never reissued or revived; a later provision of the same FormationID
+    /// creates an unrelated Circle with a new CircleID).
+    mutating func retire(_ circleID: String) throws -> RetirementOutcome {
+        guard Syntax.isID(circleID) else { throw ProviderFault("invalid CircleID") }
+        guard let current = try record(circleID: circleID) else { return .retired }
+        guard current.phase == "committed" else { return .deferred("uncertain-reservation") }
+        var m = try meta(circleID)
+        guard m.formationID == current.formationID else { throw ProviderFault("retirement record mismatch") }
+        if m.state == "active" { return .deferred("active") }
+        if m.state == "pending" {
+            if now < m.formationExpiresAt { return .deferred("pending") }
+            m = try terminatePending(m, outcome: "expired", aborter: nil)
+        }
+        guard m.state == "closed" else { throw ProviderFault("retirement requires a terminal Circle") }
+        let c = SQLiteValue.text(circleID)
+        if m.outcome == "activated" {
+            guard let closedAt = m.closedAt else { throw ProviderFault("closed Circle without closedAt") }
+            if now < closedAt + offer.retentionSeconds { return .deferred("ordinary-access") }
+            for row in try tx.rows("SELECT receipt_expires_at FROM leave_receipts WHERE circle_id=?", [c])
+            where now < (try row.int("receipt_expires_at")) {
+                return .deferred("leave-receipt")
+            }
+        } else if now <= m.formationExpiresAt + Formation.terminalGrace {
+            // Inclusive historical proof admission; E+300 itself is eligible.
+            return .deferred("formation-grace")
+        }
+        m = try refreshRetention(m)
+        guard m.count == 0, m.bytes == 0, try !tx.exists("SELECT 1 FROM messages WHERE circle_id=?", [c]) else {
+            throw ProviderFault("unexpired payload at retirement")
+        }
+        // Every admitted nonce is retained through expires_at inclusive.
+        try tx.exec("DELETE FROM request_nonces WHERE circle_id=? AND expires_at<?", [c, .integer(now)])
+        if try tx.exists("SELECT 1 FROM request_nonces WHERE circle_id=?", [c]) { return .deferred("nonce-window") }
+        for table in ["leave_receipts", "formation_confirmations", "rotations", "resource_windows", "member_keys",
+                      "members", "circles"] {
+            try tx.exec("DELETE FROM \(table) WHERE circle_id=?", [c])
+        }
+        try tx.exec("DELETE FROM circle_records WHERE circle_id=? AND formation_id=? AND phase='committed'",
+                    [c, .text(current.formationID)])
+        guard try record(circleID: circleID) == nil else { throw ProviderFault("retirement left a record") }
+        return .retired
+    }
+}
+
+/// The result of a retirement attempt.
+public enum RetirementOutcome: Sendable, Equatable {
+    /// The Circle's rows and its namespace record are gone (or never existed).
+    case retired
+    /// Not yet: a window is still open (`active`, `pending`,
+    /// `ordinary-access`, `leave-receipt`, `formation-grace`,
+    /// `nonce-window`) or the record is an uncertain reservation.
+    case deferred(String)
 }
 
 /// Public keys that passed the strict point and subgroup check, so that each

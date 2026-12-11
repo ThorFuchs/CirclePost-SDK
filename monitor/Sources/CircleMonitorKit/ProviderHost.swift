@@ -59,8 +59,9 @@ public actor ProviderHost {
 
     public init() {}
 
-    /// The frozen F1 discovery fixture (`capabilities-core.json`), the same
-    /// bytes as the CDA repository's and the SDK test fixture.
+    /// The discovery fixture (`capabilities-core.json`) of edition
+    /// 0.1.0-draft.22, the same bytes as the CDA repository's and the SDK
+    /// test fixture.
     public static func bundledCapabilities() -> [UInt8] {
         CapabilitiesFixture.bytes
     }

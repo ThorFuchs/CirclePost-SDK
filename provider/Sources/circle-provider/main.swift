@@ -57,10 +57,18 @@ let directory = argument("dir") ?? {
 }()
 let controlPort = argument("control-port").flatMap { Int($0) }
 
-let capabilities = try Capabilities(fixture: [UInt8](try Data(contentsOf: URL(fileURLWithPath: capabilitiesPath))),
-                                    origin: origin)
 let clock = ProviderClock()
-let provider = try await CircleProvider(capabilities: capabilities, directory: directory, clock: { clock.now })
+let provider: CircleProvider
+do {
+    // The fixture must be edition 0.1.0-draft.22; a store of another schema
+    // version (an earlier edition) is refused, never migrated.
+    let capabilities = try Capabilities(fixture: [UInt8](try Data(contentsOf: URL(fileURLWithPath: capabilitiesPath))),
+                                        origin: origin)
+    provider = try await CircleProvider(capabilities: capabilities, directory: directory, clock: { clock.now })
+} catch {
+    FileHandle.standardError.write(Data("circle-provider: \(error)\n".utf8))
+    exit(1)
+}
 
 /// Prints the start line once every listener is bound.
 actor Startup {
