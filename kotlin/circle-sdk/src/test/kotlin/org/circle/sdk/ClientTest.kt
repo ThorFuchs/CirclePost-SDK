@@ -12,6 +12,7 @@ import org.junit.jupiter.api.assertThrows
 class ClientTest {
     private val origin = ProviderOrigin("https://provider.example")
     private val circle = CircleId.parse("AAECAwQFBgcICQoLDA0ODw")
+    private val formation = FormationId.parse("v9ka8LHbOyB33Xld05-LcQ")
     private val credential = MemberCredential(MemberId.parse("EBESExQVFhcYGRobHB0eHw"), AuthorizationKey.generate())
     private val messageId = MessageId.parse("m1.1796040000.AAAAAAAAAAAAAAAAAAAAAA")
     private val payload = "opaque-mls-private-message".octets()
@@ -44,7 +45,7 @@ class ClientTest {
 
     @Test
     fun incompatibleDiscoveryIsUntrusted() = runBlocking {
-        val old = fixtureText("capabilities-core.json").replace("draft.20", "draft.19")
+        val old = fixtureText("capabilities-core.json").replace("draft.22", "draft.20")
         val e = assertThrows<CdaException.UntrustedResponse> { runBlocking { client(ok(json(200, old))).capabilities() } }
         assertTrue(e.reason.contains("version"), e.reason)
     }
@@ -106,7 +107,7 @@ class ClientTest {
         )) {
             assertThrows<CdaException.InvalidRequest>(label) { runBlocking { c.append(circle, head, messageId, body, credential) } }
         }
-        assertThrows<CdaException.InvalidRequest> { runBlocking { c.provisionCircle(circle, Octets(ByteArray(16_385)), credential) } }
+        assertThrows<CdaException.InvalidRequest> { runBlocking { c.provisionCircle(formation, Octets(ByteArray(16_385)), credential) } }
         assertTrue(transport.sent.isEmpty())
     }
 
@@ -153,6 +154,59 @@ class ClientTest {
         assertEquals(9_007_199_254_740_993uL, c.head(circle, credential, caps.pinnedOffer).head)
         val other = PinnedOffer(10_000, 16_777_216, 60, 12, 120, 86_461)
         assertThrows<CdaException.InconsistentResponse> { runBlocking { c.head(circle, credential, other) } }
+        Unit
+    }
+
+    private fun circleStatus(
+        circleId: String = circle.text,
+        formationId: String = formation.text,
+        state: String = "pending",
+        httpStatus: Int = 201,
+    ) =
+        json(
+            httpStatus,
+            """{"circleID":"$circleId","state":"$state","rosterCommitment":"${"A".repeat(43)}","rosterSize":2,""" +
+                """"confirmationsReceived":${if (state == "active") 2 else 0},"formationID":"$formationId",""" +
+                """"expiresAt":1796299200,"formationOutcome":"${if (state == "active") "activated" else "pending"}"}""",
+        )
+
+    /** E04: provision under the FormationID; the answer carries the Provider-assigned CircleID. */
+    @Test
+    fun provisionUsesTheFormationRouteAndReturnsTheAssignedCircleId() = runBlocking {
+        val body = fixture("circle-provision.jcs.json")
+        val transport = ok(circleStatus())
+        val result = client(transport).provisionCircle(formation, Octets(body), credential)
+        assertEquals(201, result.httpStatus)
+        assertEquals(circle, result.status.circleId)
+        assertEquals(formation, result.status.formationId)
+        val sent = transport.sent.single().first
+        assertEquals("PUT", sent.method)
+        assertEquals("https://provider.example/v1/formations/v9ka8LHbOyB33Xld05-LcQ", sent.targetUri)
+        assertTrue(sent.body!!.toByteArray().contentEquals(body))
+        // Client admission is not implemented: the token field is never sent.
+        assertNull(sent.header("CDA-Admission-Token"))
+        assertTrue(sent.signatureBase.contains("\"@target-uri\": https://provider.example/v1/formations/v9ka8LHbOyB33Xld05-LcQ\n"))
+    }
+
+    @Test
+    fun formationStatusMustMatchTheFormation() = runBlocking {
+        val other = "EBESExQVFhcYGRobHB0eHw"
+        assertThrows<CdaException.InconsistentResponse> {
+            runBlocking { client(ok(circleStatus(formationId = other, httpStatus = 202))).confirmActivation(formation, "{}".octets(), credential) }
+        }
+        // Any CircleID is accepted here; pinning and conflict are the core's decision.
+        val activation = client(ok(circleStatus(circleId = other, httpStatus = 202))).confirmActivation(formation, "{}".octets(), credential)
+        assertEquals(CircleId.parse(other), activation.status.circleId)
+        val abort = ok(circleStatus(httpStatus = 200))
+        client(abort).abortFormation(formation, "{}".octets(), credential)
+        assertEquals("https://provider.example/v1/formations/v9ka8LHbOyB33Xld05-LcQ/formation-abort", abort.sent.single().first.targetUri)
+    }
+
+    @Test
+    fun admissionRequiredIsATrustedProblem() = runBlocking {
+        val c = client(ok(problem(403, "cda.admission_required")))
+        val p = assertThrows<CdaException.ProblemResponse> { runBlocking { c.provisionCircle(formation, "{}".octets(), credential) } }
+        assertEquals("cda.admission_required", p.problem.code)
         Unit
     }
 

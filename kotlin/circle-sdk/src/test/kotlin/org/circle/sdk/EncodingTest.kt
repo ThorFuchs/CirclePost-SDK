@@ -79,13 +79,14 @@ class EncodingTest {
     @Test
     fun operationTargets() {
         val c = CircleId.parse("TRjm85alm3_OKH87tozdHg")
+        val f = FormationId.parse("v9ka8LHbOyB33Xld05-LcQ")
         val m = MemberId.parse("mHqOP0UDsBs9coPXk4yuyA")
         val k = KeyId.parse("0bnwbok6fz9vBeKOnjKjXQ")
         val empty = "{}".octets()
         val cases = listOf(
             Triple(CdaOperation.GetCapabilities, "GET", "/v1/capabilities"),
-            Triple(CdaOperation.ProvisionCircle(c, empty), "PUT", "/v1/circles/$c"),
-            Triple(CdaOperation.ConfirmCircleActivation(c, empty), "POST", "/v1/circles/$c/activation"),
+            Triple(CdaOperation.ProvisionCircle(f, empty), "PUT", "/v1/formations/$f"),
+            Triple(CdaOperation.ConfirmCircleActivation(f, empty), "POST", "/v1/formations/$f/activation"),
             Triple(CdaOperation.GetCircleHead(c), "GET", "/v1/circles/$c/head"),
             Triple(CdaOperation.FetchMessages(c, 0uL), "GET", "/v1/circles/$c/messages?after=0"),
             Triple(CdaOperation.FetchMessages(c, 41uL, 100uL), "GET", "/v1/circles/$c/messages?after=41&limit=100"),
@@ -93,7 +94,7 @@ class EncodingTest {
             Triple(CdaOperation.UnregisterPushSubscription(c, k), "DELETE", "/v1/circles/$c/push-subscriptions/$k"),
             Triple(CdaOperation.RegisterAuthorizationKeyRotation(c, m, k, empty), "PUT", "/v1/circles/$c/members/$m/authorization-key-rotations/$k"),
             Triple(CdaOperation.ConfirmAuthorizationKeyRotation(c, m, k), "POST", "/v1/circles/$c/members/$m/authorization-key-rotations/$k/confirm"),
-            Triple(CdaOperation.AbortCircleFormation(c, empty), "POST", "/v1/circles/$c/formation-abort"),
+            Triple(CdaOperation.AbortCircleFormation(f, empty), "POST", "/v1/formations/$f/formation-abort"),
         )
         for ((op, method, target) in cases) {
             assertEquals(method, op.method)

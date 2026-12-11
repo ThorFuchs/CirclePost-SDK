@@ -2,6 +2,10 @@
 // framed log records and ordered receive across the FFI boundary. Port of
 // rust/circle-mls/swift-smoke/Tests/CircleMLSSmokeTests. Local engine evidence
 // only; the protocol behaviour itself is covered by the Rust tests.
+//
+// CDA 0.1.0-draft.22 (E04): the formation and the MLS group are keyed by the
+// client FormationID; ordinary operations address the membership by the
+// Provider-assigned CircleID once it is pinned.
 package org.circle.mls
 
 import org.junit.jupiter.api.Assertions.assertArrayEquals
@@ -17,7 +21,10 @@ import java.nio.file.Path
 import java.util.Base64
 
 private const val ORIGIN = "https://provider.example"
-private const val CIRCLE = "AAECAwQFBgcICQoLDA0ODw"
+private const val FORMATION = "AAECAwQFBgcICQoLDA0ODw"
+
+/** Stands in for the Provider-assigned CircleID ([0x42; 16]). */
+private const val CIRCLE = "QkJCQkJCQkJCQkJCQkJCQg"
 
 private fun b64url(bytes: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
 
@@ -38,15 +45,17 @@ private val creatorKey = AuthorizationKey(memberId(7), hex("d75a980182b10ab7d54b
 private val inviteeKey = AuthorizationKey(memberId(8), hex("3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"))
 
 class CircleMlsSmokeTest {
-    /** Forms a two-member Circle; returns (creator, joiner) results. */
+    /** Forms a two-member Circle and pins [CIRCLE] on both; returns (creator, joiner) results. */
     private fun form(a: CircleMls, b: CircleMls): List<FormationResult> {
-        val ka = a.beginFormation(CIRCLE, memberId(1), ORIGIN)
-        val kb = b.beginFormation(CIRCLE, memberId(2), ORIGIN)
+        val ka = a.beginFormation(FORMATION, memberId(1), ORIGIN)
+        val kb = b.beginFormation(FORMATION, memberId(2), ORIGIN)
         val roster = listOf(RosterEntry(memberId(1), ka), RosterEntry(memberId(2), kb))
         val now = nowSeconds()
-        val kp = b.createKeyPackage(CIRCLE, now - 60uL, now + 3600uL)
-        val created = a.createGroup(CIRCLE, roster, listOf(kp))
-        val joined = b.joinGroup(CIRCLE, roster, requireNotNull(created.welcome))
+        val kp = b.createKeyPackage(FORMATION, now - 60uL, now + 3600uL)
+        val created = a.createGroup(FORMATION, roster, listOf(kp))
+        val joined = b.joinGroup(FORMATION, roster, requireNotNull(created.welcome))
+        a.pinCircleId(FORMATION, CIRCLE)
+        b.pinCircleId(FORMATION, CIRCLE)
         return listOf(created, joined)
     }
 
@@ -66,8 +75,8 @@ class CircleMlsSmokeTest {
                 assertEquals(listOf(1uL, 1uL), results.map { it.epoch })
                 assertArrayEquals(results[0].epochAuthenticator, results[1].epochAuthenticator)
                 assertArrayEquals(
-                    a.readinessExporter(CIRCLE, "ctx".toByteArray()),
-                    b.readinessExporter(CIRCLE, "ctx".toByteArray()),
+                    a.readinessExporter(FORMATION, "ctx".toByteArray()),
+                    b.readinessExporter(FORMATION, "ctx".toByteArray()),
                 )
 
                 val record = a.prepareApplication(CIRCLE, 0uL, messageId(1), "hello".toByteArray(), "intent-1")
@@ -95,7 +104,34 @@ class CircleMlsSmokeTest {
     fun errorsCrossTheBoundary() {
         CircleMls.openInMemory().use { a ->
             assertThrows<CircleMlsException.UnknownCircle> { a.status(CIRCLE) }
-            assertThrows<CircleMlsException.InvalidInput> { a.beginFormation("not-a-circle", memberId(1), ORIGIN) }
+            assertThrows<CircleMlsException.InvalidInput> { a.beginFormation("not-a-formation", memberId(1), ORIGIN) }
+            assertEquals("0.1.0-draft.22", cdaEdition())
+        }
+    }
+
+    /** Ordinary operations need the pinned CircleID; the FormationID is never one (E04). */
+    @Test
+    fun pinningAcrossFfi() {
+        CircleMls.openInMemory().use { a ->
+            a.beginFormation(FORMATION, memberId(1), ORIGIN)
+            assertThrows<CircleMlsException.UnknownCircle> { a.status(CIRCLE) }
+            assertThrows<CircleMlsException.UnknownCircle> { a.status(FORMATION) }
+            assertThrows<CircleMlsException.UnknownCircle> {
+                a.prepareApplication(FORMATION, 0uL, messageId(1), "x".toByteArray(), null)
+            }
+            assertThrows<CircleMlsException> { a.pinCircleId(FORMATION, "not-an-id") }
+            a.pinCircleId(FORMATION, CIRCLE)
+            a.pinCircleId(FORMATION, CIRCLE)
+            assertEquals(Phase.FORMING, a.status(CIRCLE).phase)
+            // One CircleID addresses exactly one local membership.
+            val otherFormation = b64url(ByteArray(16) { 0x55 })
+            a.beginFormation(otherFormation, memberId(1), ORIGIN)
+            assertThrows<CircleMlsException.NotPermitted> { a.pinCircleId(otherFormation, CIRCLE) }
+            // A different CircleID for a pinned membership is a sticky conflict; the first pin wins.
+            val other = b64url(ByteArray(16) { 0x66 })
+            a.pinCircleId(FORMATION, other)
+            assertTrue(requireNotNull(a.status(CIRCLE).blocked).startsWith("circle_conflict"))
+            assertThrows<CircleMlsException.UnknownCircle> { a.status(other) }
         }
     }
 
@@ -174,23 +210,31 @@ class CircleMlsSmokeTest {
                 assertEquals(complete.status.rosterCommitment, done.status.rosterCommitment)
                 assertEquals(2u, done.status.readinessCount)
 
-                val circle = created.circleId
-                assertEquals(1uL, a.status(circle).epoch)
-                assertThrows<CircleMlsException> { a.prepareApplication(circle, 0uL, messageId(1), "x".toByteArray(), null) }
+                // No CircleID before the provider assigns one (E04).
+                assertNull(done.status.circleId)
+                assertThrows<CircleMlsException.UnknownCircle> { a.status(created.formationId) }
                 val activation = a.formationActivation(created.formationId)
                 val body = requireNotNull(activation.provisionBody)
                 assertTrue(body.decodeToString().contains("\"rosterCommitment\":\"${activation.rosterCommitment}\""))
+                assertTrue(body.decodeToString().contains("\"formationID\":\"${created.formationId}\""))
+                assertTrue(!body.decodeToString().contains("circleID"), "the provision body carries no CircleID")
                 // Local activation only through a validated provider answer (§6.2).
                 val provision = a.formationProviderStep(created.formationId, f + 50uL) as ProviderStep.Send
                 assertEquals(ProviderOperation.PROVISION, provision.request.operation)
+                assertEquals(created.formationId, provision.request.formationId)
                 assertArrayEquals(body, provision.request.body)
+                val circle = CIRCLE
                 fun status(state: String, outcome: String, count: ULong) = ProviderCircleStatus(
                     circle, created.formationId, activation.rosterCommitment, 2uL, count, activation.expiresAt, state, outcome,
                 )
-                a.formationProviderOutcome(
+                val provisioned = a.formationProviderOutcome(
                     created.formationId, provision.request.dispatch,
                     ProviderOutcome.Status(201.toUShort(), status("pending", "pending", 0uL)), f + 51uL,
                 )
+                // Pinned from the first validated status; still gated until activation.
+                assertEquals(circle, provisioned.circleId)
+                assertEquals(1uL, a.status(circle).epoch)
+                assertThrows<CircleMlsException> { a.prepareApplication(circle, 0uL, messageId(1), "x".toByteArray(), null) }
                 val confirm = a.formationProviderStep(created.formationId, f + 51uL) as ProviderStep.Send
                 assertEquals(ProviderOperation.ACTIVATE, confirm.request.operation)
                 val activated = a.formationProviderOutcome(

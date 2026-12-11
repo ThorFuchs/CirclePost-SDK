@@ -1,8 +1,12 @@
 package org.circle.sdk
 
-/** The CDA edition this SDK implements (Frozen Baseline F1). */
+/**
+ * The CDA edition this SDK implements: F1 with errata E01–E04 (E04:
+ * provider-assigned CircleIDs, formation routes under `/v1/formations`).
+ * Discovery requires exact equality; there is no fallback.
+ */
 public object CdaEdition {
-    public const val CURRENT: String = "0.1.0-draft.20"
+    public const val CURRENT: String = "0.1.0-draft.22"
     public const val FORMATION_PROFILE: String = "cda-formation-async-v1"
 }
 
@@ -327,8 +331,84 @@ public data class CapabilityLimits(
 public data class PushCapability(val platforms: Set<String>, val modes: Set<String>)
 
 /**
- * Offer pinned for a Circle at first provision (CDA-0001 G.3). Every later
+ * Optional client admission advertisement (CDA-CA-001 §2), validated and
+ * otherwise ignored: this SDK does not obtain admission tokens and never sends
+ * `CDA-Admission-Token`. A provider that requires admission therefore refuses
+ * this SDK's first provision (and, with `activation` in [required], its first
+ * activation) with `403 cda.admission_required`.
+ */
+public data class ClientAdmissionCapability(
+    /** Exactly `["provision"]` or `["provision","activation"]`. */
+    val required: List<String>,
+    val attesters: Set<String>,
+    val issuerKeys: List<IssuerKey>,
+    val maxTokensPerRequest: Long,
+    val tokensPerCredentialPerDay: Long,
+    val requestsPerMinute: Long,
+    val newCirclesPerHour: Long,
+) {
+    /** One advertised RFC 9578 token issuer key (type 2, Blind RSA 2048). */
+    public data class IssuerKey(
+        /** Raw 32-octet SHA-256 of the DER SubjectPublicKeyInfo. */
+        val tokenKeyId: Octets,
+        /** Unpadded base64url DER SubjectPublicKeyInfo, as advertised. */
+        val publicKey: String,
+        val notAfter: Long,
+    )
+
+    public companion object {
+        public const val PROFILE: String = "cda-client-admission-v1"
+        public const val FEATURE: String = "client-admission"
+        private val requiredValues = listOf(listOf("provision"), listOf("provision", "activation"))
+        private val attesterNames = setOf("apple-app-attest", "android-key-attestation", "enrollment-token")
+        private val publicKeyPattern = Regex("[A-Za-z0-9_-]{1,1024}")
+
+        internal fun fromJson(json: JsonValue): ClientAdmissionCapability {
+            val r = WireReader(
+                json, "Capabilities.clientAdmission",
+                setOf("profile", "required", "attesters", "tokenType", "issuerKeys", "issuance", "newCirclesPerHour"),
+            )
+            if (r.string("profile") != PROFILE) throw r.fail("profile")
+            fun strings(key: String): List<String> =
+                ((r.members[key] as? JsonValue.Arr)?.items ?: throw r.fail(key)).map { (it as? JsonValue.Str)?.value ?: throw r.fail(key) }
+            val required = strings("required")
+            if (required !in requiredValues) throw r.fail("required")
+            val attesters = strings("attesters")
+            if (attesters.size !in 1..3 || attesters.toSet().size != attesters.size || !attesterNames.containsAll(attesters)) {
+                throw r.fail("attesters")
+            }
+            if (r.integer("tokenType") != 2L) throw r.fail("tokenType")
+            val keyItems = (r.members["issuerKeys"] as? JsonValue.Arr)?.items
+            if (keyItems == null || keyItems.size !in 1..2) throw r.fail("issuerKeys")
+            val keys = keyItems.map { item ->
+                val k = WireReader(item, "Capabilities.clientAdmission.issuerKeys", setOf("tokenKeyID", "publicKey", "notAfter"))
+                val id = Base64Url.decodeCanonical(k.string("tokenKeyID"), 32) ?: throw k.fail("tokenKeyID")
+                val publicKey = k.string("publicKey")
+                if (!publicKeyPattern.matches(publicKey)) throw k.fail("publicKey")
+                IssuerKey(id, publicKey, k.integer("notAfter", MAX_UNIX_SECOND))
+            }
+            // Ordered by notAfter; distinct key identifiers.
+            for (i in 1 until keys.size) if (keys[i].notAfter < keys[i - 1].notAfter) throw r.fail("issuerKeys")
+            if (keys.map { it.tokenKeyId }.toSet().size != keys.size) throw r.fail("issuerKeys")
+            val issuance = r.obj(
+                "issuance", "Capabilities.clientAdmission.issuance",
+                setOf("maxTokensPerRequest", "tokensPerCredentialPerDay", "requestsPerMinute"),
+            )
+            fun positive(reader: WireReader, key: String): Long = reader.integer(key).also { if (it < 1) throw reader.fail(key) }
+            return ClientAdmissionCapability(
+                required, attesters.toSet(), keys,
+                positive(issuance, "maxTokensPerRequest"), positive(issuance, "tokensPerCredentialPerDay"),
+                positive(issuance, "requestsPerMinute"), positive(r, "newCirclesPerHour"),
+            )
+        }
+    }
+}
+
+/**
+ * Offer pinned for a Circle before first provision (CDA-0001 G.3). Every later
  * discovery for that Circle must match exactly; a mismatch is incompatible.
+ * The client admission `required` and `attesters` are part of the pinned offer
+ * (CDA-CA-001 §2); `null` when the provider does not advertise admission.
  */
 public data class PinnedOffer(
     val maxRetainedMessages: Long,
@@ -337,6 +417,8 @@ public data class PinnedOffer(
     val controlRequestsPerMemberPerMinute: Long,
     val newAppendsPerMemberPerDay: Long,
     val retentionSeconds: Long,
+    val admissionRequired: List<String>? = null,
+    val admissionAttesters: Set<String>? = null,
 )
 
 /**
@@ -348,8 +430,10 @@ public data class Capabilities(
     val supportedOptionalFeatures: Set<String>,
     /** `null` when Push is absent or advertised as unsupported. */
     val push: PushCapability?,
+    /** Namespace ceiling `namespaceCapacity.maxLiveCircles`; not occupancy. */
     val maxLiveCircles: Long,
-    val maxLifetimeCircleIds: Long,
+    /** `null` unless the provider advertises the optional `client-admission` profile. */
+    val clientAdmission: ClientAdmissionCapability? = null,
 ) {
     /**
      * The part of the offer that is durably pinned per Circle before first
@@ -359,6 +443,7 @@ public data class Capabilities(
         get() = PinnedOffer(
             limits.maxRetainedMessages, limits.maxRetainedPayloadBytes, limits.dataRequestsPerMemberPerMinute,
             limits.controlRequestsPerMemberPerMinute, limits.newAppendsPerMemberPerDay, limits.minimumRetentionSeconds,
+            clientAdmission?.required, clientAdmission?.attesters,
         )
 
     public companion object {
@@ -373,7 +458,7 @@ public data class Capabilities(
                 json, "Capabilities",
                 setOf(
                     "protocol", "version", "limits", "retention", "welcomeDelivery", "push", "supportedCoreFeatures",
-                    "supportedOptionalFeatures", "formationProfiles", "namespaceCapacity",
+                    "supportedOptionalFeatures", "formationProfiles", "namespaceCapacity", "clientAdmission",
                 ),
             )
             if (r.string("protocol") != "CDA") throw r.fail("protocol")
@@ -440,27 +525,36 @@ public data class Capabilities(
             // Positive Push requires the optional `push` name; negative/absent forbids it.
             if ((push != null) != ("push" in optional)) throw r.fail("push")
 
-            val ns = r.obj("namespaceCapacity", "Capabilities.namespaceCapacity", setOf("maxLiveCircles", "maxLifetimeCircleIDs"))
+            // draft.22: only the live ceiling; no lifetime CircleID ceiling (E04).
+            val ns = r.obj("namespaceCapacity", "Capabilities.namespaceCapacity", setOf("maxLiveCircles"))
             val live = ns.integer("maxLiveCircles")
-            val lifetime = ns.integer("maxLifetimeCircleIDs")
-            if (live < 1 || live > lifetime) throw ns.fail("maxLiveCircles")
-            return Capabilities(limits, optional, push, live, lifetime)
+            if (live < 1) throw ns.fail("maxLiveCircles")
+
+            // The object is present if and only if the optional feature is advertised (CDA-CA-001 §2).
+            val admission = if (r.has("clientAdmission")) ClientAdmissionCapability.fromJson(r.members.getValue("clientAdmission")) else null
+            if ((admission != null) != (ClientAdmissionCapability.FEATURE in optional)) throw r.fail("clientAdmission")
+            return Capabilities(limits, optional, push, live, admission)
         }
     }
 }
 
 /**
  * Provider view of a Circle's formation state (OpenAPI `CircleStatus`,
- * CDA-FP-001). Returned by provision, activation and formation abort.
+ * CDA-FP-001 §6.4). Returned by provision, activation and formation abort.
  */
 public data class CircleStatus(
+    /**
+     * The Provider-generated CircleID (CDA-FP-001 §6.1). The client pins it
+     * from its first validated status for [formationId]; a different value
+     * later for the same formation is a sticky conflict (decided by the core).
+     */
     val circleId: CircleId,
     val state: State,
     /** Raw 32-octet roster commitment. */
     val rosterCommitment: Octets,
     val rosterSize: Int,
     val confirmationsReceived: Int,
-    val formationId: Identifier16,
+    val formationId: FormationId,
     /** Immutable original finalization deadline E (UTC Unix seconds). */
     val expiresAt: Long,
     val formationOutcome: FormationOutcome,
@@ -487,7 +581,7 @@ public data class CircleStatus(
             if (rosterSize < 2) throw r.fail("rosterSize")
             val confirmations = r.integer("confirmationsReceived", 8).toInt()
             if (confirmations > rosterSize) throw r.fail("confirmationsReceived")
-            val formationId = Identifier16.parse(r.string("formationID"))
+            val formationId = FormationId.parse(r.string("formationID"))
             val expiresAt = r.integer("expiresAt", MAX_UNIX_SECOND)
             val outcome = FormationOutcome.entries.firstOrNull { it.rawValue == r.string("formationOutcome") }
                 ?: throw r.fail("formationOutcome")

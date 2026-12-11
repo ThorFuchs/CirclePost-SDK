@@ -109,7 +109,11 @@ public class Identifier16 private constructor(public val bytes: Octets, public v
     }
 }
 
+/** Provider-generated Circle identifier (CDA-FP-001 §6.1); a client never proposes one. */
 public typealias CircleId = Identifier16
+
+/** Client-generated formation scope (CDA-FP-001 §1): formation routes, MLS group_id. */
+public typealias FormationId = Identifier16
 public typealias MemberId = Identifier16
 public typealias KeyId = Identifier16
 public typealias SignatureNonce = Identifier16

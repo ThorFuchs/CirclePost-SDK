@@ -4,9 +4,11 @@ This is the Kotlin port of the Circle SDK, for the JVM and Android. Its decision
 
 | Module | Package | Contents |
 |---|---|---|
-| `circle-sdk` | `org.circle.sdk` | CDA layer: `Octets`, canonical base64url, identifiers and decimals, the strict JSON parser and JCS, the RFC 9421 Ed25519 `RequestSigner`, the 12 `CdaOperation`s, the generated `WireContract`, `ResponseValidator`, strict models, `CdaClient`, and `OkHttpTransport` (never retries or redirects by itself) |
+| `circle-sdk` | `org.circle.sdk` | CDA layer: `Octets`, canonical base64url, identifiers and decimals, the strict JSON parser and JCS, the RFC 9421 Ed25519 `RequestSigner`, the 12 Core/Push `CdaOperation`s, the generated `WireContract` (13 operations including the optional `issueAdmissionTokens`), `ResponseValidator`, strict models, `CdaClient`, and `OkHttpTransport` (never retries or redirects by itself) |
 | `circle-mls` | `org.circle.mls` | UniFFI Kotlin bindings of `rust/circle-mls` (generated in `rust/circle-mls/bindings/kotlin`), loaded over JNA |
 | `circle-core` | `org.circle.core` | `CircleSession` (Append, paged Pull, exact resend, self-update, Leave, key rotation) and `FormationProviderDriver` |
+
+Edition: CDA `0.1.0-draft.22` (F1 with errata E01–E04), exact equality at discovery. Under E04 the Provider assigns the CircleID: `provisionCircle`, `confirmActivation` and `abortFormation` take the client's `FormationId` and go to `/v1/formations/{formationID}`; every other operation takes the Provider-assigned `CircleId` under `/v1/circles/{circleID}`. The circle-mls core pins the CircleID from its first validated provider status (`FormationStatus.circleId`, `null` before) and treats a different later value as a conflict; open the session with `CircleSession.forFormation`. The optional client admission profile (CDA-CA-001) is only parsed (`Capabilities.clientAdmission`): no tokens are issued or sent.
 
 Toolchain: Gradle 9.9.4 (pinned wrapper with checksum), Kotlin 2.5.0, bytecode for JVM 17. Dependencies: Bouncy Castle `bcprov-jdk18on` 1.87, OkHttp 5.5.1, kotlinx-coroutines 1.11.0, JNA 5.19.1.
 

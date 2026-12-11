@@ -2,7 +2,13 @@
 // schedules (provision, own activation confirmation, provider abort) over the
 // typed CDA client, and hands every answer back to the core unchanged in
 // meaning. All decisions — which request, when, how often, what an answer
-// means, local activation — stay in the core; this driver only transports.
+// means, CircleID pinning, local activation — stay in the core; this driver
+// only transports.
+//
+// CDA 0.1.0-draft.22 (E04): requests go to /v1/formations/{formationID}; the
+// Provider assigns the CircleID and returns it in every CircleStatus. The core
+// pins it from the first validated status and halts on a different later
+// value; read it from FormationStatus.circleId (null until then).
 package org.circle.core
 
 import kotlinx.coroutines.CancellationException
@@ -20,6 +26,7 @@ import org.circle.sdk.CdaClient
 import org.circle.sdk.CdaException
 import org.circle.sdk.CircleId
 import org.circle.sdk.CircleStatusResult
+import org.circle.sdk.FormationId
 import org.circle.sdk.MemberCredential
 import org.circle.sdk.Octets
 import kotlin.coroutines.coroutineContext
@@ -49,8 +56,8 @@ public sealed class FormationProviderException(message: String) : Exception(mess
      */
     public class CredentialMismatch : FormationProviderException("credential mismatch")
 
-    /** The core's request names a CircleID the client cannot address. */
-    public class InvalidCircleId(value: String) : FormationProviderException("invalid CircleID $value")
+    /** The core's request names a FormationID the client cannot address. */
+    public class InvalidFormationId(value: String) : FormationProviderException("invalid FormationID $value")
 }
 
 /**
@@ -101,15 +108,23 @@ public class FormationProviderDriver(
     }
 
     /**
+     * The Provider-assigned CircleID the core has pinned for [formationId], or
+     * `null` before the first validated provider status. Ordinary operations
+     * ([CircleSession]) address the Circle by this value, never by the
+     * FormationID.
+     */
+    public fun pinnedCircleId(formationId: String): CircleId? = engine.formationStatus(formationId).circleId?.let(CircleId::parse)
+
+    /**
      * One request over the CDA client, mapped to the core's outcome type.
      * Throws, without sending, when the request cannot be signed as asked;
      * the core then still counts it as possibly exposed (conservative).
      */
     internal suspend fun send(request: ProviderRequest): ProviderOutcome {
-        val circleId = try {
-            CircleId.parse(request.circleId)
+        val formationId = try {
+            FormationId.parse(request.formationId)
         } catch (_: Exception) {
-            throw FormationProviderException.InvalidCircleId(request.circleId)
+            throw FormationProviderException.InvalidFormationId(request.formationId)
         }
         if (request.memberId != credential.memberId.text || request.keyId != credential.key.keyId.text) {
             throw FormationProviderException.CredentialMismatch()
@@ -117,9 +132,9 @@ public class FormationProviderDriver(
         val body = Octets(request.body)
         return try {
             val result: CircleStatusResult = when (request.operation) {
-                ProviderOperation.PROVISION -> client.provisionCircle(circleId, body, credential)
-                ProviderOperation.ACTIVATE -> client.confirmActivation(circleId, body, credential)
-                ProviderOperation.ABORT -> client.abortFormation(circleId, body, credential)
+                ProviderOperation.PROVISION -> client.provisionCircle(formationId, body, credential)
+                ProviderOperation.ACTIVATE -> client.confirmActivation(formationId, body, credential)
+                ProviderOperation.ABORT -> client.abortFormation(formationId, body, credential)
             }
             ProviderOutcome.Status(result.httpStatus.toUShort(), status(result.status))
         } catch (e: CdaException.ProblemResponse) {
