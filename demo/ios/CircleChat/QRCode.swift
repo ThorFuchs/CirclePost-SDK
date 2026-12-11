@@ -20,6 +20,10 @@ struct QRCodeView: View {
                     .scaledToFit()
                     .frame(maxWidth: 280, maxHeight: 280)
                     .accessibilityLabel("Paarungs-QR-Code")
+                    #if DEBUG
+                    .accessibilityIdentifier("qr")
+                    .accessibilityValue(text)
+                    #endif
             }
             #if DEBUG
             Button {
@@ -61,6 +65,7 @@ struct QRScanner: View {
                 Text("Keine Kamera verfügbar. Nur zur Entwicklung: QR-Text des anderen Geräts einfügen. Das ersetzt nicht das direkte Scannen.")
                     .font(.footnote).foregroundStyle(.orange)
                 TextField("CIR1:…", text: $pasted, axis: .vertical)
+                    .accessibilityIdentifier("qr-text")
                     .textFieldStyle(.roundedBorder)
                     .font(.system(.footnote, design: .monospaced))
                     .lineLimit(3...6)
@@ -68,6 +73,7 @@ struct QRScanner: View {
                     Button("Einfügen") { pasted = UIPasteboard.general.string ?? "" }
                     Spacer()
                     Button("Übernehmen") { onText(pasted.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                        .accessibilityIdentifier("qr-apply")
                         .buttonStyle(.borderedProminent)
                         .disabled(!pasted.hasPrefix("CIR1:"))
                 }

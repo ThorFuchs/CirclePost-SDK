@@ -26,6 +26,13 @@ final class AppModel: ObservableObject {
         do {
             let directory = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
                 .appendingPathComponent("CircleChat", isDirectory: true)
+            #if DEBUG
+            // UI tests start from an empty device (keys of old Circles stay
+            // in the keychain unused).
+            if ProcessInfo.processInfo.arguments.contains("-CircleChatReset") {
+                try? FileManager.default.removeItem(at: directory)
+            }
+            #endif
             let port = UInt16(clamping: loopbackPort)
             let device = try ChatDevice(
                 directory: directory, keys: KeychainAuthorizationKeyStore(service: "org.circle.demo.chat.authorization-key"),

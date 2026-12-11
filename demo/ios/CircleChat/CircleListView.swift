@@ -21,6 +21,8 @@ struct CircleListView: View {
                             Text(record.title).font(.headline)
                             Text(subtitle(record)).font(.subheadline).foregroundStyle(.secondary)
                         }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("circle-row")
                     }
                 }
             }
@@ -36,7 +38,9 @@ struct CircleListView: View {
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button { showJoin = true } label: { Label("Beitreten", systemImage: "qrcode.viewfinder") }
+                        .accessibilityIdentifier("join")
                     Button { showNew = true } label: { Label("Neu", systemImage: "plus") }
+                        .accessibilityIdentifier("new")
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -73,10 +77,10 @@ struct NewCircleView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Du") { TextField("Dein Name im Circle", text: $ownLabel) }
+                Section("Du") { TextField("Dein Name im Circle", text: $ownLabel).accessibilityIdentifier("own-label") }
                 Section {
                     ForEach(others.indices, id: \.self) { i in
-                        TextField("Person \(i + 1)", text: $others[i])
+                        TextField("Person \(i + 1)", text: $others[i]).accessibilityIdentifier("other-\(i)")
                     }
                     if others.count < 7 {
                         Button("Person hinzufügen") { others.append("") }

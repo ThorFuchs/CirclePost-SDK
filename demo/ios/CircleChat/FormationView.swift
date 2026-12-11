@@ -18,6 +18,7 @@ struct FormationView: View {
             if let status, let record {
                 Section {
                     Label(status.stage.title, systemImage: status.stopped == nil ? "hourglass" : "xmark.octagon")
+                        .accessibilityIdentifier("stage")
                     if let stopped = status.stopped { Text("Gestoppt: \(stopped)").foregroundStyle(.red) }
                     if let note = model.activation[formationID] { Text(note).foregroundStyle(.secondary) }
                     if status.memberCount > 0 {
@@ -35,7 +36,7 @@ struct FormationView: View {
                             }
                             Spacer()
                             if record.creator, !slot.own, slot.state != .bound, status.stopped == nil {
-                                Button("Paaren") { pairing = slot }.buttonStyle(.bordered)
+                                Button("Paaren") { pairing = slot }.buttonStyle(.bordered).accessibilityIdentifier("pair")
                             }
                         }
                     }
@@ -49,12 +50,12 @@ struct FormationView: View {
                     Section {
                         if record.creator && status.stage == .allBound {
                             Button("Circle starten") { Task { await model.finalize(record) } }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.borderedProminent).accessibilityIdentifier("start")
                         }
                         if !record.creator && status.stage == .awaitingConsent {
                             Text("Die gegenseitige Prüfung mit \(creatorLabel(status)) ist abgeschlossen. Möchtest du diesem Circle beitreten?")
                             Button("Beitreten") { Task { await model.consent(record) } }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.borderedProminent).accessibilityIdentifier("consent")
                         }
                         if status.stage != .activated {
                             Button("Abbrechen", role: .destructive) { confirmCancel = true }
@@ -106,7 +107,7 @@ struct PairSlotView: View {
                         Text("1. \(slot.displayLabel) scannt diesen Code mit „Beitreten“.").multilineTextAlignment(.center)
                         if let q1 { QRCodeView(text: q1) } else { ProgressView() }
                         Button("2. Antwort-Code von \(slot.displayLabel) scannen") { scanning = true }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.borderedProminent).accessibilityIdentifier("scan-response")
                     } else {
                         Text("Scanne jetzt den Code auf dem Gerät von \(slot.displayLabel).").multilineTextAlignment(.center)
                         QRScanner { text in
@@ -142,7 +143,7 @@ struct JoinView: View {
                         let stage = model.statuses[joined.record.formationID]?.stage
                         Text(stage?.title ?? "").font(.footnote).foregroundStyle(.secondary)
                         if stage == .awaitingConsent {
-                            Button("Weiter zur Bestätigung") { dismiss() }.buttonStyle(.borderedProminent)
+                            Button("Weiter zur Bestätigung") { dismiss() }.buttonStyle(.borderedProminent).accessibilityIdentifier("continue")
                         }
                     } else {
                         Text("Scanne den QR-Code auf dem Gerät der Person, die dich einlädt.").multilineTextAlignment(.center)
