@@ -10,7 +10,10 @@ public struct ProviderOverview: Sendable, Equatable {
 
 public struct CircleOverview: Sendable, Equatable, Identifiable {
     public var id: String { circleID }
+    /// The Provider-assigned CircleID.
     public var circleID: String
+    /// The client FormationID the Circle was provisioned under.
+    public var formationID: String
     /// `pending`, `active` or `closed`.
     public var state: String
     /// `pending`, `activated`, `aborted` or `expired`.
@@ -53,7 +56,7 @@ extension CircleProvider {
         let rows = try await database.read { (t: SQLiteTransaction) throws(SQLiteError) -> OverviewRows in
             OverviewRows(
                 circles: try t.query("""
-                    SELECT circle_id, circle_state, formation_outcome, creator_member_id, created_at,
+                    SELECT circle_id, formation_id, circle_state, formation_outcome, creator_member_id, created_at,
                            formation_expires_at, head_sequence, retention_floor, retained_message_count,
                            retained_payload_bytes, closed_at, final_head
                     FROM circles ORDER BY created_at DESC, circle_id
@@ -80,7 +83,7 @@ extension CircleProvider {
             let id = try r.text("circle_id")
             creators[id] = try r.text("creator_member_id")
             circles.append(CircleOverview(
-                circleID: id, state: try r.text("circle_state"), formationOutcome: try r.text("formation_outcome"),
+                circleID: id, formationID: try r.text("formation_id"), state: try r.text("circle_state"), formationOutcome: try r.text("formation_outcome"),
                 creatorMemberID: try r.text("creator_member_id"), createdAt: try r.int("created_at"),
                 formationExpiresAt: try r.int("formation_expires_at"), headSequence: try r.int("head_sequence"),
                 retentionFloor: try r.int("retention_floor"), retainedMessages: try r.int("retained_message_count"),

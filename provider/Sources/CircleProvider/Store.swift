@@ -3,19 +3,54 @@ import SQLiteSwift
 /// The provider's SQLite schema: one database for the whole namespace, every
 /// Circle-scoped table keyed by circle_id. The Node provider keeps one file
 /// per Circle plus a namespace file; the rows and their meaning are the same.
+///
+/// Schema version 2 (draft.22, CDA-E04) is a fresh-store schema: the
+/// namespace holds only current records, FormationID -> Provider-generated
+/// CircleID, with no tombstone and no lifetime ledger. A store written by an
+/// earlier version (draft.20, user_version 1) is refused, never migrated.
 enum Store {
     static let fileName = "circle-provider.sqlite"
+    /// The store's `PRAGMA user_version`.
+    static let schemaVersion = 2
 
     static let migrations = [
-        SQLiteMigration(version: 1, name: "cda-local-provider-v1", sql: """
-            CREATE TABLE custody(
-              circle_id TEXT PRIMARY KEY NOT NULL,
-              phase TEXT NOT NULL CHECK(phase IN ('reserved','committed','retired'))
+        // Version 1 was the draft.20 schema (client-chosen CircleIDs and
+        // permanent custody rows). A fresh file passes through this empty
+        // step; a version 1 file never reaches version 2 (see below).
+        SQLiteMigration(version: 1, name: "cda-local-provider-fresh") { (_: SQLiteTransaction) throws(SQLiteError) in },
+        SQLiteMigration(version: 2, name: "cda-local-provider-draft22-e04") { (t: SQLiteTransaction) throws(SQLiteError) in
+            let tables = try t.query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
+            guard tables.isEmpty else {
+                throw SQLiteError.invalidConfiguration(
+                    "the store holds an earlier schema (draft.20); fresh stores only, no migration")
+            }
+            try t.executeScript(schema)
+        },
+    ]
+
+    private static func idCheck(_ c: String) -> String {
+        "length(\(c))=22 AND \(c) NOT GLOB '*[^A-Za-z0-9_-]*' AND substr(\(c),22,1) IN ('A','Q','g','w')"
+    }
+
+    static let schema = """
+            CREATE TABLE circle_records(
+              formation_id TEXT PRIMARY KEY NOT NULL CHECK(\(idCheck("formation_id"))),
+              circle_id TEXT NOT NULL UNIQUE CHECK(\(idCheck("circle_id"))),
+              phase TEXT NOT NULL CHECK(phase IN ('reserved','committed')),
+              CHECK(circle_id <> formation_id)
             ) STRICT;
+            CREATE TRIGGER record_insert_reserved BEFORE INSERT ON circle_records WHEN NEW.phase<>'reserved'
+              BEGIN SELECT RAISE(ABORT,'first record must be reserved'); END;
+            CREATE TRIGGER record_transition BEFORE UPDATE ON circle_records
+              WHEN NEW.formation_id IS NOT OLD.formation_id OR NEW.circle_id IS NOT OLD.circle_id
+                OR NOT (OLD.phase='reserved' AND NEW.phase='committed')
+              BEGIN SELECT RAISE(ABORT,'invalid record transition'); END;
+            CREATE TRIGGER record_delete_committed BEFORE DELETE ON circle_records WHEN OLD.phase<>'committed'
+              BEGIN SELECT RAISE(ABORT,'uncertain reservation cannot be released'); END;
             CREATE TABLE circles(
-              circle_id TEXT PRIMARY KEY NOT NULL REFERENCES custody(circle_id),
+              circle_id TEXT PRIMARY KEY NOT NULL REFERENCES circle_records(circle_id),
               circle_state TEXT NOT NULL CHECK(circle_state IN ('pending','active','closed')),
-              formation_id TEXT NOT NULL,
+              formation_id TEXT NOT NULL UNIQUE,
               formation_profile TEXT NOT NULL,
               creator_member_id TEXT NOT NULL,
               formation_issued_at INTEGER NOT NULL,
@@ -114,8 +149,7 @@ enum Store {
               UNIQUE(circle_id, sender_member_id, message_id)
             ) STRICT;
             CREATE INDEX messages_stored_at ON messages(circle_id, stored_at);
-            """),
-    ]
+            """
 }
 
 /// Row access inside one transaction; a missing or mistyped column is a

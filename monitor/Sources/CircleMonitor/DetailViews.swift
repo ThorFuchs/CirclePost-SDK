@@ -253,7 +253,7 @@ struct SettingsView: View {
             } footer: {
                 Text(model.phase.isRunning
                      ? "Änderungen gelten beim nächsten Start."
-                     : "Der Provider bietet die eingefrorene F1-Basis (capabilities-core.json) an.")
+                     : "Der Provider bietet die Basis der Edition 0.1.0-draft.22 (capabilities-core.json) an.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
