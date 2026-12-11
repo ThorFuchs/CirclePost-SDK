@@ -22,11 +22,16 @@ public enum RequestContent: Sendable, Equatable {
     }
 }
 
-/// The 12 assigned CDA V1 operations (CDA-0001 Appendix A, OpenAPI cda-v1.json).
+/// The 12 core CDA V1 operations (CDA-0001 Appendix A, OpenAPI cda-v1.json).
+/// The three formation operations are addressed by the client-chosen
+/// FormationID (`/v1/formations/{formationID}`); every other protected
+/// operation by the Provider-assigned CircleID (`/v1/circles/{circleID}`).
+/// The optional CDA-CA-001 `issueAdmissionTokens` operation of the wire
+/// contract is not implemented.
 public enum CDAOperation: Sendable, Equatable {
     case getCapabilities
-    case provisionCircle(CircleID, body: Data)
-    case confirmCircleActivation(CircleID, body: Data)
+    case provisionCircle(FormationID, body: Data)
+    case confirmCircleActivation(FormationID, body: Data)
     case getCircleHead(CircleID)
     case appendMessage(CircleID, atHead: UInt64, messageID: MessageID, payload: Data)
     case fetchMessages(CircleID, after: UInt64, limit: UInt64?)
@@ -35,7 +40,7 @@ public enum CDAOperation: Sendable, Equatable {
     case unregisterPushSubscription(CircleID, subscriptionID: Identifier16)
     case registerAuthorizationKeyRotation(CircleID, memberID: MemberID, newKeyID: KeyID, body: Data)
     case confirmAuthorizationKeyRotation(CircleID, memberID: MemberID, newKeyID: KeyID)
-    case abortCircleFormation(CircleID, body: Data)
+    case abortCircleFormation(FormationID, body: Data)
 
     public var method: String {
         switch self {
@@ -82,13 +87,14 @@ public enum CDAOperation: Sendable, Equatable {
 
     public func target() throws -> CanonicalTarget {
         func circle(_ id: CircleID, _ rest: String = "") -> String { "/v1/circles/\(id.text)\(rest)" }
+        func formation(_ id: FormationID, _ rest: String = "") -> String { "/v1/formations/\(id.text)\(rest)" }
         switch self {
         case .getCapabilities:
             return try CanonicalTarget(path: "/v1/capabilities")
         case let .provisionCircle(id, _):
-            return try CanonicalTarget(path: circle(id))
+            return try CanonicalTarget(path: formation(id))
         case let .confirmCircleActivation(id, _):
-            return try CanonicalTarget(path: circle(id, "/activation"))
+            return try CanonicalTarget(path: formation(id, "/activation"))
         case let .getCircleHead(id):
             return try CanonicalTarget(path: circle(id, "/head"))
         case let .appendMessage(id, atHead, _, _):
@@ -109,7 +115,7 @@ public enum CDAOperation: Sendable, Equatable {
         case let .confirmAuthorizationKeyRotation(id, member, key):
             return try CanonicalTarget(path: circle(id, "/members/\(member.text)/authorization-key-rotations/\(key.text)/confirm"))
         case let .abortCircleFormation(id, _):
-            return try CanonicalTarget(path: circle(id, "/formation-abort"))
+            return try CanonicalTarget(path: formation(id, "/formation-abort"))
         }
     }
 

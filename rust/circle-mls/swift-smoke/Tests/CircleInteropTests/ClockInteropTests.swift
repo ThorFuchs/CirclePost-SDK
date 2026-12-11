@@ -18,9 +18,9 @@ final class ClockInteropTests: XCTestCase {
         guard harness.control != nil else { throw XCTSkip("harness started without --control-port") }
         let dir = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
-        let (members, circle) = try harness.formed(2, labels: ["Anna", "Ben"], dir: dir)
+        let members = try harness.formed(2, labels: ["Anna", "Ben"], dir: dir)
         let (a, b) = (members[0], members[1])
-        try await harness.activate(members)
+        let circle = try await harness.activate(members)
         let client = try harness.client
         let sa = try harness.session(a, circle), sb = try harness.session(b, circle)
         let retention = try await client.head(circle, as: a.credential).minimumRetentionSeconds

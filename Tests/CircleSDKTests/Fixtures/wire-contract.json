@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "edition": "0.1.0-draft.20",
+  "edition": "0.1.0-draft.22",
   "sequenceMax": "18446744073709551614",
   "floorCursorMax": "18446744073709551615",
   "maxUTCSecond": 253402300799,
@@ -77,7 +77,7 @@
     {
       "id": "provisionCircle",
       "method": "PUT",
-      "path": "/v1/circles/{circleID}",
+      "path": "/v1/formations/{formationID}",
       "request": {
         "media": "application/json",
         "schema": "CircleProvision"
@@ -115,7 +115,8 @@
           "schema": "Problem",
           "codes": [
             "cda.authorization_key_inactive",
-            "cda.member_not_authorized"
+            "cda.member_not_authorized",
+            "cda.admission_required"
           ]
         },
         "404": {
@@ -195,7 +196,7 @@
     {
       "id": "confirmCircleActivation",
       "method": "POST",
-      "path": "/v1/circles/{circleID}/activation",
+      "path": "/v1/formations/{formationID}/activation",
       "request": {
         "media": "application/json",
         "schema": "ActivationConfirmation"
@@ -233,7 +234,8 @@
           "schema": "Problem",
           "codes": [
             "cda.authorization_key_inactive",
-            "cda.member_not_authorized"
+            "cda.member_not_authorized",
+            "cda.admission_required"
           ]
         },
         "404": {
@@ -1070,7 +1072,7 @@
     {
       "id": "abortCircleFormation",
       "method": "POST",
-      "path": "/v1/circles/{circleID}/formation-abort",
+      "path": "/v1/formations/{formationID}/formation-abort",
       "request": {
         "media": "application/json",
         "schema": "ActivationConfirmation"
@@ -1128,6 +1130,85 @@
             "cda.formation_aborted",
             "cda.formation_expired",
             "cda.circle_closed"
+          ]
+        },
+        "413": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "cda.payload_too_large"
+          ]
+        },
+        "414": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "cda.invalid_request"
+          ]
+        },
+        "415": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "cda.unsupported_media_type"
+          ]
+        },
+        "429": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "cda.rate_limited"
+          ]
+        },
+        "431": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "cda.invalid_request"
+          ]
+        },
+        "503": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "cda.provider_unavailable"
+          ]
+        }
+      }
+    },
+    {
+      "id": "issueAdmissionTokens",
+      "method": "POST",
+      "path": "/v1/admission/tokens",
+      "request": {
+        "media": "application/json",
+        "schema": "AdmissionTokenRequest"
+      },
+      "responses": {
+        "200": {
+          "media": "application/json",
+          "schema": "AdmissionTokenResponse",
+          "codes": []
+        },
+        "400": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "cda.invalid_request"
+          ]
+        },
+        "403": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "cda.admission_rejected"
+          ]
+        },
+        "404": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "cda.resource_not_found"
           ]
         },
         "413": {

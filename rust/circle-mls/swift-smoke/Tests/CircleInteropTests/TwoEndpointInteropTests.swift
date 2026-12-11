@@ -64,7 +64,7 @@ final class TwoEndpointInteropTests: XCTestCase {
     }
 
     /// Pairs, binds and finalizes a two-member formation up to G03, offline.
-    private func formed(dir: URL) throws -> (Endpoint, Endpoint, CircleID) {
+    private func formed(dir: URL) throws -> (Endpoint, Endpoint) {
         let (creatorKey, creatorSigning) = try authorizationKey()
         let (inviteeKey, inviteeSigning) = try authorizationKey()
         let a = try CircleMls.open(path: dir.appendingPathComponent("a.sqlite").path)
@@ -96,9 +96,9 @@ final class TwoEndpointInteropTests: XCTestCase {
             return Endpoint(engine: engine, formationID: fid,
                             credential: MemberCredential(memberID: try MemberID(member), key: signing))
         }
+        XCTAssertNil(created.circleId, "no CircleID before the provider assigns one")
         return (try endpoint(a, created.formationId, creatorSigning),
-                try endpoint(b, scan.status.formationId, inviteeSigning),
-                try CircleID(created.circleId))
+                try endpoint(b, scan.status.formationId, inviteeSigning))
     }
 
     private func driver(_ e: Endpoint, maxWait: UInt64) throws -> FormationProviderDriver {
@@ -117,11 +117,12 @@ final class TwoEndpointInteropTests: XCTestCase {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("cda-s04-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
-        let (a, b, circle) = try formed(dir: dir)
+        let (a, b) = try formed(dir: dir)
 
-        // Discovery: the harness serves the frozen F1 capabilities document.
+        // Discovery: the harness serves the draft.22 capabilities document.
         let capabilities = try await client.capabilities()
         XCTAssertEqual(capabilities.maxLiveCircles, 100)
+        XCTAssertNil(capabilities.clientAdmission)
 
         // Activation (CDA-FP-001 §6): creator provisions and confirms
         // (202 pending), the invitee confirms (200 active), the creator
@@ -136,6 +137,10 @@ final class TwoEndpointInteropTests: XCTestCase {
         guard case let .idle(_, creatorStatus) = creatorRun else { return XCTFail("\(creatorRun)") }
         XCTAssertEqual(creatorStatus.stage, .activated)
         XCTAssertTrue(creatorStatus.keysErased && inviteeStatus.keysErased)
+        // Both pinned the same Provider-assigned CircleID (E04).
+        let circle = try CircleID(XCTUnwrap(creatorStatus.circleId))
+        XCTAssertEqual(inviteeStatus.circleId, circle.text)
+        XCTAssertNotEqual(circle.text, a.formationID)
 
         let sa = try session(a, circle), sb = try session(b, circle)
         let pinned = try await client.head(circle, as: a.credential)
@@ -203,15 +208,28 @@ final class TwoEndpointInteropTests: XCTestCase {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("cda-s04-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
-        let (a, _, circle) = try formed(dir: dir)
-        // Before provisioning nobody can authenticate for the Circle.
+        let (a, _) = try formed(dir: dir)
+        // Before provisioning there is no CircleID; the FormationID addresses
+        // no Circle route.
+        let formationAsCircle = try CircleID(a.formationID)
         do {
-            _ = try await client.head(circle, as: a.credential)
+            _ = try await client.head(formationAsCircle, as: a.credential)
             XCTFail("head before provisioning")
         } catch let CDAError.problem(problem, _) {
             XCTAssertEqual(problem.code, "cda.authentication_failed")
         }
-        _ = try await driver(a, maxWait: 0).run(formationID: a.formationID)
+        let run = try await driver(a, maxWait: 0).run(formationID: a.formationID)
+        let circle: CircleID
+        switch run {
+        case let .deferred(_, status), let .idle(_, status): circle = try CircleID(XCTUnwrap(status.circleId))
+        }
+        // Still not after provisioning: only the assigned CircleID is a Circle route.
+        do {
+            _ = try await client.head(formationAsCircle, as: a.credential)
+            XCTFail("the FormationID served as a CircleID")
+        } catch let CDAError.problem(problem, _) {
+            XCTAssertEqual(problem.status, 401)
+        }
         // A credential that is not on the roster is refused after provisioning.
         let (_, stranger) = try authorizationKey()
         let foreign = MemberCredential(memberID: try MemberID(Data(repeating: 9, count: 16).base64URL), key: stranger)

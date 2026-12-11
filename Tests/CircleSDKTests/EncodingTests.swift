@@ -59,10 +59,12 @@ final class EncodingTests: XCTestCase {
 
     func testOperationTargets() throws {
         let c = try CircleID("TRjm85alm3_OKH87tozdHg"), m = try MemberID("mHqOP0UDsBs9coPXk4yuyA"), k = try KeyID("0bnwbok6fz9vBeKOnjKjXQ")
+        let f = try FormationID("v9ka8LHbOyB33Xld05-LcQ")
         let cases: [(CDAOperation, String, String)] = [
             (.getCapabilities, "GET", "/v1/capabilities"),
-            (.provisionCircle(c, body: Data("{}".utf8)), "PUT", "/v1/circles/\(c)"),
-            (.confirmCircleActivation(c, body: Data("{}".utf8)), "POST", "/v1/circles/\(c)/activation"),
+            // draft.22 (E04): formation routes are addressed by the FormationID.
+            (.provisionCircle(f, body: Data("{}".utf8)), "PUT", "/v1/formations/\(f)"),
+            (.confirmCircleActivation(f, body: Data("{}".utf8)), "POST", "/v1/formations/\(f)/activation"),
             (.getCircleHead(c), "GET", "/v1/circles/\(c)/head"),
             (.fetchMessages(c, after: 0, limit: nil), "GET", "/v1/circles/\(c)/messages?after=0"),
             (.fetchMessages(c, after: 41, limit: 100), "GET", "/v1/circles/\(c)/messages?after=41&limit=100"),
@@ -70,7 +72,7 @@ final class EncodingTests: XCTestCase {
             (.unregisterPushSubscription(c, subscriptionID: k), "DELETE", "/v1/circles/\(c)/push-subscriptions/\(k)"),
             (.registerAuthorizationKeyRotation(c, memberID: m, newKeyID: k, body: Data("{}".utf8)), "PUT", "/v1/circles/\(c)/members/\(m)/authorization-key-rotations/\(k)"),
             (.confirmAuthorizationKeyRotation(c, memberID: m, newKeyID: k), "POST", "/v1/circles/\(c)/members/\(m)/authorization-key-rotations/\(k)/confirm"),
-            (.abortCircleFormation(c, body: Data("{}".utf8)), "POST", "/v1/circles/\(c)/formation-abort"),
+            (.abortCircleFormation(f, body: Data("{}".utf8)), "POST", "/v1/formations/\(f)/formation-abort"),
         ]
         for (op, method, target) in cases {
             XCTAssertEqual(op.method, method)

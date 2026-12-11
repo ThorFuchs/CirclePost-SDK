@@ -13,7 +13,8 @@ final class FormationHubTests: XCTestCase {
         // Every device reached readiness for the same attempt, with the
         // same roster labels, and announces the same rendezvous tag.
         XCTAssertEqual(Set(records.map(\.formationID)).count, 1)
-        XCTAssertEqual(Set(records.map(\.circleID)).count, 1)
+        // No provider has answered yet: no CircleID anywhere (draft.22, E04).
+        XCTAssertEqual(records.map(\.circleID), [nil, nil, nil])
         for (device, record) in zip(mesh.devices, records) {
             let status = try await device.status(record.formationID)
             XCTAssertEqual(status.stage, .readinessComplete)

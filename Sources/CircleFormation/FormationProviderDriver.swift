@@ -2,7 +2,10 @@
 // schedules (provision, own activation confirmation, provider abort) over the
 // typed CDA client, and hands every answer back to the core unchanged in
 // meaning. All decisions — which request, when, how often, what an answer
-// means, local activation — stay in the core; this driver only transports.
+// means, pinning the provider-assigned CircleID, local activation — stay in
+// the core; this driver only transports. Requests go to the formation routes
+// `/v1/formations/{formationID}` (CDA edition 0.1.0-draft.22, erratum E04);
+// the client never sends a CircleID.
 import CircleMLS
 import CircleSDK
 import Foundation
@@ -23,8 +26,8 @@ public enum FormationProviderError: Error, Equatable {
     /// The core asks for a request signed by a member or key other than the
     /// driver's credential (the one bound in this member's acceptance).
     case credentialMismatch
-    /// The core's request names a CircleID the client cannot address.
-    case invalidCircleID(String)
+    /// The core's request names a FormationID the client cannot address.
+    case invalidFormationID(String)
 }
 
 /// Drives one formation's provider interaction (CDA-FP-001 §6.1–6.3).
@@ -89,21 +92,23 @@ public struct FormationProviderDriver: Sendable {
     /// Throws, without sending, when the request cannot be signed as asked;
     /// the core then still counts it as possibly exposed (conservative).
     func send(_ request: ProviderRequest) async throws -> ProviderOutcome {
-        guard let circleID = try? CircleID(request.circleId) else {
-            throw FormationProviderError.invalidCircleID(request.circleId)
+        guard let formationID = try? FormationID(request.formationId) else {
+            throw FormationProviderError.invalidFormationID(request.formationId)
         }
         guard request.memberId == credential.memberID.text, request.keyId == credential.key.keyID.text else {
             throw FormationProviderError.credentialMismatch
         }
         do {
+            // No pinnedCircleID here: the core compares every status with its
+            // pin and halts on a different CircleID itself (sticky conflict).
             let result: CircleStatusResult
             switch request.operation {
             case .provision:
-                result = try await client.provisionCircle(circleID, body: request.body, as: credential)
+                result = try await client.provisionCircle(formationID, body: request.body, as: credential)
             case .activate:
-                result = try await client.confirmActivation(circleID, body: request.body, as: credential)
+                result = try await client.confirmActivation(formationID, body: request.body, as: credential)
             case .abort:
-                result = try await client.abortFormation(circleID, body: request.body, as: credential)
+                result = try await client.abortFormation(formationID, body: request.body, as: credential)
             }
             return .status(httpStatus: UInt16(result.httpStatus), status: Self.status(result.status))
         } catch let CDAError.problem(problem, retryAfter) {

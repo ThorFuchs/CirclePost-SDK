@@ -13,7 +13,7 @@ import XCTest
 extension FormationProviderDriverTests {
     func activated() async throws -> (CircleSession, CircleSession, Device, Device, FakeProvider) {
         let h = UInt64(Date().timeIntervalSince1970) - 7200
-        let (a, b, circle) = try formed(at: h)
+        let (a, b) = try formed(at: h)
         let clock = TestClock(h + 700)
         let provider = FakeProvider()
         _ = try await driver(a, provider, clock, maxWait: 0).run(formationID: a.formationID)
@@ -24,7 +24,11 @@ extension FormationProviderDriverTests {
             XCTAssertEqual(try d.engine.formationStatus(formationId: d.formationID).stage, .activated)
         }
         let client = CDAClient(origin: try ProviderOrigin(origin), transport: provider)
-        let id = try CircleID(circle)
+        // Both members pinned the same Provider-assigned CircleID.
+        let pinned = try [a, b].map { try XCTUnwrap(try $0.engine.formationStatus(formationId: $0.formationID).circleId) }
+        XCTAssertEqual(pinned[0], pinned[1])
+        XCTAssertEqual(pinned[0], provider.circleID(formation: a.formationID))
+        let id = try CircleID(pinned[0])
         return (CircleSession(engine: a.engine, client: client, credential: a.credential, circleID: id),
                 CircleSession(engine: b.engine, client: client, credential: b.credential, circleID: id),
                 a, b, provider)

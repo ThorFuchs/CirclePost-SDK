@@ -46,9 +46,9 @@ case "${1:-build}" in
     shared="$(mktemp -d)"
     echo "shared: $shared"
     cda="${CIRCLE_CHAT_CDA:-$root/../Circle-Delivery-API}"
-    stage="$("$cda/providers/cloudflare/research/s04-local-provider/stage.sh")"
+    stage="$("$cda/providers/cloudflare/local-provider/stage.sh")"
     mkdir -p "$shared/provider"
-    node --no-warnings "$stage/providers/cloudflare/research/s04-local-provider/server.mjs" \
+    node --no-warnings "$stage/providers/cloudflare/local-provider/server.mjs" \
       --origin https://provider.example:8443 --port 8787 --dir "$shared/provider" > "$shared/provider.log" 2>&1 &
     provider=$!
     trap 'kill "$provider" 2>/dev/null; rm -rf "$stage"' EXIT

@@ -12,7 +12,8 @@ import SQLiteSwiftModels
 /// text, so nothing is truncated.
 public struct CircleRow: SQLiteRecord {
     public var id: String
-    public var circleID: String
+    /// The Provider-assigned CircleID once pinned; NULL before.
+    public var circleID: String?
     public var memberID: String
     public var creator: Bool
     public var providerOrigin: String
@@ -23,7 +24,7 @@ public struct CircleRow: SQLiteRecord {
     public var closed: Bool
 
     static let idColumn = SQLiteColumn("id", \CircleRow.id, .text)
-    static let circleColumn = SQLiteColumn("circle_id", \CircleRow.circleID, .text)
+    static let circleColumn = SQLiteColumn("circle_id", \CircleRow.circleID, .optional(.text))
     static let memberColumn = SQLiteColumn("member_id", \CircleRow.memberID, .text)
     static let creatorColumn = SQLiteColumn("creator", \CircleRow.creator, .bool)
     static let originColumn = SQLiteColumn("provider_origin", \CircleRow.providerOrigin, .text)
@@ -52,7 +53,7 @@ public struct CircleRow: SQLiteRecord {
                   activated: r.activated, stopped: r.stopped, closed: r.closed)
     }
 
-    init(id: String, circleID: String, memberID: String, creator: Bool, providerOrigin: String, labelsJSON: String,
+    init(id: String, circleID: String?, memberID: String, creator: Bool, providerOrigin: String, labelsJSON: String,
          createdAt: String, activated: Bool, stopped: String?, closed: Bool) {
         self.id = id; self.circleID = circleID; self.memberID = memberID; self.creator = creator
         self.providerOrigin = providerOrigin; self.labelsJSON = labelsJSON; self.createdAt = createdAt
@@ -163,6 +164,22 @@ public final class SQLiteChatStore: ChatStore {
             CREATE INDEX chat_messages_sequence ON chat_messages (circle_id, sequence);
             """),
         SQLiteModelSchema.migration(version: 2),
+        // CDA draft.22 (E04): the Provider assigns the CircleID at the first
+        // provision, so a record exists before its CircleID is known. SQLite
+        // cannot drop NOT NULL in place: rebuild chat_circles, keeping rows.
+        SQLiteMigration(version: 3, name: "circle_id assigned by the provider", sql: """
+            CREATE TABLE chat_circles_v3 (
+                id TEXT PRIMARY KEY, circle_id TEXT, member_id TEXT NOT NULL,
+                creator INTEGER NOT NULL, provider_origin TEXT NOT NULL, labels_json TEXT NOT NULL,
+                created_at TEXT NOT NULL, activated INTEGER NOT NULL, stopped TEXT, closed INTEGER NOT NULL,
+                revision INTEGER NOT NULL CHECK (revision >= 1), incarnation BLOB NOT NULL);
+            INSERT INTO chat_circles_v3 (id, circle_id, member_id, creator, provider_origin, labels_json, created_at,
+                activated, stopped, closed, revision, incarnation)
+                SELECT id, circle_id, member_id, creator, provider_origin, labels_json, created_at,
+                activated, stopped, closed, revision, incarnation FROM chat_circles;
+            DROP TABLE chat_circles;
+            ALTER TABLE chat_circles_v3 RENAME TO chat_circles;
+            """),
     ]
 
     /// Large enough for a whole chat; results are never truncated.

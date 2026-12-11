@@ -129,26 +129,44 @@ public struct CDAClient: Sendable {
         return try decode(Capabilities.self, try await exchange(op, as: nil), op)
     }
 
-    public func provisionCircle(_ circleID: CircleID, body: Data, as credential: MemberCredential) async throws -> CircleStatusResult {
-        try await circleStatus(.provisionCircle(circleID, body: body), circleID, credential)
+    /// `PUT /v1/formations/{formationID}` (CDA-FP-001 §6.1). The returned
+    /// status carries the Provider-assigned CircleID. With `pinnedCircleID`
+    /// (once the caller has pinned one for this formation), a different
+    /// CircleID is a sticky conflict (`CDAError.circleIDConflict`).
+    public func provisionCircle(
+        _ formationID: FormationID, body: Data, as credential: MemberCredential, pinnedCircleID: CircleID? = nil
+    ) async throws -> CircleStatusResult {
+        try await circleStatus(.provisionCircle(formationID, body: body), formationID, pinnedCircleID, credential)
     }
 
-    public func confirmActivation(_ circleID: CircleID, body: Data, as credential: MemberCredential) async throws -> CircleStatusResult {
-        let result = try await circleStatus(.confirmCircleActivation(circleID, body: body), circleID, credential)
+    /// `POST /v1/formations/{formationID}/activation`. Every activation
+    /// response carries the Provider-assigned CircleID (CDA-0001 §4.3).
+    public func confirmActivation(
+        _ formationID: FormationID, body: Data, as credential: MemberCredential, pinnedCircleID: CircleID? = nil
+    ) async throws -> CircleStatusResult {
+        let result = try await circleStatus(.confirmCircleActivation(formationID, body: body), formationID, pinnedCircleID, credential)
         if result.httpStatus == 202, result.status.state != .pending {
             throw CDAError.inconsistentResponse("202 for a Circle that is not pending")
         }
         return result
     }
 
-    public func abortFormation(_ circleID: CircleID, body: Data, as credential: MemberCredential) async throws -> CircleStatusResult {
-        try await circleStatus(.abortCircleFormation(circleID, body: body), circleID, credential)
+    /// `POST /v1/formations/{formationID}/formation-abort`.
+    public func abortFormation(
+        _ formationID: FormationID, body: Data, as credential: MemberCredential, pinnedCircleID: CircleID? = nil
+    ) async throws -> CircleStatusResult {
+        try await circleStatus(.abortCircleFormation(formationID, body: body), formationID, pinnedCircleID, credential)
     }
 
-    private func circleStatus(_ op: CDAOperation, _ circleID: CircleID, _ credential: MemberCredential) async throws -> CircleStatusResult {
+    private func circleStatus(
+        _ op: CDAOperation, _ formationID: FormationID, _ pinnedCircleID: CircleID?, _ credential: MemberCredential
+    ) async throws -> CircleStatusResult {
         let response = try await exchange(op, as: credential)
         let status = try decode(CircleStatus.self, response, op)
-        guard status.circleID == circleID else { throw CDAError.inconsistentResponse("CircleStatus for another Circle") }
+        guard status.formationID == formationID else { throw CDAError.inconsistentResponse("CircleStatus for another formation") }
+        if let pinnedCircleID, status.circleID != pinnedCircleID {
+            throw CDAError.circleIDConflict(pinned: pinnedCircleID, received: status.circleID)
+        }
         return CircleStatusResult(status: status, httpStatus: response.status)
     }
 

@@ -19,9 +19,9 @@ final class LifecycleInteropTests: XCTestCase {
         let harness = try Harness.fromEnvironment()
         let dir = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
-        let (members, circle) = try harness.formed(3, labels: ["Anna", "Ben", "Cleo"], dir: dir)
+        let members = try harness.formed(3, labels: ["Anna", "Ben", "Cleo"], dir: dir)
         let (a, b, c) = (members[0], members[1], members[2])
-        try await harness.activate(members)
+        let circle = try await harness.activate(members)
         let client = try harness.client
         let sa = try harness.session(a, circle), sb = try harness.session(b, circle)
         var sc = try harness.session(c, circle)
