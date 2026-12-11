@@ -1,0 +1,146 @@
+// CDA-FP-001 §6: carries the provider requests that the circle-mls core
+// schedules (provision, own activation confirmation, provider abort) over the
+// typed CDA client, and hands every answer back to the core unchanged in
+// meaning. All decisions — which request, when, how often, what an answer
+// means, local activation — stay in the core; this driver only transports.
+package org.circle.core
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import org.circle.mls.CircleMls
+import org.circle.mls.FormationStatus
+import org.circle.mls.ProviderCircleStatus
+import org.circle.mls.ProviderOperation
+import org.circle.mls.ProviderOutcome
+import org.circle.mls.ProviderRequest
+import org.circle.mls.ProviderStep
+import org.circle.sdk.Base64Url
+import org.circle.sdk.CdaClient
+import org.circle.sdk.CdaException
+import org.circle.sdk.CircleId
+import org.circle.sdk.CircleStatusResult
+import org.circle.sdk.MemberCredential
+import org.circle.sdk.Octets
+import kotlin.coroutines.coroutineContext
+import org.circle.sdk.CircleStatus as WireCircleStatus
+
+/** How a driver run ended. */
+public sealed class FormationProviderRun {
+    /**
+     * The core has nothing to send: activated, terminal, paused, budget used
+     * up, waiting for G03, stopped, or the deadline passed. [reason] is the
+     * core's own explanation.
+     */
+    public data class Idle(val reason: String, val status: FormationStatus) : FormationProviderRun()
+
+    /**
+     * The next attempt is due at [notBefore] (UTC Unix seconds), later than
+     * the run may wait. Schedule a later run; it never sends early.
+     */
+    public data class Deferred(val notBefore: ULong, val status: FormationStatus) : FormationProviderRun()
+}
+
+/** A request the driver refuses to send. */
+public sealed class FormationProviderException(message: String) : Exception(message) {
+    /**
+     * The core asks for a request signed by a member or key other than the
+     * driver's credential (the one bound in this member's acceptance).
+     */
+    public class CredentialMismatch : FormationProviderException("credential mismatch")
+
+    /** The core's request names a CircleID the client cannot address. */
+    public class InvalidCircleId(value: String) : FormationProviderException("invalid CircleID $value")
+}
+
+/**
+ * Drives one formation's provider interaction (CDA-FP-001 §6.1–6.3).
+ *
+ * The core persists each request's exposure flag and attempt count before it
+ * returns the request, so a crash between `formationProviderStep` and the
+ * network never loses an exposure. A request whose outcome is not known
+ * (transport failure, untrusted or inconsistent response) is reported as
+ * [ProviderOutcome.Unknown]; the core then counts it as exposed and possibly
+ * applied.
+ *
+ * @param maxWait longest single wait the run performs before returning [FormationProviderRun.Deferred].
+ */
+public class FormationProviderDriver(
+    public val engine: CircleMls,
+    public val client: CdaClient,
+    public val credential: MemberCredential,
+    public val maxWait: ULong = 60uL,
+    private val clock: () -> ULong = { (System.currentTimeMillis() / 1000).toULong() },
+    private val sleep: suspend (ULong) -> Unit = { seconds -> delay(seconds.toLong() * 1000) },
+) {
+    /**
+     * Sends due requests until the core is idle or the next attempt lies more
+     * than [maxWait] seconds ahead. Cancellation stops between steps; an
+     * interrupted request is retried only as the core schedules it.
+     */
+    public suspend fun run(formationId: String): FormationProviderRun {
+        while (true) {
+            coroutineContext.ensureActive()
+            when (val step = engine.formationProviderStep(formationId, clock())) {
+                is ProviderStep.Idle -> return FormationProviderRun.Idle(step.reason, engine.formationStatus(formationId))
+                is ProviderStep.Wait -> {
+                    val now = clock()
+                    if (step.notBefore > now) {
+                        if (step.notBefore - now > maxWait) {
+                            return FormationProviderRun.Deferred(step.notBefore, engine.formationStatus(formationId))
+                        }
+                        sleep(step.notBefore - now)
+                    }
+                }
+                is ProviderStep.Send -> {
+                    val outcome = send(step.request)
+                    engine.formationProviderOutcome(formationId, step.request.dispatch, outcome, clock())
+                }
+            }
+        }
+    }
+
+    /**
+     * One request over the CDA client, mapped to the core's outcome type.
+     * Throws, without sending, when the request cannot be signed as asked;
+     * the core then still counts it as possibly exposed (conservative).
+     */
+    internal suspend fun send(request: ProviderRequest): ProviderOutcome {
+        val circleId = try {
+            CircleId.parse(request.circleId)
+        } catch (_: Exception) {
+            throw FormationProviderException.InvalidCircleId(request.circleId)
+        }
+        if (request.memberId != credential.memberId.text || request.keyId != credential.key.keyId.text) {
+            throw FormationProviderException.CredentialMismatch()
+        }
+        val body = Octets(request.body)
+        return try {
+            val result: CircleStatusResult = when (request.operation) {
+                ProviderOperation.PROVISION -> client.provisionCircle(circleId, body, credential)
+                ProviderOperation.ACTIVATE -> client.confirmActivation(circleId, body, credential)
+                ProviderOperation.ABORT -> client.abortFormation(circleId, body, credential)
+            }
+            ProviderOutcome.Status(result.httpStatus.toUShort(), status(result.status))
+        } catch (e: CdaException.ProblemResponse) {
+            ProviderOutcome.Problem(e.problem.status.toUShort(), e.problem.code, e.retryAfterSeconds)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            ProviderOutcome.Unknown(e.toString())
+        }
+    }
+
+    internal companion object {
+        fun status(s: WireCircleStatus): ProviderCircleStatus = ProviderCircleStatus(
+            circleId = s.circleId.text,
+            formationId = s.formationId.text,
+            rosterCommitment = Base64Url.encode(s.rosterCommitment),
+            rosterSize = s.rosterSize.toULong(),
+            confirmationsReceived = s.confirmationsReceived.toULong(),
+            expiresAt = s.expiresAt.toULong(),
+            state = s.state.rawValue,
+            formationOutcome = s.formationOutcome.rawValue,
+        )
+    }
+}

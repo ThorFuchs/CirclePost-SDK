@@ -1,0 +1,50 @@
+# Circle Kotlin SDK
+
+This is the Kotlin port of the Circle SDK, for the JVM and Android. Its decisions and evidence are in [SDK-D10](../docs/decisions/SDK-D10-s12-kotlin-sdk.md). It makes no conformance claim.
+
+| Module | Package | Contents |
+|---|---|---|
+| `circle-sdk` | `org.circle.sdk` | CDA layer: `Octets`, canonical base64url, identifiers and decimals, the strict JSON parser and JCS, the RFC 9421 Ed25519 `RequestSigner`, the 12 `CdaOperation`s, the generated `WireContract`, `ResponseValidator`, strict models, `CdaClient`, and `OkHttpTransport` (never retries or redirects by itself) |
+| `circle-mls` | `org.circle.mls` | UniFFI Kotlin bindings of `rust/circle-mls` (generated in `rust/circle-mls/bindings/kotlin`), loaded over JNA |
+| `circle-core` | `org.circle.core` | `CircleSession` (Append, paged Pull, exact resend, self-update, Leave, key rotation) and `FormationProviderDriver` |
+
+Toolchain: Gradle 9.9.4 (pinned wrapper with checksum), Kotlin 2.5.0, bytecode for JVM 17. Dependencies: Bouncy Castle `bcprov-jdk18on` 1.87, OkHttp 5.5.1, kotlinx-coroutines 1.11.0, JNA 5.19.1.
+
+## Test
+
+```bash
+cargo build --lib --manifest-path rust/circle-mls/Cargo.toml
+```
+
+```bash
+kotlin/gradlew --project-dir kotlin test
+```
+
+- The `circle-mls` and `circle-core` tests load `libcircle_mls` from `rust/circle-mls/target/debug`. Set `CIRCLE_MLS_LIB_DIR` to load it from another directory.
+- The `circle-sdk` tests read the specification fixtures from `Tests/CircleSDKTests/Fixtures`, the same files as the Swift tests.
+
+Interop against a local provider, with one provider per test:
+
+```bash
+CIRCLE_INTEROP_CLIENT=kotlin scripts/circle-s04-interop.sh ../Circle-Delivery-API
+```
+
+The provider defaults to the Node harness. Set `CIRCLE_INTEROP_PROVIDER=swift` to use the Swift provider instead.
+
+## Regenerate
+
+```bash
+scripts/circle-mls-bindings.sh
+```
+
+```bash
+python3 scripts/generate-wire-contract.py <path/to/wire-contract.json>
+```
+
+Both scripts write the Swift and the Kotlin files together. CI fails if the committed bindings drift, and the Swift and Kotlin tests both compare the wire contract with the fixture.
+
+## Not yet
+
+- Android: `jniLibs`, an Android key store, and a device or emulator run. These come in S14.
+- The `CircleMember` and `CircleStorage` facade.
+- The clock and gap-closing interop tests.

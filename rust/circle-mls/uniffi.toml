@@ -1,0 +1,6 @@
+# UniFFI binding options (library mode reads this file from the crate root).
+# Swift keeps the defaults; Kotlin gets the SDK's package and loads the
+# `circle_mls` shared library through JNA.
+[bindings.kotlin]
+package_name = "org.circle.mls"
+cdylib_name = "circle_mls"

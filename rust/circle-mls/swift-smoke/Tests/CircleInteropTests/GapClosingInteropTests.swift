@@ -143,7 +143,12 @@ final class GapClosingInteropTests: XCTestCase {
             circleId: circle.text, atHead: 0, messageId: try MessageID(issuedAt: harness.clock.now).text,
             plaintext: Data("nach der Pause".utf8), intentRef: "a-limited")
         let deferred = try await sa.resumePending()
-        XCTAssertEqual(deferred, .pending(messageID: record.messageId, reason: "cda.rate_limited", retryAfter: wait))
+        // Retry-After counts down in whole seconds, so a second boundary may
+        // fall between the two refusals: one second less is the same window.
+        guard case let .pending(messageID, reason, after)? = deferred else { return XCTFail("\(String(describing: deferred))") }
+        XCTAssertEqual(messageID, record.messageId)
+        XCTAssertEqual(reason, "cda.rate_limited")
+        XCTAssertTrue(after == wait || after == wait - 1, "Retry-After \(String(describing: after)) after \(wait)")
 
         // The control lane is separate: a rotation registers meanwhile.
         let key = CircleSDK.AuthorizationKey.generate()

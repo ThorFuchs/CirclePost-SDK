@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Generates the circle-mls Swift bindings (UniFFI, library mode) into
-# rust/circle-mls/bindings/swift, or with --check verifies that the committed
-# bindings match the current Rust interface. Requires a prior `cargo build`.
+# Generates the circle-mls UniFFI bindings (library mode) into
+# rust/circle-mls/bindings/swift and rust/circle-mls/bindings/kotlin, or with
+# --check verifies that the committed bindings match the current Rust
+# interface. Requires a prior `cargo build`.
 set -euo pipefail
 
 crate="$(cd "$(dirname "$0")/../rust/circle-mls" && pwd)"
@@ -12,18 +13,21 @@ case "$(uname -s)" in
 esac
 test -f "$lib" || { echo "missing $lib: run cargo build first" >&2; exit 1; }
 
-generate() {
-  # uniffi-bindgen reads cargo metadata from the working directory.
+generate() { # <language> <out-dir>
+  # uniffi-bindgen reads cargo metadata (and uniffi.toml) from the working directory.
   (cd "$crate" && cargo run --quiet --locked --manifest-path "$crate/Cargo.toml" --bin uniffi-bindgen -- \
-    generate --no-format --library "$lib" --language swift --out-dir "$1")
+    generate --no-format --library "$lib" --language "$1" --out-dir "$2")
 }
 
 if [ "${1:-}" = "--check" ]; then
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
-  generate "$tmp"
-  diff -ru -x "._*" "$crate/bindings/swift" "$tmp"
+  generate swift "$tmp/swift"
+  generate kotlin "$tmp/kotlin"
+  diff -ru -x "._*" "$crate/bindings/swift" "$tmp/swift"
+  diff -ru -x "._*" "$crate/bindings/kotlin" "$tmp/kotlin"
   echo "bindings up to date"
 else
-  generate "$crate/bindings/swift"
+  generate swift "$crate/bindings/swift"
+  generate kotlin "$crate/bindings/kotlin"
 fi

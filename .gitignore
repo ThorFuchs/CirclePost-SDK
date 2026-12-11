@@ -69,3 +69,8 @@ target/
 
 # AppleDouble metadata files that macOS writes on exFAT/FAT volumes
 ._*
+
+# Gradle (kotlin/)
+.gradle/
+/kotlin/**/build/
+/kotlin/.kotlin/
