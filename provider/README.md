@@ -16,7 +16,7 @@ stays the reference: where the two differ, the Node harness is right.
 
 | Target | Content |
 |---|---|
-| `CircleProvider` | HTTP-framework-free core: routing (`classifyRawTarget`), the request proof profile (RFC 9421 Ed25519, RFC 9530 digest, nonce, proof time), the formation descriptor and its commitments (RFC 8785 through Swift-JSON), strict Ed25519 key validation, the Core/Pull operations and the SQLite store. `CircleProvider.handle(_:)` takes one raw request and answers it. `events` streams metadata about every answered request (Circle, operation, member, status, sequence, payload size), never contents. |
+| `CircleProvider` | HTTP-framework-free core: routing (`classifyRawTarget`), the request proof profile (RFC 9421 Ed25519, RFC 9530 digest, nonce, proof time), the formation descriptor and its commitments (RFC 8785 through Swift-JSON), strict Ed25519 key validation, the Core/Pull operations and the SQLite store. `CircleProvider.handle(_:)` takes one raw request and answers it. `events` streams metadata about every answered request (Circle, operation, member, status, sequence, payload size), and `overview()` reads the Circles and their members (state, head, counters, active key ID); never contents, keys or commitments. The Circle Monitor app ([`monitor/`](../monitor/README.md)) shows both. |
 | `CircleProviderServer` | Hummingbird adapter in front of the core: plain HTTP/1.1 that stands in for a TLS edge whose verifier view is the configured origin, as the Node listener does. Also the loopback test control listener. |
 | `circle-provider` | Command line, compatible with `server.mjs` |
 | `CircleProviderTests` | Ed25519 edge cases and agreement with noble-curves, routing, strict JSON, in-process flows |
