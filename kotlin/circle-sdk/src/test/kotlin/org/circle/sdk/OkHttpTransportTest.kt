@@ -90,7 +90,7 @@ class OkHttpTransportTest {
     fun signedJsonBodyKeepsItsExactContentType() = runBlocking {
         val base = serve { respond(it, 204, listOf("Cache-Control" to "no-store")) }
         val signed = RequestSigner().sign(
-            CdaOperation.ProvisionCircle(CircleId.random(), "{}".octets()), ProviderOrigin("https://provider.example"),
+            CdaOperation.ProvisionCircle(FormationId.random(), "{}".octets()), ProviderOrigin("https://provider.example"),
             MemberId.random(), AuthorizationKey.generate(), now = 1_796_040_000,
         )
         transport.send(signed.copy(targetUri = base + "/x"), 16_384)

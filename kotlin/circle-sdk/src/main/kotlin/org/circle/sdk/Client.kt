@@ -211,24 +211,34 @@ public class CdaClient(
         return decode(Capabilities::fromJson, exchange(op, null), op)
     }
 
-    public suspend fun provisionCircle(circleId: CircleId, body: Octets, credential: MemberCredential): CircleStatusResult =
-        circleStatus(CdaOperation.ProvisionCircle(circleId, body), circleId, credential)
+    /**
+     * `PUT /v1/formations/{formationID}`: provisions the pending Circle with
+     * the exact nine-field JCS [body] (CDA-FP-001 §6.1; no CircleID). The
+     * answer carries the Provider-assigned CircleID. This client neither pins
+     * nor compares it: the caller (the circle-mls core, via
+     * `FormationProviderDriver`) pins it and treats a different later value
+     * for the same formation as a conflict. Never sends `CDA-Admission-Token`.
+     */
+    public suspend fun provisionCircle(formationId: FormationId, body: Octets, credential: MemberCredential): CircleStatusResult =
+        circleStatus(CdaOperation.ProvisionCircle(formationId, body), formationId, credential)
 
-    public suspend fun confirmActivation(circleId: CircleId, body: Octets, credential: MemberCredential): CircleStatusResult {
-        val result = circleStatus(CdaOperation.ConfirmCircleActivation(circleId, body), circleId, credential)
+    /** `POST /v1/formations/{formationID}/activation`; 202 while pending, 200 once active or replayed. */
+    public suspend fun confirmActivation(formationId: FormationId, body: Octets, credential: MemberCredential): CircleStatusResult {
+        val result = circleStatus(CdaOperation.ConfirmCircleActivation(formationId, body), formationId, credential)
         if (result.httpStatus == 202 && result.status.state != CircleStatus.State.PENDING) {
             throw CdaException.InconsistentResponse("202 for a Circle that is not pending")
         }
         return result
     }
 
-    public suspend fun abortFormation(circleId: CircleId, body: Octets, credential: MemberCredential): CircleStatusResult =
-        circleStatus(CdaOperation.AbortCircleFormation(circleId, body), circleId, credential)
+    /** `POST /v1/formations/{formationID}/formation-abort`. */
+    public suspend fun abortFormation(formationId: FormationId, body: Octets, credential: MemberCredential): CircleStatusResult =
+        circleStatus(CdaOperation.AbortCircleFormation(formationId, body), formationId, credential)
 
-    private suspend fun circleStatus(op: CdaOperation, circleId: CircleId, credential: MemberCredential): CircleStatusResult {
+    private suspend fun circleStatus(op: CdaOperation, formationId: FormationId, credential: MemberCredential): CircleStatusResult {
         val response = exchange(op, credential)
         val status = decode(CircleStatus::fromJson, response, op)
-        if (status.circleId != circleId) throw CdaException.InconsistentResponse("CircleStatus for another Circle")
+        if (status.formationId != formationId) throw CdaException.InconsistentResponse("CircleStatus for another formation")
         return CircleStatusResult(status, response.status)
     }
 

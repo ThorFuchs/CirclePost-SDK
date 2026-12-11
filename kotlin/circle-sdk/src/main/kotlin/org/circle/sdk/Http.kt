@@ -127,11 +127,18 @@ public sealed class RequestContent {
         }
 }
 
-/** The 12 assigned CDA V1 operations (CDA-0001 Appendix A, OpenAPI cda-v1.json). */
+/**
+ * The 12 Core and Push operations of CDA V1 (CDA-0001 Appendix A, OpenAPI
+ * cda-v1.json). The three formation operations are addressed by the
+ * client-chosen FormationID under `/v1/formations/{formationID}`; every other
+ * operation by the Provider-assigned CircleID under `/v1/circles/{circleID}`.
+ * The optional client admission issuance (`issueAdmissionTokens`, CDA-CA-001)
+ * is in [WireContract] but not implemented by this SDK.
+ */
 public sealed class CdaOperation {
     public data object GetCapabilities : CdaOperation()
-    public data class ProvisionCircle(val circleId: CircleId, val body: Octets) : CdaOperation()
-    public data class ConfirmCircleActivation(val circleId: CircleId, val body: Octets) : CdaOperation()
+    public data class ProvisionCircle(val formationId: FormationId, val body: Octets) : CdaOperation()
+    public data class ConfirmCircleActivation(val formationId: FormationId, val body: Octets) : CdaOperation()
     public data class GetCircleHead(val circleId: CircleId) : CdaOperation()
     public data class AppendMessage(
         val circleId: CircleId,
@@ -150,7 +157,7 @@ public sealed class CdaOperation {
         val body: Octets,
     ) : CdaOperation()
     public data class ConfirmAuthorizationKeyRotation(val circleId: CircleId, val memberId: MemberId, val newKeyId: KeyId) : CdaOperation()
-    public data class AbortCircleFormation(val circleId: CircleId, val body: Octets) : CdaOperation()
+    public data class AbortCircleFormation(val formationId: FormationId, val body: Octets) : CdaOperation()
 
     public val method: String
         get() = when (this) {
@@ -190,10 +197,11 @@ public sealed class CdaOperation {
 
     public fun target(): CanonicalTarget {
         fun circle(id: CircleId, rest: String = "") = "/v1/circles/${id.text}$rest"
+        fun formation(id: FormationId, rest: String = "") = "/v1/formations/${id.text}$rest"
         return when (this) {
             GetCapabilities -> CanonicalTarget("/v1/capabilities")
-            is ProvisionCircle -> CanonicalTarget(circle(circleId))
-            is ConfirmCircleActivation -> CanonicalTarget(circle(circleId, "/activation"))
+            is ProvisionCircle -> CanonicalTarget(formation(formationId))
+            is ConfirmCircleActivation -> CanonicalTarget(formation(formationId, "/activation"))
             is GetCircleHead -> CanonicalTarget(circle(circleId, "/head"))
             is AppendMessage -> CanonicalTarget(circle(circleId, "/messages"), "atHead=${CanonicalDecimal.format(atHead)}")
             is FetchMessages -> {
@@ -211,7 +219,7 @@ public sealed class CdaOperation {
                 CanonicalTarget(circle(circleId, "/members/${memberId.text}/authorization-key-rotations/${newKeyId.text}"))
             is ConfirmAuthorizationKeyRotation ->
                 CanonicalTarget(circle(circleId, "/members/${memberId.text}/authorization-key-rotations/${newKeyId.text}/confirm"))
-            is AbortCircleFormation -> CanonicalTarget(circle(circleId, "/formation-abort"))
+            is AbortCircleFormation -> CanonicalTarget(formation(formationId, "/formation-abort"))
         }
     }
 

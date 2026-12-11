@@ -58,6 +58,71 @@ class CapabilitiesTest {
         assertEquals(7_776_000L, caps.pinnedOffer.retentionSeconds)
         assertEquals(60L, caps.pinnedOffer.dataRequestsPerMemberPerMinute)
         assertEquals(100L, caps.maxLiveCircles)
+        assertNull(caps.clientAdmission)
+        assertNull(caps.pinnedOffer.admissionRequired)
+    }
+
+    private val admission = mapOf(
+        "profile" to "cda-client-admission-v1",
+        "required" to listOf("provision"),
+        "attesters" to listOf("apple-app-attest", "enrollment-token"),
+        "tokenType" to 2,
+        "issuerKeys" to listOf(
+            mapOf("tokenKeyID" to "A".repeat(43), "publicKey" to "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA", "notAfter" to 1_767_225_600L),
+        ),
+        "issuance" to mapOf("maxTokensPerRequest" to 8, "tokensPerCredentialPerDay" to 20, "requestsPerMinute" to 600),
+        "newCirclesPerHour" to 1000,
+    )
+
+    private fun withAdmission(change: (MutableMap<String, Any?>) -> Unit = {}) = mutate("capabilities-core.json") {
+        it["supportedOptionalFeatures"] = listOf("client-admission")
+        val a = LinkedHashMap(admission)
+        change(a)
+        it["clientAdmission"] = a
+    }
+
+    /** CDA-CA-001 §2: parsed and validated, then ignored; required and attesters are part of the pinned offer. */
+    @Test
+    @Suppress("UNCHECKED_CAST")
+    fun clientAdmission() {
+        val caps = Capabilities.fromJson(withAdmission())
+        val a = caps.clientAdmission!!
+        assertEquals(listOf("provision"), a.required)
+        assertEquals(setOf("apple-app-attest", "enrollment-token"), a.attesters)
+        assertEquals(1, a.issuerKeys.size)
+        assertEquals(1000L, a.newCirclesPerHour)
+        assertEquals(listOf("provision"), caps.pinnedOffer.admissionRequired)
+        assertEquals(setOf("apple-app-attest", "enrollment-token"), caps.pinnedOffer.admissionAttesters)
+        assertDoesNotThrow { Capabilities.fromJson(withAdmission { it["required"] = listOf("provision", "activation") }) }
+
+        val key2 = mapOf("tokenKeyID" to "B".repeat(42) + "A", "publicKey" to "AQAB", "notAfter" to 1_767_225_599L)
+        val cases: List<Pair<String, (MutableMap<String, Any?>) -> Unit>> = listOf(
+            "profile" to { it["profile"] = "cda-client-admission-v2" },
+            "required order" to { it["required"] = listOf("activation", "provision") },
+            "required activation only" to { it["required"] = listOf("activation") },
+            "attesters empty" to { it["attesters"] = emptyList<String>() },
+            "attester unknown" to { it["attesters"] = listOf("play-integrity") },
+            "attester duplicate" to { it["attesters"] = listOf("enrollment-token", "enrollment-token") },
+            "token type" to { it["tokenType"] = 1 },
+            "no issuer key" to { it["issuerKeys"] = emptyList<Any>() },
+            "issuer keys unordered" to { it["issuerKeys"] = (it["issuerKeys"] as List<Any?>) + key2 },
+            "issuer key id" to { it["issuerKeys"] = listOf(mapOf("tokenKeyID" to "A", "publicKey" to "AQAB", "notAfter" to 1)) },
+            "issuer key padding" to { it["issuerKeys"] = listOf(mapOf("tokenKeyID" to "A".repeat(43), "publicKey" to "AQAB=", "notAfter" to 1)) },
+            "issuance zero" to { it["issuance"] = mapOf("maxTokensPerRequest" to 0, "tokensPerCredentialPerDay" to 20, "requestsPerMinute" to 600) },
+            "issuance unknown" to { it["issuance"] = (it["issuance"] as Map<String, Any?>) + ("burst" to 1) },
+            "new circles" to { it["newCirclesPerHour"] = 0 },
+            "unknown member" to { it["extra"] = true },
+        )
+        for ((label, change) in cases) {
+            assertThrows<CdaEncodingException>(label) { Capabilities.fromJson(withAdmission(change)) }
+        }
+        // Object and optional feature name are coupled.
+        assertThrows<CdaEncodingException>("object without feature") {
+            Capabilities.fromJson(mutate("capabilities-core.json") { it["clientAdmission"] = admission })
+        }
+        assertThrows<CdaEncodingException>("feature without object") {
+            Capabilities.fromJson(mutate("capabilities-core.json") { it["supportedOptionalFeatures"] = listOf("client-admission") })
+        }
     }
 
     @Test
@@ -94,7 +159,10 @@ class CapabilitiesTest {
             "push name without push" to { it["supportedOptionalFeatures"] = listOf("push") },
             "negative push with fields" to { it["push"] = mapOf("supported" to false, "modes" to listOf("generic-alert")) },
             "formation profile" to { it["formationProfiles"] = listOf("cda-formation-v0") },
-            "namespace" to { it["namespaceCapacity"] = mapOf("maxLiveCircles" to 11, "maxLifetimeCircleIDs" to 10) },
+            "draft.20 edition" to { it["version"] = "0.1.0-draft.20" },
+            "draft.21 edition" to { it["version"] = "0.1.0-draft.21" },
+            "draft.20 lifetime ceiling" to { it.child("namespaceCapacity")["maxLifetimeCircleIDs"] = 1000 },
+            "namespace" to { it["namespaceCapacity"] = mapOf("maxLiveCircles" to 0) },
             "deliveryReceipts" to { it["deliveryReceipts"] = mapOf("supported" to false) },
         )
         for ((label, change) in cases) {

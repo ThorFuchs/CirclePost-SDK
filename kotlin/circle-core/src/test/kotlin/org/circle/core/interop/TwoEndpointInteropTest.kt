@@ -18,6 +18,7 @@ import org.circle.mls.Phase
 import org.circle.mls.ProviderObservation
 import org.circle.sdk.AuthorizationKey
 import org.circle.sdk.CdaException
+import org.circle.sdk.CircleId
 import org.circle.sdk.CircleState
 import org.circle.sdk.MemberCredential
 import org.circle.sdk.MemberId
@@ -41,11 +42,13 @@ class TwoEndpointInteropTest {
     fun twoEndpointsFormActivateAndExchangeOverTheLocalProvider(@TempDir dir: Path) = runBlocking {
         val harness = Harness.fromEnvironment()
         val client = harness.client
-        val (members, circle) = harness.formed(listOf("Anna", "Eva"), dir)
+        val members = harness.formed(listOf("Anna", "Eva"), dir)
         val (a, b) = members
 
-        // Discovery: the provider serves the frozen F1 capabilities document.
-        assertEquals(100L, client.capabilities().maxLiveCircles)
+        // Discovery: the provider serves the draft.22 capabilities document.
+        val caps = client.capabilities()
+        assertEquals(100L, caps.maxLiveCircles)
+        assertNull(caps.clientAdmission)
 
         // Activation (CDA-FP-001 §6): creator provisions and confirms (202
         // pending), the invitee confirms (200 active), the creator confirms
@@ -58,9 +61,13 @@ class TwoEndpointInteropTest {
         val creatorRun = harness.driver(a, 5uL).run(a.formationId) as FormationProviderRun.Idle
         assertEquals(FormationStage.ACTIVATED, creatorRun.status.stage)
         assertTrue(creatorRun.status.keysErased && inviteeRun.status.keysErased)
+        // E04: both learned the same Provider-assigned CircleID (creator from
+        // the provision, the invitee from its own activation response).
+        val circle = harness.pinnedCircle(members)
 
-        val sa = harness.session(a, circle)
-        val sb = harness.session(b, circle)
+        val sa = harness.session(a)
+        val sb = harness.session(b)
+        assertEquals(circle, sa.circleId)
         val pinned = client.head(circle, a.credential)
         assertEquals(0uL, pinned.head)
         assertEquals(CircleState.ACTIVE, pinned.state)
@@ -136,12 +143,23 @@ class TwoEndpointInteropTest {
     fun theProviderRefusesAForeignMemberAndAnUnknownCircle(@TempDir dir: Path) = runBlocking {
         val harness = Harness.fromEnvironment()
         val client = harness.client
-        val (members, circle) = harness.formed(listOf("Anna", "Eva"), dir)
-        val a = members[0]
-        // Before provisioning nobody can authenticate for the Circle.
-        val before = assertThrows<CdaException.ProblemResponse> { runBlocking { client.head(circle, a.credential) } }
+        val members = harness.formed(listOf("Anna", "Eva"), dir)
+        val (a, b) = members
+        // Before provisioning no CircleID exists; no Circle authenticates anybody.
+        val unknown = CircleId.random()
+        val before = assertThrows<CdaException.ProblemResponse> { runBlocking { client.head(unknown, a.credential) } }
         assertEquals("cda.authentication_failed", before.problem.code)
+        assertThrows<CircleSessionException.CircleIdNotAssigned> { harness.session(a) }
         harness.driver(a, 0uL).run(a.formationId)
+        // The creator pinned the CircleID from its provision answer; the
+        // invitee has not asked the provider yet and knows none.
+        val circle = requireNotNull(harness.driver(a, 0uL).pinnedCircleId(a.formationId))
+        assertNull(b.engine.formationStatus(b.formationId).circleId)
+        // The FormationID is no ordinary address.
+        val byFormation = assertThrows<CdaException.ProblemResponse> {
+            runBlocking { client.head(CircleId.parse(a.formationId), a.credential) }
+        }
+        assertEquals(401, byFormation.problem.status)
         // A credential that is not on the roster is refused after provisioning.
         val foreign = MemberCredential(MemberId.parse("CQkJCQkJCQkJCQkJCQkJCQ"), AuthorizationKey.generate())
         val refused = assertThrows<CdaException.ProblemResponse> { runBlocking { client.head(circle, foreign) } }
@@ -151,8 +169,8 @@ class TwoEndpointInteropTest {
     @Test
     fun threeMembersFormAndTalkAfterAProviderRestart(@TempDir dir: Path) = runBlocking {
         val harness = Harness.fromEnvironment()
-        val (members, circle) = harness.formed(listOf("Anna", "Eva", "Ben"), dir)
-        harness.activate(members)
+        val members = harness.formed(listOf("Anna", "Eva", "Ben"), dir)
+        val circle = harness.activate(members)
         val sessions = members.map { harness.session(it, circle) }
         assertTrue(sessions[2].send("von Ben".toByteArray()) is SendOutcome.Accepted)
         harness.restartProvider()

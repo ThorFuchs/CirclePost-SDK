@@ -153,21 +153,22 @@ class WireContractTest {
 
     private val allOperations: List<CdaOperation> = run {
         val c = CircleId.parse("AAECAwQFBgcICQoLDA0ODw")
+        val f = FormationId.parse("v9ka8LHbOyB33Xld05-LcQ")
         val m = MemberId.parse("EBESExQVFhcYGRobHB0eHw")
         val k = KeyId.parse("MDEyMzQ1Njc4OTo7PD0-Pw")
         val id = MessageId.parse("m1.1796040000.AAAAAAAAAAAAAAAAAAAAAA")
         val empty = "{}".octets()
         listOf(
-            CdaOperation.GetCapabilities, CdaOperation.ProvisionCircle(c, empty), CdaOperation.ConfirmCircleActivation(c, empty),
+            CdaOperation.GetCapabilities, CdaOperation.ProvisionCircle(f, empty), CdaOperation.ConfirmCircleActivation(f, empty),
             CdaOperation.GetCircleHead(c), CdaOperation.AppendMessage(c, 0uL, id, Octets.of(1)),
             CdaOperation.FetchMessages(c, 0uL), CdaOperation.LeaveCircle(c),
             CdaOperation.RegisterPushSubscription(c, k, empty), CdaOperation.UnregisterPushSubscription(c, k),
             CdaOperation.RegisterAuthorizationKeyRotation(c, m, k, empty),
-            CdaOperation.ConfirmAuthorizationKeyRotation(c, m, k), CdaOperation.AbortCircleFormation(c, empty),
+            CdaOperation.ConfirmAuthorizationKeyRotation(c, m, k), CdaOperation.AbortCircleFormation(f, empty),
         )
     }
 
-    /** The generated table equals the F1 wire-contract.json fixture exactly. */
+    /** The generated table equals the draft.22 wire-contract.json fixture exactly. */
     @Test
     fun generatedTableMatchesFixture() {
         val json = StrictJson.parse(fixture("wire-contract.json"))
@@ -178,8 +179,9 @@ class WireContractTest {
         assertEquals(JsonValue.Integer(WireContract.MAX_RESPONSE_HEADER_BYTES.toLong()), json["maxResponseHeaderBytes"])
         assertEquals(JsonValue.Arr(WireContract.requiredCoreFeatures.map(JsonValue::Str)), json["requiredCoreFeatures"])
         val ops = (json["operations"] as JsonValue.Arr).items
-        assertEquals(12, ops.size)
-        assertEquals(12, WireContract.operations.size)
+        // 12 Core/Push operations plus the optional client admission issuance (CDA-CA-001).
+        assertEquals(13, ops.size)
+        assertEquals(13, WireContract.operations.size)
         for (op in ops) {
             val id = op["id"].str()!!
             val c = WireContract.operations.getValue(id)
@@ -199,13 +201,32 @@ class WireContractTest {
 
     @Test
     fun operationsMapToContract() {
-        assertEquals(WireContract.operations.keys, allOperations.map { it.operationId }.toSet())
+        // Client admission token issuance is not implemented (CDA-CA-001 is optional).
+        assertEquals(WireContract.operations.keys - "issueAdmissionTokens", allOperations.map { it.operationId }.toSet())
         for (op in allOperations) {
             assertEquals(op.contract.method, op.method, op.operationId)
             assertEquals(op.contract.requestMedia, op.content.mediaType, op.operationId)
             // The concrete target instantiates the contract's path template.
             val template = op.contract.path.replace(Regex("\\{[A-Za-z]+\\}"), "[A-Za-z0-9_-]{22}")
             assertTrue(Regex(template).matches(op.target().path), op.operationId)
+        }
+    }
+
+    /** E04: the three formation operations are addressed by FormationID, all others by CircleID. */
+    @Test
+    fun formationRoutesUseTheFormationId() {
+        val f = FormationId.parse("v9ka8LHbOyB33Xld05-LcQ")
+        val body = "{}".octets()
+        assertEquals("/v1/formations/v9ka8LHbOyB33Xld05-LcQ", CdaOperation.ProvisionCircle(f, body).target().path)
+        assertEquals("/v1/formations/v9ka8LHbOyB33Xld05-LcQ/activation", CdaOperation.ConfirmCircleActivation(f, body).target().path)
+        assertEquals("/v1/formations/v9ka8LHbOyB33Xld05-LcQ/formation-abort", CdaOperation.AbortCircleFormation(f, body).target().path)
+        for (op in allOperations) {
+            val formation = op is CdaOperation.ProvisionCircle || op is CdaOperation.ConfirmCircleActivation ||
+                op is CdaOperation.AbortCircleFormation
+            if (op != CdaOperation.GetCapabilities) {
+                assertEquals(formation, op.contract.path.startsWith("/v1/formations/{formationID}"), op.operationId)
+                assertEquals(!formation, op.contract.path.startsWith("/v1/circles/{circleID}"), op.operationId)
+            }
         }
     }
 }

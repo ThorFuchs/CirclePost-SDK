@@ -69,6 +69,9 @@ public sealed class LeaveOutcome {
 }
 
 public sealed class CircleSessionException(message: String) : Exception(message) {
+    /** The provider has not yet assigned a CircleID to this formation (no validated status). */
+    public class CircleIdNotAssigned(public val formationId: String) : CircleSessionException("no CircleID for formation $formationId")
+
     /** A pending record exists; resolve it first ([CircleSession.resumePending] or Pull). */
     public class PendingRecord(public val messageId: String) : CircleSessionException("pending record $messageId")
 
@@ -95,6 +98,11 @@ public sealed class CircleSessionException(message: String) : Exception(message)
 /**
  * One member's Core/Pull session for one Circle. The engine calls block on
  * SQLite and MLS work: call these functions from a background dispatcher.
+ *
+ * [circleId] is the Provider-assigned CircleID the core has pinned for this
+ * membership (CDA-FP-001 §6.4), never the FormationID; the core refuses
+ * every ordinary operation for an unpinned or not yet activated membership.
+ * Use [forFormation] to open the session from a formation.
  */
 public class CircleSession(
     public val engine: CircleMls,
@@ -103,6 +111,25 @@ public class CircleSession(
     public val circleId: CircleId,
     private val clock: () -> ULong = { (System.currentTimeMillis() / 1000).toULong() },
 ) {
+    public companion object {
+        /**
+         * The session for the Circle that [formationId] formed, addressed by
+         * the CircleID the core pinned from the provider's first validated
+         * status. Throws [CircleSessionException.CircleIdNotAssigned] while
+         * no CircleID is pinned (before provisioning).
+         */
+        public fun forFormation(
+            engine: CircleMls,
+            client: CdaClient,
+            credential: MemberCredential,
+            formationId: String,
+            clock: () -> ULong = { (System.currentTimeMillis() / 1000).toULong() },
+        ): CircleSession {
+            val circle = engine.formationStatus(formationId).circleId ?: throw CircleSessionException.CircleIdNotAssigned(formationId)
+            return CircleSession(engine, client, credential, CircleId.parse(circle), clock)
+        }
+    }
+
     private val circle: String get() = circleId.text
 
     /** The same session with another authorization credential (after a key rotation). */

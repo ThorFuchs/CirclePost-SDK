@@ -28,6 +28,7 @@ import org.circle.sdk.ProviderOrigin
 import org.circle.sdk.StrictJson
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.nio.file.Path
@@ -52,6 +53,9 @@ class Harness private constructor(val origin: String, val transport: OkHttpTrans
     val client: CdaClient get() = CdaClient(ProviderOrigin(origin), transport, clock = { clock.now.toLong() })
 
     fun session(m: Member, circle: CircleId) = CircleSession(m.engine, client, m.credential, circle) { clock.now }
+
+    /** The session addressed by the CircleID [m]'s core pinned from the provider (E04). */
+    fun session(m: Member) = CircleSession.forFormation(m.engine, client, m.credential, m.formationId) { clock.now }
 
     fun driver(m: Member, maxWait: ULong) =
         FormationProviderDriver(m.engine, client, m.credential, maxWait, clock = { clock.now })
@@ -95,8 +99,9 @@ class Harness private constructor(val origin: String, val transport: OkHttpTrans
      * Pairs and binds [labels].size members, one person after another, then
      * finalizes to G03 by routing every transfer to the device holding its
      * recipient key (a deferred input is offered again). Index 0 is the creator.
+     * No member knows a CircleID yet: the provider assigns it at provision.
      */
-    fun formed(labels: List<String>, dir: Path): Pair<List<Member>, CircleId> {
+    fun formed(labels: List<String>, dir: Path): List<Member> {
         // H lies in the past: OpenMLS checks KeyPackage lifetimes against the
         // system clock, and every logical time must stay before now.
         val h = (System.currentTimeMillis() / 1000 - 900).toULong()
@@ -152,16 +157,30 @@ class Harness private constructor(val origin: String, val transport: OkHttpTrans
         val members = devices.map { (engine, fid, signing) ->
             val status = engine.formationStatus(fid)
             assertEquals(FormationStage.READINESS_COMPLETE, status.stage)
+            assertNull(status.circleId, "no CircleID before provisioning")
             Member(engine, fid, MemberCredential(MemberId.parse(status.memberId), signing))
         }
-        return members to CircleId.parse(created.circleId)
+        return members
+    }
+
+    /**
+     * The Provider-assigned CircleID, pinned identically by every member's core
+     * from its own provider answers; distinct from the FormationID.
+     */
+    fun pinnedCircle(members: List<Member>): CircleId {
+        val ids = members.map { m -> m.engine.formationStatus(m.formationId).circleId }
+        val circle = requireNotNull(ids.first()) { "creator has no pinned CircleID" }
+        assertEquals(List(members.size) { circle }, ids)
+        assertNotEquals(members[0].formationId, circle)
+        return CircleId.parse(circle)
     }
 
     /**
      * CDA-FP-001 §6 activation over HTTP: the creator provisions and
      * confirms, every invitee confirms, then everyone observes `active`.
+     * Returns the Provider-assigned CircleID every member pinned.
      */
-    suspend fun activate(members: List<Member>) {
+    suspend fun activate(members: List<Member>): CircleId {
         driver(members[0], 0uL).run(members[0].formationId)
         for (m in members.drop(1)) driver(m, 0uL).run(m.formationId)
         for (m in members) {
@@ -171,6 +190,7 @@ class Harness private constructor(val origin: String, val transport: OkHttpTrans
             assertEquals(FormationStage.ACTIVATED, status.stage)
             assertTrue(status.keysErased)
         }
+        return pinnedCircle(members)
     }
 
     companion object {
