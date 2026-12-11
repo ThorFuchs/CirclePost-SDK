@@ -23,7 +23,8 @@ Native SDK for accountless, local-first, end-to-end encrypted Circles on the Cir
 | `rust/circle-mls/bindings/swift` | Committed UniFFI 0.33 Swift bindings (generated; CI fails if they drift from the Rust interface) |
 | `rust/circle-mls/swift-smoke` | Swift smoke test of the bindings against the static library |
 | `provider/` | Local CDA development provider in Swift (Hummingbird 2, Swift-SQLite, Swift-JSON), a port of the CDA repository's Node S04 harness; separate package, no conformance claim ([SDK-D08](docs/decisions/SDK-D08-s10-swift-provider.md), [README](provider/README.md)) |
-| `scripts/` | Wire-contract generator, bindings generator/check, Swift smoke runner, macOS XCFramework build, S04 interop runner (`CIRCLE_INTEROP_PROVIDER=node\|swift`) |
+| `monitor/` | Circle Monitor, a macOS SwiftUI app that runs the local provider and shows its Circles, members and requests, metadata only ([SDK-D09](docs/decisions/SDK-D09-s11-monitor-app.md), [README](monitor/README.md)) |
+| `scripts/` | Wire-contract generator, bindings generator/check, Swift smoke runner, macOS XCFramework build, Circle Monitor app bundle, S04 interop runner (`CIRCLE_INTEROP_PROVIDER=node\|swift\|monitor`) |
 
 ## Build and test
 
@@ -43,6 +44,7 @@ scripts/circle-mls-swift-smoke.sh
 
 ```bash
 swift test --package-path provider
+swift test --package-path monitor
 ```
 
 On a Mac, `scripts/build-xcframework.sh` builds `build/xcframework/CircleMLSFFI.xcframework` (iOS device, iOS simulator and macOS; arm64 and x86_64) with its zip checksum.
@@ -107,7 +109,7 @@ This is local evidence only. It is not CDA conformance, not native-device eviden
 | S07 | CircleCore on iOS | simulator done ([SDK-D06](docs/decisions/SDK-D06-s07-ios.md)): all package tests pass on the iOS 27.2 simulator against the XCFramework, and all 8 interop tests pass there against the local harness (273 requests). iPhone run pending (owner signing); interop from a device needs a TLS origin. |
 | S08 | App integration on iOS | done for Linux, macOS and the simulator ([SDK-D07](docs/decisions/SDK-D07-s08-app-integration.md)): `AuthorizationKeyStore` (Keychain, AfterFirstUnlockThisDeviceOnly, active/pending slots), `CircleStorage` (own directory, no backup, completeUntilFirstUserAuthentication) and the `CircleMember` facade with crash-safe rotation and `recover()`. 9/9 interop tests pass on Linux, macOS and the iOS simulator (313 requests). Keychain and file protection need a signed device run. |
 | S10 | Local development provider in Swift | done for Linux, macOS and the iOS simulator ([SDK-D08](docs/decisions/SDK-D08-s10-swift-provider.md)): `provider/` ports the Node S04 harness to Hummingbird 2 and Swift-SQLite, with a strict Ed25519 key check that agrees with noble-curves on 640 vectors and a metadata-only event stream. Interop: 9/9 against both the Swift and the Node provider on Linux (313 requests each, same per-status and per-code counts), and 9/9 against the Swift provider on macOS and with the iOS simulator. All four runs give a byte-identical provider-observed table. |
-| S11 | macOS monitor app for the local provider (metadata only, never contents) | planned |
+| S11 | macOS monitor app for the local provider (metadata only, never contents) | done ([SDK-D09](docs/decisions/SDK-D09-s11-monitor-app.md)): `monitor/` runs the provider in the app and shows provider status, Circles, members and every request; `CircleProvider.overview()` gives Circle and member metadata without payloads, keys or commitments. Interop: 9/9 against a fresh app process per test on macOS (313 requests, same table as the CLI providers); kit tests pass on Linux and macOS. |
 | S12 | Kotlin SDK | planned |
 | S13 | iOS demo chat | planned |
 | S14 | Android demo chat, iOS ↔ Android | planned |

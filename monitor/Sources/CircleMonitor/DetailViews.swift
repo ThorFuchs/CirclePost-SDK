@@ -196,31 +196,33 @@ struct MemberTable: View {
                 }
                 .help(r.member.memberID)
             }
-            .width(min: 100, ideal: 120)
+            .width(min: 90, ideal: 110)
             TableColumn("Zustand") { r in
                 StateBadge(text: Labels.memberState(r.member.state), color: StateBadge.color(r.member.state))
             }
-            .width(min: 80, ideal: 90)
+            .width(min: 76, ideal: 86)
             TableColumn("Bestätigt") { r in
                 Image(systemName: r.member.confirmedFormation ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(r.member.confirmedFormation ? .green : .secondary)
             }
-            .width(min: 60, ideal: 64)
+            .width(min: 56, ideal: 60)
             TableColumn("Schlüssel") { r in
-                Text("\(Labels.shortID(r.member.activeKeyID)) (\(r.member.keyCount))").font(.body.monospaced())
+                Text(r.member.activeKeyID.map { "\(Labels.shortID($0)) (\(r.member.keyCount))" }
+                     ?? (r.member.keyCount > 0 ? "ausstehend (\(r.member.keyCount))" : "—"))
+                    .font(.body.monospaced())
                     .help("Aktive Schlüssel-ID und Zahl der registrierten Schlüssel; der Schlüssel selbst wird nie angezeigt.")
             }
-            .width(min: 110, ideal: 130)
+            .width(min: 96, ideal: 120)
             TableColumn("Rotation") { r in
                 Text(r.member.pendingRotationExpiresAt.map { "offen bis \(Labels.time($0))" } ?? "—")
             }
-            .width(min: 90, ideal: 130)
+            .width(min: 70, ideal: 110)
             TableColumn("Nachrichten") { r in Text("\(r.member.retainedMessages)").monospacedDigit() }
-                .width(min: 60, ideal: 80)
+                .width(min: 50, ideal: 70)
             TableColumn("Anfragen") { r in
                 Text("\(r.activity?.requests ?? 0) / \(r.activity?.denied ?? 0) abgel.").monospacedDigit()
             }
-            .width(min: 90, ideal: 110)
+            .width(min: 80, ideal: 100)
             TableColumn("Zuletzt") { r in
                 if let a = r.activity {
                     Text("\(Labels.time(a.lastActivity)) · \(Labels.operation(a.lastOperation))")
