@@ -1,0 +1,184 @@
+// Everything one chat device holds: the engine database, the formation hub,
+// the app archive and the authorization keys, with the order of steps that
+// keeps them consistent:
+// - a formation's authorization key is stored for its CircleID right after
+//   the core created or joined the attempt, before any provider request;
+// - activation runs the core's provider requests (FormationProviderDriver)
+//   and only a locally `activated` formation becomes a chat;
+// - labels come from the bound roster the core verified.
+import CircleCore
+import CircleFormation
+import CircleMLS
+import CircleSDK
+import Foundation
+
+/// Where an activation run stands.
+public enum ActivationProgress: Equatable, Sendable {
+    /// Locally active: the Circle is a chat now.
+    case activated
+    /// Not yet: the core waits for something (readiness, other members'
+    /// confirmations) or schedules the next request at `notBefore`.
+    case waiting(reason: String, notBefore: UInt64?)
+    /// Stopped or terminal; no chat will come from this attempt.
+    case stopped(String)
+}
+
+public enum ChatDeviceError: Error, Equatable {
+    /// No record (or, for a chat, no activated record) for this FormationID.
+    case unknownFormation(String)
+}
+
+public actor ChatDevice {
+    public let engine: CircleMls
+    public let hub: FormationHub
+    public let archive: ChatArchive
+    public let keys: any AuthorizationKeyStore
+    private let makeClient: @Sendable (String) throws -> CDAClient
+    private let clock: @Sendable () -> UInt64
+    private var chats: [String: CircleChat] = [:]
+
+    /// Opens the engine in `directory/engine` and the archive in
+    /// `directory/chat`. `makeClient` builds the CDA client for a Circle's
+    /// provider origin (the app decides the transport, e.g. loopback in
+    /// development).
+    public init(
+        directory: URL, keys: any AuthorizationKeyStore,
+        makeClient: @escaping @Sendable (String) throws -> CDAClient,
+        clock: @escaping @Sendable () -> UInt64 = { UInt64(Date().timeIntervalSince1970) }
+    ) throws {
+        engine = try CircleStorage.openEngine(in: directory.appendingPathComponent("engine"))
+        archive = try ChatArchive(directory: directory.appendingPathComponent("chat"))
+        hub = FormationHub(engine: engine, clock: clock)
+        self.keys = keys
+        self.makeClient = makeClient
+        self.clock = clock
+    }
+
+    public func records() -> [CircleRecord] { archive.records() }
+
+    /// FormationIDs whose envelopes may still move (not activated, not stopped).
+    public func formingIDs() -> [String] {
+        archive.records().filter { !$0.activated && $0.stopped == nil }.map(\.formationID)
+    }
+
+    // MARK: Formation
+
+    /// The creator starts a Circle for the intended roster.
+    public func createCircle(ownLabel: String, otherLabels: [String], providerOrigin: String) async throws -> CircleRecord {
+        let key = CircleSDK.AuthorizationKey.generate()
+        let status = try await hub.create(providerOrigin: providerOrigin, ownLabel: ownLabel, otherLabels: otherLabels, key: key)
+        try keys.save(key, circleID: try CircleID(status.circleId), slot: .active)
+        var record = CircleRecord(formationID: status.formationId, circleID: status.circleId, memberID: status.memberId,
+                                  creator: true, providerOrigin: providerOrigin, labels: [:], createdAt: clock())
+        record.labels = Self.labels(status)
+        try archive.save(record)
+        return record
+    }
+
+    /// The invitee scanned Q1: returns the record and the Q2 text to show.
+    public func scanInvitation(_ qrText: String) async throws -> (CircleRecord, responseQR: String) {
+        let key = CircleSDK.AuthorizationKey.generate()
+        let scan = try await hub.scanInvitation(qrText: qrText, key: key)
+        try keys.save(key, circleID: try CircleID(scan.status.circleId), slot: .active)
+        let record = CircleRecord(formationID: scan.status.formationId, circleID: scan.status.circleId, memberID: scan.status.memberId,
+                                  creator: false, providerOrigin: scan.status.providerOrigin ?? "", labels: Self.labels(scan.status),
+                                  createdAt: clock())
+        try archive.save(record)
+        return (record, scan.responseQr)
+    }
+
+    /// The core's status, with the record's labels, origin and stop refreshed.
+    public func status(_ formationID: String) async throws -> FormationStatus {
+        let status = try await hub.status(formationID: formationID)
+        if var record = archive.record(formationID: formationID) {
+            let before = record
+            let labels = Self.labels(status)
+            if !labels.isEmpty { record.labels = labels }
+            if let origin = status.providerOrigin, !origin.isEmpty { record.providerOrigin = origin }
+            record.stopped = status.stopped
+            if status.stage == .activated { record.activated = true }
+            if record != before { try archive.save(record) }
+        }
+        return status
+    }
+
+    /// Cancels an unfinished attempt.
+    public func stop(_ formationID: String) async throws {
+        _ = try await hub.stop(formationID: formationID, reason: "cancelled by the person")
+        _ = try await status(formationID)
+    }
+
+    /// Runs the core's provider requests once (CDA-FP-001 §6), waiting at most
+    /// `maxWait` seconds for a scheduled request.
+    public func activate(_ formationID: String, maxWait: UInt64 = 10) async throws -> ActivationProgress {
+        guard let record = archive.record(formationID: formationID) else { throw ChatDeviceError.unknownFormation(formationID) }
+        let current = try await status(formationID)
+        if current.stage == .activated { return .activated }
+        if let stopped = current.stopped { return .stopped(stopped) }
+        guard current.stage == .readinessComplete else { return .waiting(reason: "readiness", notBefore: nil) }
+        let driver = FormationProviderDriver(engine: engine, client: try makeClient(record.providerOrigin),
+                                             credential: try credential(record), maxWait: maxWait, clock: clock)
+        let run = try await driver.run(formationID: formationID)
+        let after = try await status(formationID)
+        if after.stage == .activated { return .activated }
+        if let stopped = after.stopped { return .stopped(stopped) }
+        switch run {
+        case let .deferred(notBefore, _): return .waiting(reason: "scheduled", notBefore: notBefore)
+        case let .idle(reason, _): return .waiting(reason: reason, notBefore: nil)
+        }
+    }
+
+    /// Runs activation until the Circle is active or stopped: sleeps until
+    /// each scheduled request is due and polls every `poll` seconds while the
+    /// core waits for others (readiness, the other members' confirmations).
+    /// Cancel the task to give up; nothing is lost, a later run continues.
+    public func activateUntilSettled(
+        _ formationID: String, poll: UInt64 = 3,
+        sleep: @Sendable (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0 * 1_000_000_000) }
+    ) async throws -> ActivationProgress {
+        while true {
+            try Task.checkCancellation()
+            let progress = try await activate(formationID, maxWait: 15)
+            guard case let .waiting(_, notBefore) = progress else { return progress }
+            let now = clock()
+            let wait = notBefore.map { $0 > now ? $0 - now : 0 } ?? poll
+            try await sleep(min(max(wait, 1), 60))
+        }
+    }
+
+    // MARK: Chat
+
+    /// The chat of an activated Circle.
+    public func chat(_ formationID: String) throws -> CircleChat {
+        if let chat = chats[formationID] { return chat }
+        guard let record = archive.record(formationID: formationID), record.activated else { throw ChatDeviceError.unknownFormation(formationID) }
+        let member = CircleMember(engine: engine, client: try makeClient(record.providerOrigin), memberID: try MemberID(record.memberID),
+                                  circleID: try CircleID(record.circleID), keys: keys, clock: clock)
+        let chat = CircleChat(member: member, archive: archive, clock: clock)
+        chats[formationID] = chat
+        return chat
+    }
+
+    /// Marks a Circle closed in the list once its chat saw the closure.
+    public func markClosed(_ formationID: String) throws {
+        guard var record = archive.record(formationID: formationID), !record.closed else { return }
+        record.closed = true
+        try archive.save(record)
+    }
+
+    // MARK: -
+
+    private func credential(_ record: CircleRecord) throws -> MemberCredential {
+        guard let key = try keys.load(circleID: try CircleID(record.circleID), slot: .active) else { throw CircleMemberError.noAuthorizationKey }
+        return MemberCredential(memberID: try MemberID(record.memberID), key: key)
+    }
+
+    static func labels(_ status: FormationStatus) -> [String: String] {
+        var labels: [String: String] = [:]
+        for slot in status.slots {
+            if let id = slot.memberId { labels[id] = slot.displayLabel }
+        }
+        if labels[status.memberId] == nil, let own = status.slots.first(where: \.own) { labels[status.memberId] = own.displayLabel }
+        return labels
+    }
+}

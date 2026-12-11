@@ -1,0 +1,154 @@
+// The chat of one active Circle: Pull and archive, send with the own echo as
+// the only proof of storage, Leave. Every operation runs alone (one at a
+// time per Circle), so a Pull never interleaves with a send's prepare.
+import CircleCore
+import CircleMLS
+import CircleSDK
+import Foundation
+
+/// What the last refresh found.
+public struct ChatState: Equatable, Sendable {
+    public var closed: Bool
+    /// A sticky engine block (retention gap, policy): nothing more is read or sent.
+    public var blocked: String?
+    /// An own record is still pending (unknown outcome); retried on refresh.
+    public var pending: Bool
+    /// Earliest UTC second the pending record may be sent again.
+    public var retryAfter: UInt64?
+    public var leaving: Bool
+}
+
+public actor CircleChat {
+    public let member: CircleMember
+    public let archive: ChatArchive
+    public nonisolated var circleID: String { member.circleID.text }
+    /// How often a message is prepared again after a head change.
+    public static let maxAttempts = 3
+
+    private let clock: @Sendable () -> UInt64
+    private var retryAfter: UInt64?
+    private var locked = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    public init(member: CircleMember, archive: ChatArchive, clock: @escaping @Sendable () -> UInt64 = { UInt64(Date().timeIntervalSince1970) }) {
+        self.member = member
+        self.archive = archive
+        self.clock = clock
+    }
+
+    public func messages() -> [ChatMessage] {
+        archive.messages(circleID: circleID)
+    }
+
+    /// Resends a pending record when due, pulls to the head and archives
+    /// every new event.
+    @discardableResult
+    public func refresh() async throws -> ChatState {
+        await acquire()
+        defer { release() }
+        let session = try member.session()
+        try await resumeIfDue(session)
+        _ = try await session.pull()
+        try archiveEvents(session)
+        return try state()
+    }
+
+    /// Stores the text as sending, then sends it; a record that lost the head
+    /// to another one is prepared again, at most `maxAttempts` times.
+    public func send(_ text: String) async throws {
+        let payload = try ChatPayload.encode(text)
+        await acquire()
+        defer { release() }
+        let intent = UUID().uuidString.lowercased()
+        try archive.updateMessages(circleID: circleID) {
+            $0.append(ChatMessage(id: intent, sequence: nil, sender: member.memberID.text, own: true, kind: .text,
+                                  text: text, delivery: .sending, epoch: nil))
+        }
+        let session = try member.session()
+        try await resumeIfDue(session, force: true)
+        defer { try? archiveEvents(session) }
+        for _ in 0..<Self.maxAttempts {
+            switch try await session.send(payload, intentRef: intent) {
+            case .accepted:
+                retryAfter = nil
+                return
+            case .notAccepted:
+                try archiveEvents(session)
+                continue
+            case let .pending(_, _, after):
+                retryAfter = after.map { clock() + $0 }
+                return
+            }
+        }
+        try setDelivery(intent, .failed)
+    }
+
+    /// Leaves the Circle (CDA-CL-001); the chat stays readable.
+    public func leave() async throws -> LeaveOutcome {
+        await acquire()
+        defer { release() }
+        let outcome = try await member.leave()
+        let session = try member.session()
+        try? archiveEvents(session)
+        return outcome
+    }
+
+    public func state() throws -> ChatState {
+        let status = try member.engine.status(circleId: circleID)
+        return ChatState(closed: status.phase == .closed, blocked: status.blocked, pending: status.pending != nil,
+                         retryAfter: retryAfter, leaving: status.leaving)
+    }
+
+    // MARK: -
+
+    private func resumeIfDue(_ session: CircleSession, force: Bool = false) async throws {
+        guard try member.engine.status(circleId: circleID).pending != nil else { return }
+        if !force, let due = retryAfter, due > clock() { return }
+        switch try await session.resumePending() {
+        case let .pending(_, _, after)?: retryAfter = after.map { clock() + $0 }
+        default: retryAfter = nil
+        }
+    }
+
+    /// Archives the engine's events, then acknowledges them.
+    private func archiveEvents(_ session: CircleSession) throws {
+        let events = try session.events()
+        guard let last = events.last else { return }
+        try archive.updateMessages(circleID: circleID) { messages in
+            for event in events {
+                switch event.kind {
+                case .application:
+                    guard !messages.contains(where: { $0.sequence == event.sequence }) else { continue }
+                    let text = event.plaintext.flatMap(ChatPayload.decode)
+                    messages.append(ChatMessage(
+                        id: event.messageId ?? "seq-\(event.sequence)", sequence: event.sequence, sender: event.senderMemberId,
+                        own: false, kind: text == nil ? .unsupported : .text, text: text ?? "", delivery: .stored, epoch: event.epoch))
+                case .ownEcho:
+                    if let intent = event.intentRef, let i = messages.firstIndex(where: { $0.own && $0.id == intent }) {
+                        messages[i].sequence = event.sequence
+                        messages[i].delivery = .stored
+                        messages[i].epoch = event.epoch
+                    }
+                case .peerCommit, .attemptNotAccepted:
+                    continue
+                }
+            }
+        }
+        try session.acknowledge(through: last.sequence)
+    }
+
+    private func setDelivery(_ id: String, _ delivery: ChatMessage.Delivery) throws {
+        try archive.updateMessages(circleID: circleID) { messages in
+            if let i = messages.firstIndex(where: { $0.id == id }) { messages[i].delivery = delivery }
+        }
+    }
+
+    private func acquire() async {
+        if !locked { locked = true; return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    private func release() {
+        if waiters.isEmpty { locked = false } else { waiters.removeFirst().resume() }
+    }
+}

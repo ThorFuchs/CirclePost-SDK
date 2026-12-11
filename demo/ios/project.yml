@@ -1,0 +1,51 @@
+# XcodeGen spec of the Circle demo chat for iOS (S13). Generate the Xcode
+# project with `scripts/circle-chat-ios.sh generate` (or `xcodegen generate`
+# here); the generated CircleChat.xcodeproj is not committed.
+name: CircleChat
+options:
+  bundleIdPrefix: org.circle.demo
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+packages:
+  CircleSDK:
+    path: ../..
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    DEVELOPMENT_TEAM: ""
+targets:
+  CircleChat:
+    type: application
+    platform: iOS
+    sources:
+      - path: CircleChat
+    dependencies:
+      - package: CircleSDK
+        product: CircleChatKit
+      - package: CircleSDK
+        product: CircleCore
+      - package: CircleSDK
+        product: CircleSDK
+      - package: CircleSDK
+        product: CircleMLS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.circle.demo.chat
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Circle Chat
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSCameraUsageDescription: Zum direkten Scannen der Paarungs-QR-Codes der anderen Person.
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Die Geräte eines neuen Circles tauschen die verschlüsselten Formationsnachrichten direkt in der Nähe aus.
+    info:
+      path: CircleChat/Info.plist
+      properties:
+        NSBonjourServices:
+          - _circle-chat._tcp
+          - _circle-chat._udp
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true

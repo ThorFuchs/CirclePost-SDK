@@ -74,3 +74,5 @@ target/
 .gradle/
 /kotlin/**/build/
 /kotlin/.kotlin/
+/demo/ios/CircleChat.xcodeproj/
+/demo/ios/CircleChat/Info.plist
