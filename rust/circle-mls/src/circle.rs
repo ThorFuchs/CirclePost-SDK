@@ -48,8 +48,13 @@ impl Loaded {
         })
     }
 
+    /// The pinned provider-assigned CircleID (bound in the log AAD).
+    fn pinned(&self) -> Result<&str> {
+        self.row.circle_id.as_deref().ok_or_else(|| not_permitted("the provider-assigned CircleID is not pinned yet"))
+    }
+
     fn group(&self) -> Result<MlsGroup> {
-        let gid = GroupId::from_slice(&identifier(&self.row.circle_id)?);
+        let gid = GroupId::from_slice(&identifier(&self.row.formation_id)?);
         MlsGroup::load(self.provider.storage(), &gid)
             .map_err(engine)?
             .ok_or_else(|| CircleMlsError::Storage("group state missing".into()))
@@ -104,8 +109,8 @@ fn check_roster(roster: &[RosterEntry], self_id: &str, self_key: &[u8]) -> Resul
 /// Formation postconditions (CDA-MLS-001 §2): epoch 1, group_id, suite,
 /// exact pinned roster, empty GroupContext extensions.
 fn verify_formed(group: &MlsGroup, row: &CircleRow, roster: &[RosterEntry]) -> Result<FormationResult> {
-    if group.group_id().as_slice() != identifier(&row.circle_id)? {
-        return Err(formation("group_id differs from CircleID"));
+    if group.group_id().as_slice() != identifier(&row.formation_id)? {
+        return Err(formation("group_id differs from FormationID"));
     }
     if group.epoch().as_u64() != 1 {
         return Err(formation("formation must end at epoch 1"));
@@ -137,12 +142,13 @@ pub(crate) fn new_mls_identity() -> Result<(Vec<u8>, Vec<u8>)> {
 }
 
 /// Inserts a Circle membership in the Forming phase with the given identity.
-pub(crate) fn insert_forming(tx: &Transaction, circle_id: &str, member_id: &str, origin: &str, key: &[u8], engine: Vec<u8>) -> Result<()> {
+pub(crate) fn insert_forming(tx: &Transaction, formation_id: &str, member_id: &str, origin: &str, key: &[u8], engine: Vec<u8>) -> Result<()> {
     check_origin(origin)?;
     store::insert(
         tx,
         &CircleRow {
-            circle_id: circle_id.into(),
+            formation_id: formation_id.into(),
+            circle_id: None,
             member_id: member_id.into(),
             origin: origin.into(),
             signature_key: key.to_vec(),
@@ -173,8 +179,8 @@ impl CircleMls {
         Ok(out)
     }
 
-    fn load(tx: &Transaction, circle_id: &str) -> Result<Loaded> {
-        let row = store::load(tx, circle_id)?;
+    fn load(tx: &Transaction, formation_id: &str) -> Result<Loaded> {
+        let row = store::load(tx, formation_id)?;
         if row.phase == Phase::Erased {
             return Err(not_permitted("operational state erased"));
         }
@@ -186,16 +192,16 @@ impl CircleMls {
         if l.row.phase != Phase::Active {
             return Err(not_permitted("sending requires an active, unclosed Circle"));
         }
-        if store::formation_awaiting_activation(tx, &l.row.circle_id)? {
+        if store::formation_awaiting_activation(tx, &l.row.formation_id)? {
             return Err(not_permitted("formation not yet activated: no application records before CDA activation"));
         }
         if let Some(b) = &l.row.blocked {
             return Err(not_permitted(format!("blocked: {b}")));
         }
-        if store::leave_intended(tx, &l.row.circle_id)? {
+        if store::leave_intended(tx, &l.row.formation_id)? {
             return Err(not_permitted("leave in progress: sends are suspended"));
         }
-        if store::load_outbox(tx, &l.row.circle_id)?.is_some() {
+        if store::load_outbox(tx, &l.row.formation_id)?.is_some() {
             return Err(not_permitted("one unresolved attempt per Circle"));
         }
         if l.row.cursor != at_head {
@@ -205,7 +211,7 @@ impl CircleMls {
             return Err(not_permitted("no assignable sequence left"));
         }
         check_message_id(message_id)?;
-        if store::load_attempt(tx, &l.row.circle_id, message_id)?.is_some() {
+        if store::load_attempt(tx, &l.row.formation_id, message_id)?.is_some() {
             return Err(CircleMlsError::InvalidInput("MessageID already used".into()));
         }
         Ok(())
@@ -220,7 +226,8 @@ impl CircleMls {
     ) -> Result<std::result::Result<ReceiveOutcome, (BlockReason, String)>> {
         use BlockReason::*;
         let block = |r: BlockReason, d: &str| Ok(Err((r, d.to_string())));
-        let circle_id = l.row.circle_id.clone();
+        let formation_id = l.row.formation_id.clone();
+        let circle_id = l.pinned()?.to_string();
 
         if entry.payload.is_empty()
             || entry.payload.len() > MAX_RECORD_BYTES
@@ -254,11 +261,11 @@ impl CircleMls {
             }
             l.row.lane_unechoed = 0;
             l.row.cursor = entry.sequence;
-            store::delete_outbox(tx, &circle_id)?;
-            store::record_attempt(tx, &circle_id, &entry.message_id, "accepted", entry.sequence, &digest)?;
+            store::delete_outbox(tx, &formation_id)?;
+            store::record_attempt(tx, &formation_id, &entry.message_id, "accepted", entry.sequence, &digest)?;
             store::insert_event(
                 tx,
-                &circle_id,
+                &formation_id,
                 &CircleEvent {
                     sequence: entry.sequence,
                     kind: EventKind::OwnEcho,
@@ -374,8 +381,8 @@ impl CircleMls {
 
         // A verified peer record at our attempt's slot proves nonacceptance.
         if let Some(o) = &slot {
-            store::delete_outbox(tx, &circle_id)?;
-            store::record_attempt(tx, &circle_id, &o.record.message_id, "not_accepted", entry.sequence, &sha256(&o.record.bytes))?;
+            store::delete_outbox(tx, &formation_id)?;
+            store::record_attempt(tx, &formation_id, &o.record.message_id, "not_accepted", entry.sequence, &sha256(&o.record.bytes))?;
             events.insert(
                 0,
                 CircleEvent {
@@ -390,18 +397,18 @@ impl CircleMls {
             );
         }
         for e in &events {
-            store::insert_event(tx, &circle_id, e)?;
+            store::insert_event(tx, &formation_id, e)?;
         }
         l.row.cursor = entry.sequence;
         l.persist(tx)?;
         Ok(Ok(outcome))
     }
 
-    pub(crate) fn create_key_package_tx(tx: &Transaction, circle_id: &str, not_before: u64, not_after: u64) -> Result<Vec<u8>> {
+    pub(crate) fn create_key_package_tx(tx: &Transaction, formation_id: &str, not_before: u64, not_after: u64) -> Result<Vec<u8>> {
         if not_after <= not_before || not_after - not_before > MAX_KEY_PACKAGE_LIFETIME {
             return Err(CircleMlsError::InvalidInput("KeyPackage lifetime must be 1..86400 seconds".into()));
         }
-        let mut l = Self::load(tx, circle_id)?;
+        let mut l = Self::load(tx, formation_id)?;
         if l.row.phase != Phase::Forming || l.row.key_package_issued {
             return Err(not_permitted("one KeyPackage per attempt, before formation"));
         }
@@ -449,8 +456,8 @@ impl CircleMls {
     /// Creator, at offer admission: the KeyPackage is admissible, ends by
     /// `max_not_after` and belongs to exactly `member_id` with the bound MLS
     /// signature key.
-    pub(crate) fn check_key_package_tx(tx: &Transaction, circle_id: &str, bytes: &[u8], member_id: &str, signature_key: &[u8], max_not_after: u64) -> Result<()> {
-        let l = Self::load(tx, circle_id)?;
+    pub(crate) fn check_key_package_tx(tx: &Transaction, formation_id: &str, bytes: &[u8], member_id: &str, signature_key: &[u8], max_not_after: u64) -> Result<()> {
+        let l = Self::load(tx, formation_id)?;
         let (kp, member) = Self::admit_key_package(&l, bytes, Some(max_not_after))?;
         if member != member_id || kp.leaf_node().signature_key().as_slice() != signature_key {
             return Err(formation("KeyPackage is not the offering member's bound identity"));
@@ -458,8 +465,8 @@ impl CircleMls {
         Ok(())
     }
 
-    pub(crate) fn create_group_tx(tx: &Transaction, circle_id: &str, roster: Vec<RosterEntry>, key_packages: Vec<Vec<u8>>, max_not_after: Option<u64>) -> Result<FormationResult> {
-        let mut l = Self::load(tx, circle_id)?;
+    pub(crate) fn create_group_tx(tx: &Transaction, formation_id: &str, roster: Vec<RosterEntry>, key_packages: Vec<Vec<u8>>, max_not_after: Option<u64>) -> Result<FormationResult> {
+        let mut l = Self::load(tx, formation_id)?;
         if l.row.phase != Phase::Forming || l.row.key_package_issued {
             return Err(not_permitted("creator formation requires a fresh attempt"));
         }
@@ -489,7 +496,7 @@ impl CircleMls {
             &l.provider,
             &signer,
             &create_config(),
-            GroupId::from_slice(&identifier(circle_id)?),
+            GroupId::from_slice(&identifier(formation_id)?),
             l.credential()?,
         )
         .map_err(engine)?;
@@ -524,8 +531,8 @@ impl CircleMls {
         Ok(result)
     }
 
-    pub(crate) fn join_group_tx(tx: &Transaction, circle_id: &str, roster: Vec<RosterEntry>, welcome: Vec<u8>) -> Result<FormationResult> {
-        let mut l = Self::load(tx, circle_id)?;
+    pub(crate) fn join_group_tx(tx: &Transaction, formation_id: &str, roster: Vec<RosterEntry>, welcome: Vec<u8>) -> Result<FormationResult> {
+        let mut l = Self::load(tx, formation_id)?;
         if l.row.phase != Phase::Forming || !l.row.key_package_issued {
             return Err(not_permitted("join requires this attempt's KeyPackage"));
         }
@@ -551,23 +558,37 @@ impl CircleMls {
 
     /// Custody discard of an unfinished formation's MLS state (§5.5): the
     /// engine state and any outbox entry go, the row stays as Erased so the
-    /// CircleID is never reused locally.
-    pub(crate) fn abandon_tx(tx: &Transaction, circle_id: &str) -> Result<()> {
-        if !store::circle_exists(tx, circle_id)? {
+    /// FormationID is never reused locally.
+    pub(crate) fn abandon_tx(tx: &Transaction, formation_id: &str) -> Result<()> {
+        if !store::circle_exists(tx, formation_id)? {
             return Ok(());
         }
-        let mut row = store::load(tx, circle_id)?;
+        let mut row = store::load(tx, formation_id)?;
         if row.phase == Phase::Erased {
             return Ok(());
         }
         row.engine = Vec::new();
         row.phase = Phase::Erased;
-        store::delete_outbox(tx, circle_id)?;
+        store::delete_outbox(tx, formation_id)?;
         store::save(tx, &row)
     }
 
-    pub(crate) fn readiness_exporter_tx(tx: &Transaction, circle_id: &str, context: Vec<u8>) -> Result<Vec<u8>> {
-        let l = Self::load(tx, circle_id)?;
+    pub(crate) fn pin_circle_id_tx(tx: &Transaction, formation_id: &str, circle_id: &str) -> Result<()> {
+        let row = store::load(tx, formation_id)?;
+        match row.circle_id.as_deref() {
+            Some(pinned) if pinned == circle_id => Ok(()),
+            Some(_) => store::block(tx, formation_id, "circle_conflict: provider reported a different CircleID for this formation"),
+            None => {
+                if store::formation_for_circle(tx, circle_id)?.is_some() {
+                    return Err(not_permitted("CircleID already pinned by another local membership"));
+                }
+                store::pin_circle(tx, formation_id, circle_id)
+            }
+        }
+    }
+
+    pub(crate) fn readiness_exporter_tx(tx: &Transaction, formation_id: &str, context: Vec<u8>) -> Result<Vec<u8>> {
+        let l = Self::load(tx, formation_id)?;
         if l.row.phase != Phase::Active {
             return Err(not_permitted("readiness requires a formed group"));
         }
@@ -597,13 +618,13 @@ impl CircleMls {
     /// Starts this endpoint's membership of a Circle attempt: generates a fresh
     /// MLS signature key pair, never reused across Circles or attempts.
     /// Returns the raw 32-octet signature public key to bind in formation.
-    pub fn begin_formation(&self, circle_id: &str, member_id: &str, origin: &str) -> Result<Vec<u8>> {
-        identifier(circle_id)?;
+    pub fn begin_formation(&self, formation_id: &str, member_id: &str, origin: &str) -> Result<Vec<u8>> {
+        identifier(formation_id)?;
         identifier(member_id)?;
         check_origin(origin)?;
         self.with_tx(|tx| {
             let (key, engine) = new_mls_identity()?;
-            insert_forming(tx, circle_id, member_id, origin, &key, engine)?;
+            insert_forming(tx, formation_id, member_id, origin, &key, engine)?;
             Ok(key)
         })
     }
@@ -611,28 +632,44 @@ impl CircleMls {
     /// Noncreator: the single fresh, non-last-resort KeyPackage of this
     /// attempt, as a complete TLS MLSMessage (mls_key_package). The lifetime
     /// is exactly `not_before..not_after` (UTC seconds, at most 86400).
-    pub fn create_key_package(&self, circle_id: &str, not_before: u64, not_after: u64) -> Result<Vec<u8>> {
-        self.with_tx(|tx| Self::create_key_package_tx(tx, circle_id, not_before, not_after))
+    pub fn create_key_package(&self, formation_id: &str, not_before: u64, not_after: u64) -> Result<Vec<u8>> {
+        self.with_tx(|tx| Self::create_key_package_tx(tx, formation_id, not_before, not_after))
     }
 
     /// Creator: verifies every noncreator KeyPackage against the pinned
     /// roster, creates epoch 0 and the single Add Commit with populated
     /// UpdatePath, merges to epoch 1 and returns the Welcome.
-    pub fn create_group(&self, circle_id: &str, roster: Vec<RosterEntry>, key_packages: Vec<Vec<u8>>) -> Result<FormationResult> {
-        self.with_tx(|tx| Self::create_group_tx(tx, circle_id, roster, key_packages, None))
+    pub fn create_group(&self, formation_id: &str, roster: Vec<RosterEntry>, key_packages: Vec<Vec<u8>>) -> Result<FormationResult> {
+        self.with_tx(|tx| Self::create_group_tx(tx, formation_id, roster, key_packages, None))
     }
 
     /// Noncreator: consumes the Welcome with embedded ratchet_tree and verifies
     /// epoch 1 against the locally pinned roster. One-use: the KeyPackage
     /// private material is consumed by the engine.
-    pub fn join_group(&self, circle_id: &str, roster: Vec<RosterEntry>, welcome: Vec<u8>) -> Result<FormationResult> {
-        self.with_tx(|tx| Self::join_group_tx(tx, circle_id, roster, welcome))
+    pub fn join_group(&self, formation_id: &str, roster: Vec<RosterEntry>, welcome: Vec<u8>) -> Result<FormationResult> {
+        self.with_tx(|tx| Self::join_group_tx(tx, formation_id, roster, welcome))
     }
 
     /// Purpose-bound readiness exporter (CDA-FP-001 §5.4.1). Does not consume
     /// message generations and changes no durable state.
-    pub fn readiness_exporter(&self, circle_id: &str, context: Vec<u8>) -> Result<Vec<u8>> {
-        self.with_tx(|tx| Self::readiness_exporter_tx(tx, circle_id, context))
+    pub fn readiness_exporter(&self, formation_id: &str, context: Vec<u8>) -> Result<Vec<u8>> {
+        self.with_tx(|tx| Self::readiness_exporter_tx(tx, formation_id, context))
+    }
+
+    /// Pins the provider-assigned CircleID of this membership, taken from the
+    /// first validated CircleStatus for its FormationID (CDA-FP-001 §6.4).
+    /// From here on the membership is addressed by that CircleID and every
+    /// log record binds it in its authenticated_data (CDA-MLS-001 §3).
+    /// Repeating the same CircleID is a no-op. A different CircleID for an
+    /// already pinned membership is a sticky safety conflict: the Circle is
+    /// blocked and stays pinned to the first value. A CircleID already pinned
+    /// by another local membership is refused and changes nothing.
+    ///
+    /// Callers of [`Self::formation_provider_outcome`] never need this: the
+    /// formation state machine pins the CircleID itself.
+    pub fn pin_circle_id(&self, formation_id: &str, circle_id: &str) -> Result<()> {
+        identifier(circle_id)?;
+        self.with_tx(|tx| Self::pin_circle_id_tx(tx, formation_id, circle_id))
     }
 
     // MARK: Sending (CDA-MLS-001 §3, §4, §6, §9)
@@ -649,7 +686,8 @@ impl CircleMls {
         intent_ref: Option<String>,
     ) -> Result<PreparedRecord> {
         self.with_tx(|tx| {
-            let mut l = Self::load(tx, circle_id)?;
+            let fid = store::resolve(tx, circle_id)?;
+            let mut l = Self::load(tx, &fid)?;
             Self::check_can_prepare(&l, tx, at_head, message_id)?;
             if l.row.lane_records >= MAX_RECORDS_PER_LANE || l.row.lane_unechoed >= MAX_FORWARD_STEPS {
                 return Err(not_permitted("sending lane exhausted; a self-update is required"));
@@ -677,7 +715,7 @@ impl CircleMls {
             };
             l.row.lane_records += 1;
             l.row.lane_unechoed += 1;
-            store::insert_outbox(tx, circle_id, &record, l.row.epoch)?;
+            store::insert_outbox(tx, &fid, &record, l.row.epoch)?;
             l.persist(tx)?;
             Ok(record)
         })
@@ -687,7 +725,8 @@ impl CircleMls {
     /// The Commit stays staged until its exact own echo is next in the log.
     pub fn prepare_self_update(&self, circle_id: &str, at_head: u64, message_id: &str) -> Result<PreparedRecord> {
         self.with_tx(|tx| {
-            let mut l = Self::load(tx, circle_id)?;
+            let fid = store::resolve(tx, circle_id)?;
+            let mut l = Self::load(tx, &fid)?;
             Self::check_can_prepare(&l, tx, at_head, message_id)?;
             let aad = log_aad(&l.row.origin, circle_id, &l.row.member_id, message_id, at_head)?;
             let signer = l.signer()?;
@@ -718,7 +757,7 @@ impl CircleMls {
                 intent_ref: None,
                 cancelled: false,
             };
-            store::insert_outbox(tx, circle_id, &record, l.row.epoch)?;
+            store::insert_outbox(tx, &fid, &record, l.row.epoch)?;
             l.persist(tx)?;
             Ok(record)
         })
@@ -727,8 +766,9 @@ impl CircleMls {
     /// The unresolved prepared record, if any.
     pub fn pending_record(&self, circle_id: &str) -> Result<Option<PreparedRecord>> {
         self.with_tx(|tx| {
-            store::load(tx, circle_id)?;
-            Ok(store::load_outbox(tx, circle_id)?.map(|o| o.record))
+            let fid = store::resolve(tx, circle_id)?;
+            store::load(tx, &fid)?;
+            Ok(store::load_outbox(tx, &fid)?.map(|o| o.record))
         })
     }
 
@@ -736,8 +776,9 @@ impl CircleMls {
     /// pending until the log resolves it.
     pub fn cancel_pending(&self, circle_id: &str) -> Result<()> {
         self.with_tx(|tx| {
-            store::load(tx, circle_id)?;
-            let n = tx.execute("UPDATE outbox SET cancelled = 1 WHERE circle_id = ?1", params![circle_id])?;
+            let fid = store::resolve(tx, circle_id)?;
+            store::load(tx, &fid)?;
+            let n = tx.execute("UPDATE outbox SET cancelled = 1 WHERE formation_id = ?1", params![&fid])?;
             if n == 0 {
                 return Err(not_permitted("no pending record"));
             }
@@ -752,22 +793,23 @@ impl CircleMls {
             return Err(CircleMlsError::InvalidInput("digest must be 32 octets".into()));
         }
         self.with_tx(|tx| {
-            store::load(tx, circle_id)?;
-            if let Some(o) = store::load_outbox(tx, circle_id)?.filter(|o| o.record.message_id == message_id) {
+            let fid = store::resolve(tx, circle_id)?;
+            store::load(tx, &fid)?;
+            if let Some(o) = store::load_outbox(tx, &fid)?.filter(|o| o.record.message_id == message_id) {
                 if sequence != o.record.at_head + 1 || digest != sha256(&o.record.bytes) {
-                    store::block(tx, circle_id, "receipt_conflict: receipt contradicts the prepared record")?;
+                    store::block(tx, &fid, "receipt_conflict: receipt contradicts the prepared record")?;
                     return Ok(());
                 }
                 tx.execute(
-                    "UPDATE outbox SET receipt_sequence = ?2, receipt_digest = ?3 WHERE circle_id = ?1",
-                    params![circle_id, dec(sequence), digest],
+                    "UPDATE outbox SET receipt_sequence = ?2, receipt_digest = ?3 WHERE formation_id = ?1",
+                    params![&fid, dec(sequence), digest],
                 )?;
                 return Ok(());
             }
-            match store::load_attempt(tx, circle_id, message_id)? {
+            match store::load_attempt(tx, &fid, message_id)? {
                 Some((d, s, g)) if d == "accepted" && s == sequence && g == digest => Ok(()),
                 Some(_) => {
-                    store::block(tx, circle_id, "receipt_conflict: late receipt contradicts a resolved attempt")?;
+                    store::block(tx, &fid, "receipt_conflict: late receipt contradicts a resolved attempt")?;
                     Ok(())
                 }
                 None => Err(CircleMlsError::InvalidInput("receipt for an unknown MessageID".into())),
@@ -781,7 +823,8 @@ impl CircleMls {
     /// engine state, cursor, outbox resolution and app events commit together.
     pub fn receive(&self, circle_id: &str, entry: LogEntry) -> Result<ReceiveOutcome> {
         self.with_tx(|tx| {
-            let mut l = Self::load(tx, circle_id)?;
+            let fid = store::resolve(tx, circle_id)?;
+            let mut l = Self::load(tx, &fid)?;
             match l.row.phase {
                 Phase::Active | Phase::Closed => {}
                 _ => return Err(not_permitted("receiving requires a formed group")),
@@ -799,12 +842,12 @@ impl CircleMls {
             }
             identifier(&entry.sender_member_id)?;
             check_message_id(&entry.message_id)?;
-            let outbox = store::load_outbox(tx, circle_id)?;
+            let outbox = store::load_outbox(tx, &fid)?;
             let slot = outbox.filter(|o| o.record.at_head + 1 == entry.sequence);
             match Self::integrate(tx, &mut l, &entry, slot)? {
                 Ok(outcome) => Ok(outcome),
                 Err((reason, detail)) => {
-                    store::block(tx, circle_id, &format!("{}: {detail}", reason.as_str()))?;
+                    store::block(tx, &fid, &format!("{}: {detail}", reason.as_str()))?;
                     Ok(ReceiveOutcome::Blocked { reason, detail })
                 }
             }
@@ -815,15 +858,16 @@ impl CircleMls {
 
     pub fn status(&self, circle_id: &str) -> Result<CircleStatus> {
         self.with_tx(|tx| {
-            let row = store::load(tx, circle_id)?;
+            let fid = store::resolve(tx, circle_id)?;
+            let row = store::load(tx, &fid)?;
             Ok(CircleStatus {
                 phase: row.phase,
                 cursor: row.cursor,
                 epoch: row.epoch,
                 final_head: row.final_head,
                 blocked: row.blocked,
-                pending: store::load_outbox(tx, circle_id)?.map(|o| o.record),
-                leaving: store::leave_intended(tx, circle_id)?,
+                pending: store::load_outbox(tx, &fid)?.map(|o| o.record),
+                leaving: store::leave_intended(tx, &fid)?,
             })
         })
     }
@@ -831,16 +875,18 @@ impl CircleMls {
     /// Unacknowledged app-visible events in log order.
     pub fn events(&self, circle_id: &str) -> Result<Vec<CircleEvent>> {
         self.with_tx(|tx| {
-            store::load(tx, circle_id)?;
-            store::events(tx, circle_id)
+            let fid = store::resolve(tx, circle_id)?;
+            store::load(tx, &fid)?;
+            store::events(tx, &fid)
         })
     }
 
     /// The app integrated every event through `through_sequence` durably.
     pub fn acknowledge_events(&self, circle_id: &str, through_sequence: u64) -> Result<()> {
         self.with_tx(|tx| {
-            store::load(tx, circle_id)?;
-            tx.execute("DELETE FROM event WHERE circle_id = ?1 AND sequence <= ?2", params![circle_id, dec(through_sequence)])?;
+            let fid = store::resolve(tx, circle_id)?;
+            store::load(tx, &fid)?;
+            tx.execute("DELETE FROM event WHERE formation_id = ?1 AND sequence <= ?2", params![&fid, dec(through_sequence)])?;
             Ok(())
         })
     }
@@ -849,7 +895,8 @@ impl CircleMls {
     /// `final_head` may still be processed.
     pub fn mark_closed(&self, circle_id: &str, final_head: u64) -> Result<()> {
         self.with_tx(|tx| {
-            let mut row = store::load(tx, circle_id)?;
+            let fid = store::resolve(tx, circle_id)?;
+            let mut row = store::load(tx, &fid)?;
             match row.phase {
                 Phase::Active => {}
                 Phase::Closed if row.final_head == Some(final_head) => return Ok(()),
@@ -869,11 +916,12 @@ impl CircleMls {
     /// prepared; a pending record may still be resolved by the log.
     pub fn begin_leave(&self, circle_id: &str) -> Result<()> {
         self.with_tx(|tx| {
-            let row = store::load(tx, circle_id)?;
+            let fid = store::resolve(tx, circle_id)?;
+            let row = store::load(tx, &fid)?;
             if !matches!(row.phase, Phase::Active | Phase::Closed) {
                 return Err(not_permitted("leave requires a formed, unerased Circle"));
             }
-            tx.execute("INSERT OR IGNORE INTO leave_intent(circle_id) VALUES (?1)", params![circle_id])?;
+            tx.execute("INSERT OR IGNORE INTO leave_intent(formation_id) VALUES (?1)", params![fid])?;
             Ok(())
         })
     }
@@ -883,7 +931,8 @@ impl CircleMls {
     /// is no skip; recovery is abandonment or a new Circle.
     pub fn mark_gap(&self, circle_id: &str, retention_floor: u64) -> Result<()> {
         self.with_tx(|tx| {
-            let row = store::load(tx, circle_id)?;
+            let fid = store::resolve(tx, circle_id)?;
+            let row = store::load(tx, &fid)?;
             if !matches!(row.phase, Phase::Active | Phase::Closed) {
                 return Err(not_permitted("a gap applies only to a formed, unerased Circle"));
             }
@@ -895,7 +944,7 @@ impl CircleMls {
                 row.cursor + 1,
                 retention_floor - 1
             );
-            store::block(tx, circle_id, &detail)
+            store::block(tx, &fid, &detail)
         })
     }
 
@@ -904,14 +953,15 @@ impl CircleMls {
     /// abandonment. Unacknowledged events are kept.
     pub fn erase(&self, circle_id: &str, abandon: bool) -> Result<()> {
         self.with_tx(|tx| {
-            let mut row = store::load(tx, circle_id)?;
+            let fid = store::resolve(tx, circle_id)?;
+            let mut row = store::load(tx, &fid)?;
             let drained = row.phase == Phase::Closed && row.final_head == Some(row.cursor);
             if !(drained || abandon) {
                 return Err(not_permitted("erase requires a drained closed Circle or explicit abandonment"));
             }
             row.engine = Vec::new();
             row.phase = Phase::Erased;
-            store::delete_outbox(tx, circle_id)?;
+            store::delete_outbox(tx, &fid)?;
             store::save(tx, &row)
         })
     }

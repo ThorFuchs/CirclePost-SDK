@@ -94,7 +94,6 @@ pub(crate) struct InviteeSession {
 #[derive(Serialize, Deserialize, Clone)]
 pub(crate) struct FormationState {
     pub role: Role,
-    pub circle_id: String,
     pub formation_id: String,
     pub member_id: String,
     pub signing_seed: String,
@@ -125,6 +124,11 @@ pub(crate) struct FormationState {
     /// Explicit irreversible local discard.
     #[serde(default)]
     pub discarded: bool,
+    /// The provider-assigned CircleID, pinned from the first validated
+    /// CircleStatus of this formation (CDA-FP-001 §6.4). Never chosen or
+    /// proposed by the client and never part of a formation record.
+    #[serde(default)]
+    pub circle_id: Option<String>,
 }
 
 /// Effect of one admitted input or local action.
@@ -178,7 +182,7 @@ impl FormationState {
     }
 
     fn scope(&self) -> Scope {
-        Scope { circle_id: self.circle_id.clone(), formation_id: self.formation_id.clone() }
+        Scope { formation_id: self.formation_id.clone() }
     }
 
     fn h(&self) -> Option<u64> {
@@ -223,7 +227,6 @@ impl FormationState {
         let body = json!({
             "type": "transfer",
             "formationProfile": PROFILE,
-            "circleID": self.circle_id,
             "formationID": self.formation_id,
             "signerMemberID": self.member_id,
             "recipientMemberID": recipient,
@@ -249,7 +252,7 @@ pub(crate) struct NewCreator<'a> {
     pub other_labels: &'a [String],
     pub authorization_key: Value,
     pub mls_signature_key: &'a [u8],
-    pub circle_id: String,
+    pub formation_id: String,
     pub member_id: String,
     pub now: u64,
 }
@@ -270,8 +273,7 @@ pub(crate) fn create(c: NewCreator) -> Result<FormationState> {
     let recipient_secret = random_bytes::<32>()?;
     let mut state = FormationState {
         role: Role::Creator,
-        circle_id: c.circle_id,
-        formation_id: random_id()?,
+        formation_id: c.formation_id,
         member_id: c.member_id,
         signing_seed: encode_b64url(&*signer.seed()),
         recipient_secret: encode_b64url(&recipient_secret),
@@ -289,6 +291,7 @@ pub(crate) fn create(c: NewCreator) -> Result<FormationState> {
         keys_erased: false,
         mls_erased: false,
         discarded: false,
+        circle_id: None,
     };
     check_distinct_keys(&[&state.authorization_key["publicKey"], &json!(state.mls_signature_key), &json!(state.own_formation_key()?)])?;
     let own_slot = random_id()?;
@@ -306,7 +309,6 @@ pub(crate) fn create(c: NewCreator) -> Result<FormationState> {
     slots.sort_by(|a, b| a.slot_id.cmp(&b.slot_id));
     let manifest = json!({
         "formationProfile": PROFILE,
-        "circleID": state.circle_id,
         "formationID": state.formation_id,
         "providerOrigin": c.origin,
         "membershipPolicy": "fixed",
@@ -344,7 +346,6 @@ impl FormationState {
         json!({
             "type": kind,
             "formationProfile": PROFILE,
-            "circleID": self.circle_id,
             "formationID": self.formation_id,
             "signerMemberID": self.member_id,
         })
@@ -425,7 +426,6 @@ impl FormationState {
         let q1 = json!({
             "type": "pair-qr-init",
             "formationProfile": PROFILE,
-            "circleID": me.circle_id,
             "formationID": me.formation_id,
             "sessionID": random_id()?,
             "slotID": slot_id,
@@ -476,7 +476,7 @@ impl FormationState {
         }
         session_fresh(&session.q1, session.started_at, now)?;
         let q1 = &session.q1;
-        let same_scope = ["formationProfile", "circleID", "formationID", "slotID"].iter().all(|f| q1[f] == q2[f]);
+        let same_scope = ["formationProfile", "formationID", "slotID"].iter().all(|f| q1[f] == q2[f]);
         if !same_scope || q2["q1Commitment"] != qr::q1_commitment(q1)? {
             return Err(formation_error("Q2 does not bind this Q1"));
         }
@@ -598,7 +598,6 @@ pub(crate) fn scan_invitation(n: NewInvitee) -> Result<(FormationState, String)>
     let recipient_secret = random_bytes::<32>()?;
     let mut state = FormationState {
         role: Role::Invitee,
-        circle_id: q1["circleID"].as_str().expect("checked").into(),
         formation_id: q1["formationID"].as_str().expect("checked").into(),
         member_id: n.member_id,
         signing_seed: encode_b64url(&*signer.seed()),
@@ -617,6 +616,7 @@ pub(crate) fn scan_invitation(n: NewInvitee) -> Result<(FormationState, String)>
         keys_erased: false,
         mls_erased: false,
         discarded: false,
+        circle_id: None,
     };
     if state.member_id == q1["creatorMemberID"] {
         return Err(formation_error("MemberID collision with the creator"));
@@ -636,7 +636,6 @@ pub(crate) fn scan_invitation(n: NewInvitee) -> Result<(FormationState, String)>
     let q2 = json!({
         "type": "pair-qr-response",
         "formationProfile": PROFILE,
-        "circleID": q1["circleID"],
         "formationID": q1["formationID"],
         "sessionID": q1["sessionID"],
         "slotID": q1["slotID"],
@@ -915,7 +914,7 @@ impl FormationState {
         let q2 = s.q2.clone().expect("pinned");
         let q2 = &q2;
         let accept = &body["payload"];
-        verify_signed(accept, "accept", &me.circle_id, &me.formation_id, &signer, &key_bytes(q2, "formationSigningKey")?)?;
+        verify_signed(accept, "accept", &me.formation_id, &signer, &key_bytes(q2, "formationSigningKey")?)?;
         let a = &accept["body"];
         let invitation = slot.invitation.clone().expect("invitation");
         let transcript = qr::pairing_transcript_digest(s.q.as_deref().expect("q"), &s.steps[0], &s.steps[1], &s.steps[2])?;
@@ -975,7 +974,6 @@ impl FormationState {
         check_manifest(m)?;
         let q1 = &s.q1;
         let pinned = commit(INTENDED_MANIFEST, m)? == q1["intendedManifestCommitment"]
-            && m["circleID"] == self.circle_id
             && m["formationID"] == self.formation_id
             && m["creatorMemberID"] == q1["creatorMemberID"]
             && m["initiatorFormationSigningKey"] == q1["formationSigningKey"]
@@ -988,7 +986,7 @@ impl FormationState {
         let h = m["humanIssuedAt"].as_u64().expect("checked");
         let h_end = h + HUMAN_WINDOW;
         let inv = &p["invitation"];
-        verify_signed(inv, "invite", &self.circle_id, &self.formation_id, q1["creatorMemberID"].as_str().expect("checked"), &key_bytes(q1, "formationSigningKey")?)?;
+        verify_signed(inv, "invite", &self.formation_id, q1["creatorMemberID"].as_str().expect("checked"), &key_bytes(q1, "formationSigningKey")?)?;
         let ib = &inv["body"];
         let (issued, expires) = (time_of(inv, "issuedAt"), time_of(inv, "expiresAt"));
         let invitation_ok = ib["intendedManifestCommitment"] == q1["intendedManifestCommitment"]
@@ -1042,7 +1040,7 @@ impl FormationState {
             return Err(not_permitted("already attested"));
         }
         let att = &record["body"]["payload"];
-        verify_signed(att, "attest", &self.circle_id, &self.formation_id, s.q1["creatorMemberID"].as_str().expect("checked"), &key_bytes(&s.q1, "formationSigningKey")?)?;
+        verify_signed(att, "attest", &self.formation_id, s.q1["creatorMemberID"].as_str().expect("checked"), &key_bytes(&s.q1, "formationSigningKey")?)?;
         let b = &att["body"];
         let bound_at = time_of(att, "boundAt");
         let ok = b["intendedManifestCommitment"] == s.q1["intendedManifestCommitment"]

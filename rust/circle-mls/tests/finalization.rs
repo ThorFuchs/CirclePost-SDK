@@ -34,9 +34,11 @@ fn eight_members_reach_the_complete_readiness_set() {
 fn application_records_wait_for_cda_activation_and_the_provision_body_is_exact() {
     let (net, f) = formed(3);
     let (creator, fid) = &net.devices[0];
-    let circle = net.status(0).circle_id;
-    let blocked = creator.prepare_application(&circle, 0, &msg_id(1), b"hello".to_vec(), None);
-    assert!(matches!(blocked, Err(CircleMlsError::NotPermitted(m)) if m.contains("activat")), "no application records before activation");
+    // Before the provider assigns the CircleID there is no ordinary Circle:
+    // a FormationID never addresses one.
+    assert_eq!(net.status(0).circle_id, None);
+    let blocked = creator.prepare_application(fid, 0, &msg_id(1), b"hello".to_vec(), None);
+    assert!(matches!(blocked, Err(CircleMlsError::UnknownCircle)), "no application records before the CircleID is pinned");
 
     let activation = creator.formation_activation(fid.clone()).unwrap();
     assert_eq!(activation.issued_at, f);
@@ -44,7 +46,9 @@ fn application_records_wait_for_cda_activation_and_the_provision_body_is_exact()
     assert_eq!(activation.provider_origin, ORIGIN);
     let body: serde_json::Value = serde_json::from_slice(activation.provision_body.as_ref().unwrap()).unwrap();
     let fields: Vec<&String> = body.as_object().unwrap().keys().collect();
-    assert_eq!(fields.len(), 10, "D flattened plus C and R");
+    assert_eq!(fields.len(), 9, "seven-field D flattened plus C and R");
+    assert!(body.get("circleID").is_none(), "the client never proposes a CircleID");
+    assert_eq!(body["formationID"], fid.as_str());
     assert_eq!(body["rosterCommitment"], activation.roster_commitment.as_str());
     assert_eq!(body["formationContextCommitment"], activation.formation_context_commitment.as_str());
     assert_eq!(body["issuedAt"], f);
@@ -176,6 +180,6 @@ fn finalization_state_survives_reopen() {
     let creator = CircleMls::open(path.to_str().unwrap()).unwrap();
     let st = creator.formation_status(fid).unwrap();
     assert_eq!(st.stage, FormationStage::ReadinessComplete);
-    assert_eq!(creator.status(&st.circle_id).unwrap().epoch, 1);
+    assert_eq!(creator.readiness_exporter(&st.formation_id, b"probe".to_vec()).unwrap().len(), 32, "the group survives reopen");
     let _ = std::fs::remove_dir_all(&dir);
 }

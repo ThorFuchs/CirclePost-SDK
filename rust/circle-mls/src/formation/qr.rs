@@ -15,10 +15,9 @@ pub const PREFIX: &str = "CIR1:";
 /// Maximum QR text length in bytes.
 pub const MAX_TEXT_BYTES: usize = 2048;
 
-const INIT_FIELDS: [&str; 12] = [
+const INIT_FIELDS: [&str; 11] = [
     "type",
     "formationProfile",
-    "circleID",
     "formationID",
     "sessionID",
     "slotID",
@@ -30,10 +29,9 @@ const INIT_FIELDS: [&str; 12] = [
     "expiresAt",
 ];
 
-const RESPONSE_FIELDS: [&str; 11] = [
+const RESPONSE_FIELDS: [&str; 10] = [
     "type",
     "formationProfile",
-    "circleID",
     "formationID",
     "sessionID",
     "slotID",
@@ -60,7 +58,7 @@ pub fn check(value: &Value) -> Result<QrKind> {
     };
     let o = Closed::new(value, if kind == QrKind::Init { &INIT_FIELDS } else { &RESPONSE_FIELDS })?;
     o.constant("formationProfile", PROFILE)?;
-    for id in ["circleID", "formationID", "sessionID", "slotID"] {
+    for id in ["formationID", "sessionID", "slotID"] {
         o.bytes(id, 16)?;
     }
     admit_ed25519_public(&o.bytes("formationSigningKey", 32)?)?;

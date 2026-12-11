@@ -733,6 +733,8 @@ internal object IntegrityCheckingUniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
+    external fun uniffi_circle_mls_checksum_func_cda_edition(
+    ): Int
     external fun uniffi_circle_mls_checksum_method_circlemls_acknowledge_events(
     ): Int
     external fun uniffi_circle_mls_checksum_method_circlemls_begin_formation(
@@ -756,6 +758,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_circle_mls_checksum_method_circlemls_mark_gap(
     ): Int
     external fun uniffi_circle_mls_checksum_method_circlemls_pending_record(
+    ): Int
+    external fun uniffi_circle_mls_checksum_method_circlemls_pin_circle_id(
     ): Int
     external fun uniffi_circle_mls_checksum_method_circlemls_prepare_application(
     ): Int
@@ -836,21 +840,21 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_circle_mls_fn_method_circlemls_acknowledge_events(`ptr`: Long,`circleId`: RustBuffer.ByValue,`throughSequence`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_circle_mls_fn_method_circlemls_begin_formation(`ptr`: Long,`circleId`: RustBuffer.ByValue,`memberId`: RustBuffer.ByValue,`origin`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    external fun uniffi_circle_mls_fn_method_circlemls_begin_formation(`ptr`: Long,`formationId`: RustBuffer.ByValue,`memberId`: RustBuffer.ByValue,`origin`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_circle_mls_fn_method_circlemls_begin_leave(`ptr`: Long,`circleId`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_circle_mls_fn_method_circlemls_cancel_pending(`ptr`: Long,`circleId`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_circle_mls_fn_method_circlemls_create_group(`ptr`: Long,`circleId`: RustBuffer.ByValue,`roster`: RustBuffer.ByValue,`keyPackages`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    external fun uniffi_circle_mls_fn_method_circlemls_create_group(`ptr`: Long,`formationId`: RustBuffer.ByValue,`roster`: RustBuffer.ByValue,`keyPackages`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_circle_mls_fn_method_circlemls_create_key_package(`ptr`: Long,`circleId`: RustBuffer.ByValue,`notBefore`: Long,`notAfter`: Long,uniffi_out_err: Pointer, 
+    external fun uniffi_circle_mls_fn_method_circlemls_create_key_package(`ptr`: Long,`formationId`: RustBuffer.ByValue,`notBefore`: Long,`notAfter`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_circle_mls_fn_method_circlemls_erase(`ptr`: Long,`circleId`: RustBuffer.ByValue,`abandon`: Byte,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_circle_mls_fn_method_circlemls_events(`ptr`: Long,`circleId`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_circle_mls_fn_method_circlemls_join_group(`ptr`: Long,`circleId`: RustBuffer.ByValue,`roster`: RustBuffer.ByValue,`welcome`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    external fun uniffi_circle_mls_fn_method_circlemls_join_group(`ptr`: Long,`formationId`: RustBuffer.ByValue,`roster`: RustBuffer.ByValue,`welcome`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_circle_mls_fn_method_circlemls_mark_closed(`ptr`: Long,`circleId`: RustBuffer.ByValue,`finalHead`: Long,uniffi_out_err: Pointer, 
     ): Unit
@@ -858,11 +862,13 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_circle_mls_fn_method_circlemls_pending_record(`ptr`: Long,`circleId`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_circle_mls_fn_method_circlemls_pin_circle_id(`ptr`: Long,`formationId`: RustBuffer.ByValue,`circleId`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Unit
     external fun uniffi_circle_mls_fn_method_circlemls_prepare_application(`ptr`: Long,`circleId`: RustBuffer.ByValue,`atHead`: Long,`messageId`: RustBuffer.ByValue,`plaintext`: RustBuffer.ByValue,`intentRef`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_circle_mls_fn_method_circlemls_prepare_self_update(`ptr`: Long,`circleId`: RustBuffer.ByValue,`atHead`: Long,`messageId`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_circle_mls_fn_method_circlemls_readiness_exporter(`ptr`: Long,`circleId`: RustBuffer.ByValue,`context`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    external fun uniffi_circle_mls_fn_method_circlemls_readiness_exporter(`ptr`: Long,`formationId`: RustBuffer.ByValue,`context`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_circle_mls_fn_method_circlemls_receive(`ptr`: Long,`circleId`: RustBuffer.ByValue,`entry`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -901,6 +907,8 @@ internal object UniffiLib {
     external fun uniffi_circle_mls_fn_method_circlemls_formation_status(`ptr`: Long,`formationId`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_circle_mls_fn_method_circlemls_formation_stop(`ptr`: Long,`formationId`: RustBuffer.ByValue,`reason`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circle_mls_fn_func_cda_edition(uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_circle_mls_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1021,10 +1029,13 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
+    if ((lib.uniffi_circle_mls_checksum_func_cda_edition() and 0xFFFF) != 15292) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_acknowledge_events() and 0xFFFF) != 14870) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circle_mls_checksum_method_circlemls_begin_formation() and 0xFFFF) != 57887) {
+    if ((lib.uniffi_circle_mls_checksum_method_circlemls_begin_formation() and 0xFFFF) != 31562) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_begin_leave() and 0xFFFF) != 11307) {
@@ -1033,10 +1044,10 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_cancel_pending() and 0xFFFF) != 14417) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circle_mls_checksum_method_circlemls_create_group() and 0xFFFF) != 50041) {
+    if ((lib.uniffi_circle_mls_checksum_method_circlemls_create_group() and 0xFFFF) != 43196) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circle_mls_checksum_method_circlemls_create_key_package() and 0xFFFF) != 5798) {
+    if ((lib.uniffi_circle_mls_checksum_method_circlemls_create_key_package() and 0xFFFF) != 34597) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_erase() and 0xFFFF) != 53044) {
@@ -1045,7 +1056,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_events() and 0xFFFF) != 55309) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circle_mls_checksum_method_circlemls_join_group() and 0xFFFF) != 52424) {
+    if ((lib.uniffi_circle_mls_checksum_method_circlemls_join_group() and 0xFFFF) != 30793) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_mark_closed() and 0xFFFF) != 18011) {
@@ -1057,13 +1068,16 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_pending_record() and 0xFFFF) != 54951) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_circle_mls_checksum_method_circlemls_pin_circle_id() and 0xFFFF) != 18834) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_prepare_application() and 0xFFFF) != 20400) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_prepare_self_update() and 0xFFFF) != 11163) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circle_mls_checksum_method_circlemls_readiness_exporter() and 0xFFFF) != 38677) {
+    if ((lib.uniffi_circle_mls_checksum_method_circlemls_readiness_exporter() and 0xFFFF) != 14372) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_receive() and 0xFFFF) != 34244) {
@@ -1084,7 +1098,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_consent() and 0xFFFF) != 45360) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_create() and 0xFFFF) != 42453) {
+    if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_create() and 0xFFFF) != 55466) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_discard() and 0xFFFF) != 12048) {
@@ -1096,7 +1110,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_pairing_qr() and 0xFFFF) != 59551) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_provider_outcome() and 0xFFFF) != 10463) {
+    if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_provider_outcome() and 0xFFFF) != 24794) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_provider_resume() and 0xFFFF) != 47942) {
@@ -1569,7 +1583,7 @@ public interface CircleMlsInterface {
      * MLS signature key pair, never reused across Circles or attempts.
      * Returns the raw 32-octet signature public key to bind in formation.
      */
-    fun `beginFormation`(`circleId`: kotlin.String, `memberId`: kotlin.String, `origin`: kotlin.String): kotlin.ByteArray
+    fun `beginFormation`(`formationId`: kotlin.String, `memberId`: kotlin.String, `origin`: kotlin.String): kotlin.ByteArray
     
     /**
      * Persists the leave intent before the first Leave transmission
@@ -1589,14 +1603,14 @@ public interface CircleMlsInterface {
      * roster, creates epoch 0 and the single Add Commit with populated
      * UpdatePath, merges to epoch 1 and returns the Welcome.
      */
-    fun `createGroup`(`circleId`: kotlin.String, `roster`: List<RosterEntry>, `keyPackages`: List<kotlin.ByteArray>): FormationResult
+    fun `createGroup`(`formationId`: kotlin.String, `roster`: List<RosterEntry>, `keyPackages`: List<kotlin.ByteArray>): FormationResult
     
     /**
      * Noncreator: the single fresh, non-last-resort KeyPackage of this
      * attempt, as a complete TLS MLSMessage (mls_key_package). The lifetime
      * is exactly `not_before..not_after` (UTC seconds, at most 86400).
      */
-    fun `createKeyPackage`(`circleId`: kotlin.String, `notBefore`: kotlin.ULong, `notAfter`: kotlin.ULong): kotlin.ByteArray
+    fun `createKeyPackage`(`formationId`: kotlin.String, `notBefore`: kotlin.ULong, `notAfter`: kotlin.ULong): kotlin.ByteArray
     
     /**
      * Erases live operational MLS secrets and staged state (logical
@@ -1615,7 +1629,7 @@ public interface CircleMlsInterface {
      * epoch 1 against the locally pinned roster. One-use: the KeyPackage
      * private material is consumed by the engine.
      */
-    fun `joinGroup`(`circleId`: kotlin.String, `roster`: List<RosterEntry>, `welcome`: kotlin.ByteArray): FormationResult
+    fun `joinGroup`(`formationId`: kotlin.String, `roster`: List<RosterEntry>, `welcome`: kotlin.ByteArray): FormationResult
     
     /**
      * Verified closure (CDA-CL-001): sticky no-send; entries through
@@ -1636,6 +1650,21 @@ public interface CircleMlsInterface {
     fun `pendingRecord`(`circleId`: kotlin.String): PreparedRecord?
     
     /**
+     * Pins the provider-assigned CircleID of this membership, taken from the
+     * first validated CircleStatus for its FormationID (CDA-FP-001 §6.4).
+     * From here on the membership is addressed by that CircleID and every
+     * log record binds it in its authenticated_data (CDA-MLS-001 §3).
+     * Repeating the same CircleID is a no-op. A different CircleID for an
+     * already pinned membership is a sticky safety conflict: the Circle is
+     * blocked and stays pinned to the first value. A CircleID already pinned
+     * by another local membership is refused and changes nothing.
+     *
+     * Callers of [`Self::formation_provider_outcome`] never need this: the
+     * formation state machine pins the CircleID itself.
+     */
+    fun `pinCircleId`(`formationId`: kotlin.String, `circleId`: kotlin.String)
+    
+    /**
      * Prepares one application record for exactly `at_head`. The bytes,
      * burned generation and outbox entry are durable before this returns;
      * transmit them unchanged (with a fresh HTTP proof per try).
@@ -1652,7 +1681,7 @@ public interface CircleMlsInterface {
      * Purpose-bound readiness exporter (CDA-FP-001 §5.4.1). Does not consume
      * message generations and changes no durable state.
      */
-    fun `readinessExporter`(`circleId`: kotlin.String, `context`: kotlin.ByteArray): kotlin.ByteArray
+    fun `readinessExporter`(`formationId`: kotlin.String, `context`: kotlin.ByteArray): kotlin.ByteArray
     
     /**
      * Processes the next contiguous log entry (`cursor + 1`). On success the
@@ -1691,7 +1720,8 @@ public interface CircleMlsInterface {
     
     /**
      * Creator: freezes a new formation attempt at H = `now`: fresh
-     * CircleID, FormationID, MemberID, slot IDs and per-attempt keys; the
+     * FormationID, MemberID, slot IDs and per-attempt keys (no CircleID: the
+     * provider assigns it at the first provision); the
      * manifest with the creator's slot and 1..7 further slots; one signed
      * invitation per slot; the creator's own binding. `provider_origin` must
      * be the participant-approved canonical HTTPS origin.
@@ -1721,8 +1751,11 @@ public interface CircleMlsInterface {
     
     /**
      * Integrates the correlated outcome of request `dispatch`. A reply to a
-     * superseded dispatch changes nothing. Local activation (the gate for
-     * application records) happens only here, on a matching `200 active`.
+     * superseded dispatch changes nothing. The first validated CircleStatus
+     * pins the provider-assigned CircleID (attempt and MLS membership, same
+     * transaction); a later different CircleID halts the attempt. Local
+     * activation (the gate for application records) happens only here, on a
+     * matching `200 active`.
      */
     fun `formationProviderOutcome`(`formationId`: kotlin.String, `dispatch`: kotlin.ULong, `outcome`: ProviderOutcome, `now`: kotlin.ULong): FormationStatus
     
@@ -1911,14 +1944,14 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
      * MLS signature key pair, never reused across Circles or attempts.
      * Returns the raw 32-octet signature public key to bind in formation.
      */
-    @Throws(CircleMlsException::class)override fun `beginFormation`(`circleId`: kotlin.String, `memberId`: kotlin.String, `origin`: kotlin.String): kotlin.ByteArray {
+    @Throws(CircleMlsException::class)override fun `beginFormation`(`formationId`: kotlin.String, `memberId`: kotlin.String, `origin`: kotlin.String): kotlin.ByteArray {
             return FfiConverterByteArray.lift(
     callWithHandle {
     uniffiRustCallWithError(CircleMlsException) { _status ->
     UniffiLib.uniffi_circle_mls_fn_method_circlemls_begin_formation(
         it,
         
-        FfiConverterString.lower(`circleId`),
+        FfiConverterString.lower(`formationId`),
         FfiConverterString.lower(`memberId`),
         FfiConverterString.lower(`origin`),_status)
 }
@@ -1970,14 +2003,14 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
      * roster, creates epoch 0 and the single Add Commit with populated
      * UpdatePath, merges to epoch 1 and returns the Welcome.
      */
-    @Throws(CircleMlsException::class)override fun `createGroup`(`circleId`: kotlin.String, `roster`: List<RosterEntry>, `keyPackages`: List<kotlin.ByteArray>): FormationResult {
+    @Throws(CircleMlsException::class)override fun `createGroup`(`formationId`: kotlin.String, `roster`: List<RosterEntry>, `keyPackages`: List<kotlin.ByteArray>): FormationResult {
             return FfiConverterTypeFormationResult.lift(
     callWithHandle {
     uniffiRustCallWithError(CircleMlsException) { _status ->
     UniffiLib.uniffi_circle_mls_fn_method_circlemls_create_group(
         it,
         
-        FfiConverterString.lower(`circleId`),
+        FfiConverterString.lower(`formationId`),
         FfiConverterSequenceTypeRosterEntry.lower(`roster`),
         FfiConverterSequenceByteArray.lower(`keyPackages`),_status)
 }
@@ -1992,14 +2025,14 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
      * attempt, as a complete TLS MLSMessage (mls_key_package). The lifetime
      * is exactly `not_before..not_after` (UTC seconds, at most 86400).
      */
-    @Throws(CircleMlsException::class)override fun `createKeyPackage`(`circleId`: kotlin.String, `notBefore`: kotlin.ULong, `notAfter`: kotlin.ULong): kotlin.ByteArray {
+    @Throws(CircleMlsException::class)override fun `createKeyPackage`(`formationId`: kotlin.String, `notBefore`: kotlin.ULong, `notAfter`: kotlin.ULong): kotlin.ByteArray {
             return FfiConverterByteArray.lift(
     callWithHandle {
     uniffiRustCallWithError(CircleMlsException) { _status ->
     UniffiLib.uniffi_circle_mls_fn_method_circlemls_create_key_package(
         it,
         
-        FfiConverterString.lower(`circleId`),
+        FfiConverterString.lower(`formationId`),
         FfiConverterULong.lower(`notBefore`),
         FfiConverterULong.lower(`notAfter`),_status)
 }
@@ -2052,14 +2085,14 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
      * epoch 1 against the locally pinned roster. One-use: the KeyPackage
      * private material is consumed by the engine.
      */
-    @Throws(CircleMlsException::class)override fun `joinGroup`(`circleId`: kotlin.String, `roster`: List<RosterEntry>, `welcome`: kotlin.ByteArray): FormationResult {
+    @Throws(CircleMlsException::class)override fun `joinGroup`(`formationId`: kotlin.String, `roster`: List<RosterEntry>, `welcome`: kotlin.ByteArray): FormationResult {
             return FfiConverterTypeFormationResult.lift(
     callWithHandle {
     uniffiRustCallWithError(CircleMlsException) { _status ->
     UniffiLib.uniffi_circle_mls_fn_method_circlemls_join_group(
         it,
         
-        FfiConverterString.lower(`circleId`),
+        FfiConverterString.lower(`formationId`),
         FfiConverterSequenceTypeRosterEntry.lower(`roster`),
         FfiConverterByteArray.lower(`welcome`),_status)
 }
@@ -2127,6 +2160,34 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
 
     
     /**
+     * Pins the provider-assigned CircleID of this membership, taken from the
+     * first validated CircleStatus for its FormationID (CDA-FP-001 §6.4).
+     * From here on the membership is addressed by that CircleID and every
+     * log record binds it in its authenticated_data (CDA-MLS-001 §3).
+     * Repeating the same CircleID is a no-op. A different CircleID for an
+     * already pinned membership is a sticky safety conflict: the Circle is
+     * blocked and stays pinned to the first value. A CircleID already pinned
+     * by another local membership is refused and changes nothing.
+     *
+     * Callers of [`Self::formation_provider_outcome`] never need this: the
+     * formation state machine pins the CircleID itself.
+     */
+    @Throws(CircleMlsException::class)override fun `pinCircleId`(`formationId`: kotlin.String, `circleId`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circle_mls_fn_method_circlemls_pin_circle_id(
+        it,
+        
+        FfiConverterString.lower(`formationId`),
+        FfiConverterString.lower(`circleId`),_status)
+}
+    }
+    
+    
+
+    
+    /**
      * Prepares one application record for exactly `at_head`. The bytes,
      * burned generation and outbox entry are durable before this returns;
      * transmit them unchanged (with a fresh HTTP proof per try).
@@ -2175,14 +2236,14 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
      * Purpose-bound readiness exporter (CDA-FP-001 §5.4.1). Does not consume
      * message generations and changes no durable state.
      */
-    @Throws(CircleMlsException::class)override fun `readinessExporter`(`circleId`: kotlin.String, `context`: kotlin.ByteArray): kotlin.ByteArray {
+    @Throws(CircleMlsException::class)override fun `readinessExporter`(`formationId`: kotlin.String, `context`: kotlin.ByteArray): kotlin.ByteArray {
             return FfiConverterByteArray.lift(
     callWithHandle {
     uniffiRustCallWithError(CircleMlsException) { _status ->
     UniffiLib.uniffi_circle_mls_fn_method_circlemls_readiness_exporter(
         it,
         
-        FfiConverterString.lower(`circleId`),
+        FfiConverterString.lower(`formationId`),
         FfiConverterByteArray.lower(`context`),_status)
 }
     }
@@ -2313,7 +2374,8 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
     
     /**
      * Creator: freezes a new formation attempt at H = `now`: fresh
-     * CircleID, FormationID, MemberID, slot IDs and per-attempt keys; the
+     * FormationID, MemberID, slot IDs and per-attempt keys (no CircleID: the
+     * provider assigns it at the first provision); the
      * manifest with the creator's slot and 1..7 further slots; one signed
      * invitation per slot; the creator's own binding. `provider_origin` must
      * be the participant-approved canonical HTTPS origin.
@@ -2402,8 +2464,11 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
     
     /**
      * Integrates the correlated outcome of request `dispatch`. A reply to a
-     * superseded dispatch changes nothing. Local activation (the gate for
-     * application records) happens only here, on a matching `200 active`.
+     * superseded dispatch changes nothing. The first validated CircleStatus
+     * pins the provider-assigned CircleID (attempt and MLS membership, same
+     * transaction); a later different CircleID halts the attempt. Local
+     * activation (the gate for application records) happens only here, on a
+     * matching `200 active`.
      */
     @Throws(CircleMlsException::class)override fun `formationProviderOutcome`(`formationId`: kotlin.String, `dispatch`: kotlin.ULong, `outcome`: ProviderOutcome, `now`: kotlin.ULong): FormationStatus {
             return FfiConverterTypeFormationStatus.lift(
@@ -2837,8 +2902,6 @@ public object FfiConverterTypeCircleStatus: FfiConverterRustBuffer<CircleStatus>
 data class FormationActivation (
     var `formationId`: kotlin.String
     , 
-    var `circleId`: kotlin.String
-    , 
     var `providerOrigin`: kotlin.String
     , 
     var `rosterCommitment`: kotlin.String
@@ -2856,8 +2919,9 @@ data class FormationActivation (
     var `expiresAt`: kotlin.ULong
     , 
     /**
-     * Creator only: the exact JCS bytes of the ten-field CDA provision body
-     * (routing descriptor D plus C and R). None on a noncreator device.
+     * Creator only: the exact JCS bytes of the nine-field CDA provision body
+     * (seven-field routing descriptor D plus C and R; no CircleID). None on
+     * a noncreator device.
      */
     var `provisionBody`: kotlin.ByteArray?
     
@@ -2880,7 +2944,6 @@ public object FfiConverterTypeFormationActivation: FfiConverterRustBuffer<Format
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterOptionalByteArray.read(buf),
@@ -2889,7 +2952,6 @@ public object FfiConverterTypeFormationActivation: FfiConverterRustBuffer<Format
 
     override fun allocationSize(value: FormationActivation) = (
             FfiConverterString.allocationSize(value.`formationId`) +
-            FfiConverterString.allocationSize(value.`circleId`) +
             FfiConverterString.allocationSize(value.`providerOrigin`) +
             FfiConverterString.allocationSize(value.`rosterCommitment`) +
             FfiConverterString.allocationSize(value.`formationContextCommitment`) +
@@ -2900,7 +2962,6 @@ public object FfiConverterTypeFormationActivation: FfiConverterRustBuffer<Format
 
     override fun write(value: FormationActivation, buf: ByteBuffer) {
             FfiConverterString.write(value.`formationId`, buf)
-            FfiConverterString.write(value.`circleId`, buf)
             FfiConverterString.write(value.`providerOrigin`, buf)
             FfiConverterString.write(value.`rosterCommitment`, buf)
             FfiConverterString.write(value.`formationContextCommitment`, buf)
@@ -3083,7 +3144,12 @@ public object FfiConverterTypeFormationSlot: FfiConverterRustBuffer<FormationSlo
 data class FormationStatus (
     var `formationId`: kotlin.String
     , 
-    var `circleId`: kotlin.String
+    /**
+     * The provider-assigned CircleID, pinned from the first validated
+     * CircleStatus for this formation (CDA-FP-001 §6.4); None before. Every
+     * ordinary operation addresses the Circle by this value.
+     */
+    var `circleId`: kotlin.String?
     , 
     var `memberId`: kotlin.String
     , 
@@ -3168,7 +3234,7 @@ public object FfiConverterTypeFormationStatus: FfiConverterRustBuffer<FormationS
     override fun read(buf: ByteBuffer): FormationStatus {
         return FormationStatus(
             FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterTypeFormationRole.read(buf),
             FfiConverterTypeFormationStage.read(buf),
@@ -3191,7 +3257,7 @@ public object FfiConverterTypeFormationStatus: FfiConverterRustBuffer<FormationS
 
     override fun allocationSize(value: FormationStatus) = (
             FfiConverterString.allocationSize(value.`formationId`) +
-            FfiConverterString.allocationSize(value.`circleId`) +
+            FfiConverterOptionalString.allocationSize(value.`circleId`) +
             FfiConverterString.allocationSize(value.`memberId`) +
             FfiConverterTypeFormationRole.allocationSize(value.`role`) +
             FfiConverterTypeFormationStage.allocationSize(value.`stage`) +
@@ -3213,7 +3279,7 @@ public object FfiConverterTypeFormationStatus: FfiConverterRustBuffer<FormationS
 
     override fun write(value: FormationStatus, buf: ByteBuffer) {
             FfiConverterString.write(value.`formationId`, buf)
-            FfiConverterString.write(value.`circleId`, buf)
+            FfiConverterOptionalString.write(value.`circleId`, buf)
             FfiConverterString.write(value.`memberId`, buf)
             FfiConverterTypeFormationRole.write(value.`role`, buf)
             FfiConverterTypeFormationStage.write(value.`stage`, buf)
@@ -3400,6 +3466,10 @@ public object FfiConverterTypePreparedRecord: FfiConverterRustBuffer<PreparedRec
  * A CircleStatus decoded by the validating CDA client.
  */
 data class ProviderCircleStatus (
+    /**
+     * The provider-assigned CircleID. Pinned from the first validated
+     * status; a different value later halts the attempt (sticky conflict).
+     */
     var `circleId`: kotlin.String
     , 
     var `formationId`: kotlin.String
@@ -3559,16 +3629,18 @@ public object FfiConverterTypeProviderProgress: FfiConverterRustBuffer<ProviderP
 
 
 /**
- * One exact provider request. Send `body` unchanged, signed by the initial
- * authorization key `key_id` of `member_id` with a fresh HTTP signature, and
- * report the result with the same `dispatch`.
+ * One exact provider request to `/v1/formations/{formation_id}...`. Send
+ * `body` unchanged, signed by the initial authorization key `key_id` of
+ * `member_id` with a fresh HTTP signature over the formation scope {origin,
+ * formationID, memberID, keyID}, and report the result with the same
+ * `dispatch`. No CircleID is sent: the provider assigns it.
  */
 data class ProviderRequest (
     var `dispatch`: kotlin.ULong
     , 
     var `operation`: ProviderOperation
     , 
-    var `circleId`: kotlin.String
+    var `formationId`: kotlin.String
     , 
     var `memberId`: kotlin.String
     , 
@@ -3606,7 +3678,7 @@ public object FfiConverterTypeProviderRequest: FfiConverterRustBuffer<ProviderRe
     override fun allocationSize(value: ProviderRequest) = (
             FfiConverterULong.allocationSize(value.`dispatch`) +
             FfiConverterTypeProviderOperation.allocationSize(value.`operation`) +
-            FfiConverterString.allocationSize(value.`circleId`) +
+            FfiConverterString.allocationSize(value.`formationId`) +
             FfiConverterString.allocationSize(value.`memberId`) +
             FfiConverterString.allocationSize(value.`keyId`) +
             FfiConverterByteArray.allocationSize(value.`body`)
@@ -3615,7 +3687,7 @@ public object FfiConverterTypeProviderRequest: FfiConverterRustBuffer<ProviderRe
     override fun write(value: ProviderRequest, buf: ByteBuffer) {
             FfiConverterULong.write(value.`dispatch`, buf)
             FfiConverterTypeProviderOperation.write(value.`operation`, buf)
-            FfiConverterString.write(value.`circleId`, buf)
+            FfiConverterString.write(value.`formationId`, buf)
             FfiConverterString.write(value.`memberId`, buf)
             FfiConverterString.write(value.`keyId`, buf)
             FfiConverterByteArray.write(value.`body`, buf)
@@ -3769,7 +3841,9 @@ sealed class CircleMlsException(message: String): kotlin.Exception(message) {
         class Formation(message: String) : CircleMlsException(message)
         
     /**
-     * No Circle with this ID is stored.
+     * No Circle with this ID is stored: for ordinary operations no local
+     * membership has pinned this provider-assigned CircleID; for formation
+     * operations no membership exists for this FormationID.
      */
         class UnknownCircle(message: String) : CircleMlsException(message)
         
@@ -4101,15 +4175,15 @@ public object FfiConverterTypeProviderObservation: FfiConverterRustBuffer<Provid
 enum class ProviderOperation {
     
     /**
-     * `PUT /v1/circles/{circleID}` (creator).
+     * `PUT /v1/formations/{formationID}` (creator).
      */
     PROVISION,
     /**
-     * `POST /v1/circles/{circleID}/activation`.
+     * `POST /v1/formations/{formationID}/activation`.
      */
     ACTIVATE,
     /**
-     * `POST /v1/circles/{circleID}/formation-abort`.
+     * `POST /v1/formations/{formationID}/formation-abort`.
      */
     ABORT;
 
@@ -4981,4 +5055,18 @@ public object FfiConverterSequenceTypeRosterEntry: FfiConverterRustBuffer<List<R
         }
     }
 }
+        /**
+         * [`CDA_EDITION`] for the bindings, so platform code can check that its own
+         * discovery constant equals the core's.
+         */ fun `cdaEdition`(): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_circle_mls_fn_func_cda_edition(
+    
+        _status)
+}
+    )
+    }
+    
+
 

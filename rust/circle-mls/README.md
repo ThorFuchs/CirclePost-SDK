@@ -2,14 +2,29 @@
 
 The CDA-MLS-001 engine facade of the Circle SDK. It wraps OpenMLS 0.9.2 (ciphersuite `0x0001`) and keeps all MLS and log state for any number of Circles in one SQLite database. The engine choice is recorded in [SDK-D01](../../docs/decisions/SDK-D01-mls-engine.md).
 
+It implements CDA edition `0.1.0-draft.22` (`profile::CDA_EDITION`, exported as `cda_edition()`), including erratum E04: the provider assigns the CircleID at the first provision, the client never proposes one, and the MLS group_id is the FormationID.
+
+## Identifiers
+
+| Identifier | Chosen by | Used for |
+|---|---|---|
+| FormationID | the creating client | every formation record, QR root, transfer, readiness context, the routing descriptor D, the formation routes `/v1/formations/{formationID}`, and the raw MLS group_id |
+| CircleID | the provider, at the first admitted provision | provider routes `/v1/circles/{circleID}/…` and the log AAD `["CDA/1/MLS-log",origin,circleID,memberID,messageID,atHead]` |
+
+A membership is created and formed under its FormationID. It is pinned to the CircleID from the first validated CircleStatus (`pin_circle_id`, or automatically through `formation_provider_outcome`). Only then is it addressable by the ordinary operations, which all take the pinned CircleID. A later different CircleID is a sticky conflict. A CircleID already pinned by another local membership is refused.
+
+The database schema is version 2 (`PRAGMA user_version`). A database of an earlier edition is refused on open; E04 state cannot be migrated.
+
 ## Contract
 
 - **Transactions.** Every operation runs in one `IMMEDIATE` SQLite transaction. The MLS provider snapshot, cursor, epoch, outbox, attempt record and event queue commit together or not at all. An error changes nothing. A blocked Circle stores only the block reason.
-- **Formation.**
+- **Formation** (keyed by FormationID).
   - `begin_formation` returns the signature key for the roster.
   - `create_key_package` makes the one KeyPackage, with a lifetime of at most 86 400 s.
-  - `create_group` / `join_group` check the pinned roster (MemberID as BasicCredential, signature key) and reach epoch 1.
+  - `create_group` / `join_group` check the pinned roster (MemberID as BasicCredential, signature key) and reach epoch 1 with group_id = FormationID.
   - `readiness_exporter` derives the readiness value (`CIR/async/1/readiness`).
+  - `pin_circle_id` pins the provider-assigned CircleID.
+- **Ordinary operations** (keyed by the pinned CircleID): everything below.
 - **Send.**
   - `prepare_application` / `prepare_self_update` require the cursor to be at the head the caller states. They allow one unresolved attempt per Circle.
   - The prepared record is durable before it is returned. A self-update is a staged commit with an empty proposal list and an UpdatePath.
@@ -33,7 +48,7 @@ The `formation` module holds the byte-exact building blocks of `cda-formation-as
 | `keys` | Strict Ed25519 key and signature admission (subgroup, small order, canonical R, S < L, `verify_strict`), X25519 admission (canonical u < p, no high bit, no low-order point), per-attempt formation signer |
 | `qr` | `CIR1:` texts for `pair-qr-init` and `pair-qr-response` with closed shapes; Q1 link, credential, pair and transcript commitments |
 | `envelope` | `cir-oob-v1`: HPKE Base X25519/HKDF-SHA256/AES-128-GCM with exact info and empty AAD; closed transfer shape for the ten kinds; signer, manifest and time verification |
-| `records` | Closed shapes of the manifest and the six signed record types; label rules; H window |
+| `records` | Closed shapes of the manifest and the six signed record types (no `circleID`); label rules; H window |
 | `pairing` | The pairing and binding state machine for both roles (crate-internal) |
 | `finalize` | Finalization up to G03: FStart, offers, selection lock and initial group, T/C/R from engine state, readiness (crate-internal) |
 
@@ -58,14 +73,14 @@ The `formation` module holds the byte-exact building blocks of `cda-formation-as
 | Creator | `formation_receive` (keypackage-offer) | Verifies each offer and its KeyPackage at admission. The last offer locks the selection, creates the group at epoch 1 and returns initial-group plus the own readiness for every noncreator |
 | Invitee | `formation_receive` (initial-group) | Verifies the selection with its own exact offer, joins through the Welcome, derives T, C and R itself (a differing claim halts) and returns its readiness for every other member |
 | Both | `formation_receive` (readiness) | Verifies one original ready statement, directly or relayed, including the recomputed exporter witness. Readiness before the group is rejected without allocation and must be delivered again |
-| Both | `formation_activation` | After G03: R, C, F, E and, on the creator, the exact JCS bytes of the ten-field CDA provision body |
+| Both | `formation_activation` | After G03: R, C, F, E and, on the creator, the exact JCS bytes of the nine-field CDA provision body (seven-field D plus C and R, no CircleID) |
 
 ### Provider and abort API (UniFFI)
 
 | Role | Call | Result |
 |---|---|---|
-| Both | `formation_provider_step` | The next CDA request (provision, own activation, provider abort) with exact body, signing member and key; or wait until a time; or idle with the reason. Exposure flag and attempt are durable before it returns |
-| Both | `formation_provider_outcome` | Integrates the answer to one dispatch (CircleStatus, Problem with Retry-After, or unknown). Local activation only on a matching `200 active`; until then `prepare_application` refuses application records |
+| Both | `formation_provider_step` | The next CDA request (provision `PUT /v1/formations/{formationID}`, own activation `POST …/activation`, provider abort `POST …/formation-abort`) with FormationID, exact body, signing member and key; or wait until a time; or idle with the reason. Exposure flag and attempt are durable before it returns |
+| Both | `formation_provider_outcome` | Integrates the answer to one dispatch (CircleStatus, Problem with Retry-After, or unknown). The first validated CircleStatus pins its CircleID (`FormationStatus.circle_id`); a different one later halts. Local activation only on a matching `200 active`; until then `prepare_application` refuses application records |
 | Both | `formation_provider_resume` | Explicit new episode after a pause or after E (reconciliation of an exposed request, at most 8 attempts) |
 | Both | `formation_abort` | Local stop before activation; advisory abort transfers to bound members; optionally a provider abort before E |
 | Both | `formation_discard` | Explicit discard after a stop: keys and MLS state are erased |
@@ -76,7 +91,7 @@ Engine work (KeyPackage, group creation, Welcome, exporter) runs in the same SQL
 
 Every call is one IMMEDIATE transaction: state, replay facts (envelope ID, digest, semantic key, cached response) and prepared envelopes are durable before the call returns. The app passes a trusted UTC `now`; a regressing clock fails closed.
 
-`tests/pairing.rs` and `tests/finalization.rs` run real devices end to end (2, 3 and 8 members up to G03); `src/formation_api_tests.rs` sends authentic but deviating transfers signed with real device keys. The tests in `tests/formation.rs` port the F02A and F02B recipes of `cda-f1` and compare every frozen value; the copied vectors are in `tests/fixtures/formation`.
+`tests/pairing.rs` and `tests/finalization.rs` run real devices end to end (2, 3 and 8 members up to G03); `src/formation_api_tests.rs` sends authentic but deviating transfers signed with real device keys. The tests in `tests/formation.rs` port the draft.22 F02A and F02B recipes and compare every vector value, the two-member formation and provision fixtures byte for byte, and the Q1/Q2 texts and QR-mode Q of the CDA-PC-001 vectors. The code-pairing derivations of CDA-PC-001 (CPace, SAS, tags) are not implemented here (S16). The copied vectors are in `tests/fixtures/formation`.
 
 ## Swift bindings
 
@@ -111,7 +126,7 @@ The XCFramework holds static libraries for `aarch64-apple-ios`, the iOS simulato
 ## Evidence
 
 The evidence is:
-- the Rust tests: 16 facade (`tests/facade.rs`), 12 formation (`tests/formation.rs`), 18 pairing (`tests/pairing.rs`), 8 finalization (`tests/finalization.rs`), 10 provider (`tests/provider.rs`) and 6 OpenMLS spike (`tests/openmls_profile_spike.rs`), plus 8 unit tests;
-- the Swift smoke package: 5 binding tests, 6 driver and session tests against an in-process fake provider (leave/closure, retention gap and rotation expiry included), and 8 S04–S06 interop tests that run only with `scripts/circle-s04-interop.sh`.
+- the Rust tests: 20 facade (`tests/facade.rs`), 14 formation (`tests/formation.rs`), 18 pairing (`tests/pairing.rs`), 8 finalization (`tests/finalization.rs`), 12 provider (`tests/provider.rs`) and 6 OpenMLS spike (`tests/openmls_profile_spike.rs`), plus 8 unit tests (draft.22, run on Linux with cargo 1.97.0 on 2026-12-11);
+- the Swift smoke package: 5 binding tests, 6 driver and session tests against an in-process fake provider (leave/closure, retention gap and rotation expiry included), and 8 S04–S06 interop tests that run only with `scripts/circle-s04-interop.sh`. These ran against the draft.20 interface and are not yet re-run for draft.22.
 
 The binding tests ran on Linux, and the first three also on macOS. Everything else ran on Linux only. This is local evidence only. It is not CDA conformance or iPhone-device evidence.

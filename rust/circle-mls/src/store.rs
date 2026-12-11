@@ -8,7 +8,8 @@ use crate::types::{CircleEvent, EventKind, Phase, PreparedRecord, RecordKind, Ro
 
 pub(crate) const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS circle (
-    circle_id      TEXT PRIMARY KEY,
+    formation_id   TEXT PRIMARY KEY,
+    circle_id      TEXT UNIQUE,
     member_id      TEXT NOT NULL,
     origin         TEXT NOT NULL,
     signature_key  BLOB NOT NULL,
@@ -24,7 +25,7 @@ CREATE TABLE IF NOT EXISTS circle (
     lane_unechoed  INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 CREATE TABLE IF NOT EXISTS outbox (
-    circle_id        TEXT PRIMARY KEY REFERENCES circle(circle_id) ON DELETE CASCADE,
+    formation_id     TEXT PRIMARY KEY REFERENCES circle(formation_id) ON DELETE CASCADE,
     message_id       TEXT NOT NULL,
     at_head          TEXT NOT NULL,
     kind             TEXT NOT NULL,
@@ -36,15 +37,15 @@ CREATE TABLE IF NOT EXISTS outbox (
     receipt_digest   BLOB
 ) STRICT;
 CREATE TABLE IF NOT EXISTS attempt (
-    circle_id   TEXT NOT NULL REFERENCES circle(circle_id) ON DELETE CASCADE,
+    formation_id TEXT NOT NULL REFERENCES circle(formation_id) ON DELETE CASCADE,
     message_id  TEXT NOT NULL,
     disposition TEXT NOT NULL,
     sequence    TEXT NOT NULL,
     digest      BLOB NOT NULL,
-    PRIMARY KEY (circle_id, message_id)
+    PRIMARY KEY (formation_id, message_id)
 ) STRICT;
 CREATE TABLE IF NOT EXISTS event (
-    circle_id        TEXT NOT NULL REFERENCES circle(circle_id) ON DELETE CASCADE,
+    formation_id        TEXT NOT NULL REFERENCES circle(formation_id) ON DELETE CASCADE,
     sequence         TEXT NOT NULL,
     ordinal          INTEGER NOT NULL,
     kind             TEXT NOT NULL,
@@ -53,14 +54,13 @@ CREATE TABLE IF NOT EXISTS event (
     plaintext        BLOB,
     intent_ref       TEXT,
     epoch            TEXT NOT NULL,
-    PRIMARY KEY (circle_id, sequence, ordinal)
+    PRIMARY KEY (formation_id, sequence, ordinal)
 ) STRICT;
 CREATE TABLE IF NOT EXISTS leave_intent (
-    circle_id  TEXT PRIMARY KEY REFERENCES circle(circle_id) ON DELETE CASCADE
+    formation_id TEXT PRIMARY KEY REFERENCES circle(formation_id) ON DELETE CASCADE
 ) STRICT;
 CREATE TABLE IF NOT EXISTS formation (
     formation_id         TEXT PRIMARY KEY,
-    circle_id            TEXT NOT NULL,
     recipient_key_digest TEXT NOT NULL UNIQUE,
     state                TEXT NOT NULL,
     pending_engine       BLOB
@@ -77,11 +77,31 @@ CREATE TABLE IF NOT EXISTS formation_input (
 ) STRICT;
 "#;
 
+/// Schema version (SQLite `user_version`). Version 2 is CDA edition
+/// 0.1.0-draft.22 (erratum E04): memberships are keyed by FormationID (the
+/// MLS group_id) and carry the provider-assigned CircleID once pinned.
+pub(crate) const SCHEMA_VERSION: i64 = 2;
+
 pub(crate) fn open(conn: &Connection) -> Result<()> {
     conn.pragma_update(None, "journal_mode", "WAL")?;
     conn.pragma_update(None, "synchronous", "FULL")?;
     conn.pragma_update(None, "foreign_keys", "ON")?;
+    let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    let tables: i64 = conn.query_row("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'", [], |r| r.get(0))?;
+    match (version, tables) {
+        (SCHEMA_VERSION, _) => {}
+        (0, 0) => {}
+        _ => {
+            // No migration: E04 changes group_id, records and routes, so
+            // earlier-edition state cannot interoperate (draft.20 data is
+            // discarded, CDA-E04 §3). Fail closed; the app decides.
+            return Err(CircleMlsError::Storage(format!(
+                "database schema version {version} predates CDA edition 0.1.0-draft.22; it cannot be migrated"
+            )));
+        }
+    }
     conn.execute_batch(SCHEMA)?;
+    conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
     Ok(())
 }
 
@@ -98,7 +118,10 @@ pub(crate) fn undec(s: &str) -> Result<u64> {
 
 /// One Circle membership's durable state.
 pub(crate) struct CircleRow {
-    pub circle_id: String,
+    /// Local key and raw MLS group_id (CDA-MLS-001 §2).
+    pub formation_id: String,
+    /// Provider-assigned CircleID once pinned (log AAD, provider routes).
+    pub circle_id: Option<String>,
     pub member_id: String,
     pub origin: String,
     pub signature_key: Vec<u8>,
@@ -116,12 +139,12 @@ pub(crate) struct CircleRow {
     pub lane_unechoed: u64,
 }
 
-pub(crate) fn load(tx: &Transaction, circle_id: &str) -> Result<CircleRow> {
+pub(crate) fn load(tx: &Transaction, formation_id: &str) -> Result<CircleRow> {
     let row = tx
         .query_row(
-            "SELECT circle_id, member_id, origin, signature_key, phase, roster, engine, cursor, epoch, final_head,
-                    blocked, key_package, lane_records, lane_unechoed FROM circle WHERE circle_id = ?1",
-            params![circle_id],
+            "SELECT formation_id, member_id, origin, signature_key, phase, roster, engine, cursor, epoch, final_head,
+                    blocked, key_package, lane_records, lane_unechoed, circle_id FROM circle WHERE formation_id = ?1",
+            params![formation_id],
             |r| {
                 Ok((
                     r.get::<_, String>(0)?,
@@ -138,6 +161,7 @@ pub(crate) fn load(tx: &Transaction, circle_id: &str) -> Result<CircleRow> {
                     r.get::<_, i64>(11)?,
                     r.get::<_, i64>(12)?,
                     r.get::<_, i64>(13)?,
+                    r.get::<_, Option<String>>(14)?,
                 ))
             },
         )
@@ -148,7 +172,8 @@ pub(crate) fn load(tx: &Transaction, circle_id: &str) -> Result<CircleRow> {
         None => None,
     };
     Ok(CircleRow {
-        circle_id: row.0,
+        formation_id: row.0,
+        circle_id: row.14,
         member_id: row.1,
         origin: row.2,
         signature_key: row.3,
@@ -166,14 +191,14 @@ pub(crate) fn load(tx: &Transaction, circle_id: &str) -> Result<CircleRow> {
 }
 
 pub(crate) fn insert(tx: &Transaction, row: &CircleRow) -> Result<()> {
-    let exists: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM circle WHERE circle_id = ?1)", params![row.circle_id], |r| r.get(0))?;
+    let exists: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM circle WHERE formation_id = ?1)", params![row.formation_id], |r| r.get(0))?;
     if exists {
-        return Err(CircleMlsError::NotPermitted("circle already exists; formation is never restarted in place".into()));
+        return Err(CircleMlsError::NotPermitted("a membership for this FormationID already exists; formation is never restarted in place".into()));
     }
     tx.execute(
-        "INSERT INTO circle (circle_id, member_id, origin, signature_key, phase, engine, cursor, epoch)
+        "INSERT INTO circle (formation_id, member_id, origin, signature_key, phase, engine, cursor, epoch)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-        params![row.circle_id, row.member_id, row.origin, row.signature_key, row.phase.as_str(), row.engine, dec(row.cursor), dec(row.epoch)],
+        params![row.formation_id, row.member_id, row.origin, row.signature_key, row.phase.as_str(), row.engine, dec(row.cursor), dec(row.epoch)],
     )?;
     Ok(())
 }
@@ -182,9 +207,9 @@ pub(crate) fn save(tx: &Transaction, row: &CircleRow) -> Result<()> {
     let roster = row.roster.as_ref().map(|r| serde_json::to_string(r).expect("roster serializes"));
     tx.execute(
         "UPDATE circle SET phase = ?2, roster = ?3, engine = ?4, cursor = ?5, epoch = ?6, final_head = ?7, blocked = ?8,
-                key_package = ?9, lane_records = ?10, lane_unechoed = ?11 WHERE circle_id = ?1",
+                key_package = ?9, lane_records = ?10, lane_unechoed = ?11 WHERE formation_id = ?1",
         params![
-            row.circle_id,
+            row.formation_id,
             row.phase.as_str(),
             roster,
             row.engine,
@@ -200,18 +225,37 @@ pub(crate) fn save(tx: &Transaction, row: &CircleRow) -> Result<()> {
     Ok(())
 }
 
+/// The FormationID of the membership that pinned `circle_id`, if any.
+pub(crate) fn formation_for_circle(tx: &Transaction, circle_id: &str) -> Result<Option<String>> {
+    Ok(tx
+        .query_row("SELECT formation_id FROM circle WHERE circle_id = ?1", params![circle_id], |r| r.get(0))
+        .optional()?)
+}
+
+/// Resolves a pinned provider CircleID to its membership's FormationID.
+/// Ordinary operations exist only once the CircleID is pinned.
+pub(crate) fn resolve(tx: &Transaction, circle_id: &str) -> Result<String> {
+    formation_for_circle(tx, circle_id)?.ok_or(CircleMlsError::UnknownCircle)
+}
+
+/// Pins the provider-assigned CircleID on an unpinned membership.
+pub(crate) fn pin_circle(tx: &Transaction, formation_id: &str, circle_id: &str) -> Result<()> {
+    tx.execute("UPDATE circle SET circle_id = ?2 WHERE formation_id = ?1 AND circle_id IS NULL", params![formation_id, circle_id])?;
+    Ok(())
+}
+
 /// Sticky block: only the reason is written; engine state stays at the last
 /// trustworthy snapshot.
-pub(crate) fn block(tx: &Transaction, circle_id: &str, reason: &str) -> Result<()> {
-    tx.execute("UPDATE circle SET blocked = ?2 WHERE circle_id = ?1 AND blocked IS NULL", params![circle_id, reason])?;
+pub(crate) fn block(tx: &Transaction, formation_id: &str, reason: &str) -> Result<()> {
+    tx.execute("UPDATE circle SET blocked = ?2 WHERE formation_id = ?1 AND blocked IS NULL", params![formation_id, reason])?;
     Ok(())
 }
 
 /// Durable leave intent (CDA-CL-001): sends, rotation and Push stay
 /// suspended from before the first Leave transmission.
-pub(crate) fn leave_intended(tx: &Transaction, circle_id: &str) -> Result<bool> {
+pub(crate) fn leave_intended(tx: &Transaction, formation_id: &str) -> Result<bool> {
     Ok(tx
-        .query_row("SELECT 1 FROM leave_intent WHERE circle_id = ?1", params![circle_id], |_| Ok(()))
+        .query_row("SELECT 1 FROM leave_intent WHERE formation_id = ?1", params![formation_id], |_| Ok(()))
         .optional()?
         .is_some())
 }
@@ -221,12 +265,12 @@ pub(crate) struct OutboxRow {
     pub receipt: Option<(u64, Vec<u8>)>,
 }
 
-pub(crate) fn load_outbox(tx: &Transaction, circle_id: &str) -> Result<Option<OutboxRow>> {
+pub(crate) fn load_outbox(tx: &Transaction, formation_id: &str) -> Result<Option<OutboxRow>> {
     let r = tx
         .query_row(
             "SELECT message_id, at_head, kind, bytes, intent_ref, epoch, cancelled, receipt_sequence, receipt_digest
-             FROM outbox WHERE circle_id = ?1",
-            params![circle_id],
+             FROM outbox WHERE formation_id = ?1",
+            params![formation_id],
             |r| {
                 Ok((
                     r.get::<_, String>(0)?,
@@ -260,49 +304,49 @@ pub(crate) fn load_outbox(tx: &Transaction, circle_id: &str) -> Result<Option<Ou
     }))
 }
 
-pub(crate) fn insert_outbox(tx: &Transaction, circle_id: &str, record: &PreparedRecord, epoch: u64) -> Result<()> {
+pub(crate) fn insert_outbox(tx: &Transaction, formation_id: &str, record: &PreparedRecord, epoch: u64) -> Result<()> {
     tx.execute(
-        "INSERT INTO outbox (circle_id, message_id, at_head, kind, bytes, intent_ref, epoch) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-        params![circle_id, record.message_id, dec(record.at_head), record.kind.as_str(), record.bytes, record.intent_ref, dec(epoch)],
+        "INSERT INTO outbox (formation_id, message_id, at_head, kind, bytes, intent_ref, epoch) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![formation_id, record.message_id, dec(record.at_head), record.kind.as_str(), record.bytes, record.intent_ref, dec(epoch)],
     )?;
     Ok(())
 }
 
-pub(crate) fn delete_outbox(tx: &Transaction, circle_id: &str) -> Result<()> {
-    tx.execute("DELETE FROM outbox WHERE circle_id = ?1", params![circle_id])?;
+pub(crate) fn delete_outbox(tx: &Transaction, formation_id: &str) -> Result<()> {
+    tx.execute("DELETE FROM outbox WHERE formation_id = ?1", params![formation_id])?;
     Ok(())
 }
 
-pub(crate) fn record_attempt(tx: &Transaction, circle_id: &str, message_id: &str, disposition: &str, sequence: u64, digest: &[u8]) -> Result<()> {
+pub(crate) fn record_attempt(tx: &Transaction, formation_id: &str, message_id: &str, disposition: &str, sequence: u64, digest: &[u8]) -> Result<()> {
     tx.execute(
-        "INSERT INTO attempt (circle_id, message_id, disposition, sequence, digest) VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![circle_id, message_id, disposition, dec(sequence), digest],
+        "INSERT INTO attempt (formation_id, message_id, disposition, sequence, digest) VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![formation_id, message_id, disposition, dec(sequence), digest],
     )?;
     Ok(())
 }
 
-pub(crate) fn load_attempt(tx: &Transaction, circle_id: &str, message_id: &str) -> Result<Option<(String, u64, Vec<u8>)>> {
+pub(crate) fn load_attempt(tx: &Transaction, formation_id: &str, message_id: &str) -> Result<Option<(String, u64, Vec<u8>)>> {
     let r = tx
         .query_row(
-            "SELECT disposition, sequence, digest FROM attempt WHERE circle_id = ?1 AND message_id = ?2",
-            params![circle_id, message_id],
+            "SELECT disposition, sequence, digest FROM attempt WHERE formation_id = ?1 AND message_id = ?2",
+            params![formation_id, message_id],
             |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Vec<u8>>(2)?)),
         )
         .optional()?;
     r.map(|(d, s, g)| Ok((d, undec(&s)?, g))).transpose()
 }
 
-pub(crate) fn insert_event(tx: &Transaction, circle_id: &str, event: &CircleEvent) -> Result<()> {
+pub(crate) fn insert_event(tx: &Transaction, formation_id: &str, event: &CircleEvent) -> Result<()> {
     let ordinal: i64 = tx.query_row(
-        "SELECT COUNT(*) FROM event WHERE circle_id = ?1 AND sequence = ?2",
-        params![circle_id, dec(event.sequence)],
+        "SELECT COUNT(*) FROM event WHERE formation_id = ?1 AND sequence = ?2",
+        params![formation_id, dec(event.sequence)],
         |r| r.get(0),
     )?;
     tx.execute(
-        "INSERT INTO event (circle_id, sequence, ordinal, kind, sender_member_id, message_id, plaintext, intent_ref, epoch)
+        "INSERT INTO event (formation_id, sequence, ordinal, kind, sender_member_id, message_id, plaintext, intent_ref, epoch)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         params![
-            circle_id,
+            formation_id,
             dec(event.sequence),
             ordinal,
             event.kind.as_str(),
@@ -316,12 +360,12 @@ pub(crate) fn insert_event(tx: &Transaction, circle_id: &str, event: &CircleEven
     Ok(())
 }
 
-pub(crate) fn events(conn: &Connection, circle_id: &str) -> Result<Vec<CircleEvent>> {
+pub(crate) fn events(conn: &Connection, formation_id: &str) -> Result<Vec<CircleEvent>> {
     let mut stmt = conn.prepare(
         "SELECT sequence, kind, sender_member_id, message_id, plaintext, intent_ref, epoch FROM event
-         WHERE circle_id = ?1 ORDER BY sequence, ordinal",
+         WHERE formation_id = ?1 ORDER BY sequence, ordinal",
     )?;
-    let rows = stmt.query_map(params![circle_id], |r| {
+    let rows = stmt.query_map(params![formation_id], |r| {
         Ok((
             r.get::<_, String>(0)?,
             r.get::<_, String>(1)?,
@@ -350,16 +394,18 @@ pub(crate) fn events(conn: &Connection, circle_id: &str) -> Result<Vec<CircleEve
 
 // MARK: Formation (CDA-FP-001)
 
-pub(crate) fn formation_exists_for_circle(tx: &Transaction, circle_id: &str) -> Result<bool> {
-    let circle: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM circle WHERE circle_id = ?1)", params![circle_id], |r| r.get(0))?;
-    let formation: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM formation WHERE circle_id = ?1)", params![circle_id], |r| r.get(0))?;
+/// True when this database already holds a membership row or a formation
+/// attempt for the FormationID.
+pub(crate) fn formation_exists(tx: &Transaction, formation_id: &str) -> Result<bool> {
+    let circle: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM circle WHERE formation_id = ?1)", params![formation_id], |r| r.get(0))?;
+    let formation: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM formation WHERE formation_id = ?1)", params![formation_id], |r| r.get(0))?;
     Ok(circle || formation)
 }
 
-pub(crate) fn insert_formation(tx: &Transaction, formation_id: &str, circle_id: &str, digest: &str, state: &str, pending_engine: Option<&[u8]>) -> Result<()> {
+pub(crate) fn insert_formation(tx: &Transaction, formation_id: &str, digest: &str, state: &str, pending_engine: Option<&[u8]>) -> Result<()> {
     tx.execute(
-        "INSERT INTO formation (formation_id, circle_id, recipient_key_digest, state, pending_engine) VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![formation_id, circle_id, digest, state, pending_engine],
+        "INSERT INTO formation (formation_id, recipient_key_digest, state, pending_engine) VALUES (?1, ?2, ?3, ?4)",
+        params![formation_id, digest, state, pending_engine],
     )?;
     Ok(())
 }
@@ -427,9 +473,9 @@ pub(crate) fn insert_formation_input(
 
 /// True when the Circle was formed through CDA-FP-001 and the attempt has not
 /// recorded activation: no application or self-update records before then.
-pub(crate) fn formation_awaiting_activation(tx: &Transaction, circle_id: &str) -> Result<bool> {
+pub(crate) fn formation_awaiting_activation(tx: &Transaction, formation_id: &str) -> Result<bool> {
     let state: Option<String> = tx
-        .query_row("SELECT state FROM formation WHERE circle_id = ?1", params![circle_id], |r| r.get(0))
+        .query_row("SELECT state FROM formation WHERE formation_id = ?1", params![formation_id], |r| r.get(0))
         .optional()?;
     let Some(state) = state else { return Ok(false) };
     let value: serde_json::Value = serde_json::from_str(&state).map_err(|e| CircleMlsError::Storage(e.to_string()))?;
@@ -437,8 +483,8 @@ pub(crate) fn formation_awaiting_activation(tx: &Transaction, circle_id: &str) -
     Ok(!activated || !value["stopped"].is_null())
 }
 
-pub(crate) fn circle_exists(tx: &Transaction, circle_id: &str) -> Result<bool> {
-    Ok(tx.query_row("SELECT 1 FROM circle WHERE circle_id = ?1", params![circle_id], |_| Ok(())).optional()?.is_some())
+pub(crate) fn circle_exists(tx: &Transaction, formation_id: &str) -> Result<bool> {
+    Ok(tx.query_row("SELECT 1 FROM circle WHERE formation_id = ?1", params![formation_id], |_| Ok(())).optional()?.is_some())
 }
 
 /// Custody: drops cached formation responses (exact envelopes) of an attempt;

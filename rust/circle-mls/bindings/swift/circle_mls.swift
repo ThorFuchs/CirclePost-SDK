@@ -638,7 +638,7 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
      * MLS signature key pair, never reused across Circles or attempts.
      * Returns the raw 32-octet signature public key to bind in formation.
      */
-    func beginFormation(circleId: String, memberId: String, origin: String) throws  -> Data
+    func beginFormation(formationId: String, memberId: String, origin: String) throws  -> Data
     
     /**
      * Persists the leave intent before the first Leave transmission
@@ -658,14 +658,14 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
      * roster, creates epoch 0 and the single Add Commit with populated
      * UpdatePath, merges to epoch 1 and returns the Welcome.
      */
-    func createGroup(circleId: String, roster: [RosterEntry], keyPackages: [Data]) throws  -> FormationResult
+    func createGroup(formationId: String, roster: [RosterEntry], keyPackages: [Data]) throws  -> FormationResult
     
     /**
      * Noncreator: the single fresh, non-last-resort KeyPackage of this
      * attempt, as a complete TLS MLSMessage (mls_key_package). The lifetime
      * is exactly `not_before..not_after` (UTC seconds, at most 86400).
      */
-    func createKeyPackage(circleId: String, notBefore: UInt64, notAfter: UInt64) throws  -> Data
+    func createKeyPackage(formationId: String, notBefore: UInt64, notAfter: UInt64) throws  -> Data
     
     /**
      * Erases live operational MLS secrets and staged state (logical
@@ -684,7 +684,7 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
      * epoch 1 against the locally pinned roster. One-use: the KeyPackage
      * private material is consumed by the engine.
      */
-    func joinGroup(circleId: String, roster: [RosterEntry], welcome: Data) throws  -> FormationResult
+    func joinGroup(formationId: String, roster: [RosterEntry], welcome: Data) throws  -> FormationResult
     
     /**
      * Verified closure (CDA-CL-001): sticky no-send; entries through
@@ -705,6 +705,21 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
     func pendingRecord(circleId: String) throws  -> PreparedRecord?
     
     /**
+     * Pins the provider-assigned CircleID of this membership, taken from the
+     * first validated CircleStatus for its FormationID (CDA-FP-001 §6.4).
+     * From here on the membership is addressed by that CircleID and every
+     * log record binds it in its authenticated_data (CDA-MLS-001 §3).
+     * Repeating the same CircleID is a no-op. A different CircleID for an
+     * already pinned membership is a sticky safety conflict: the Circle is
+     * blocked and stays pinned to the first value. A CircleID already pinned
+     * by another local membership is refused and changes nothing.
+     *
+     * Callers of [`Self::formation_provider_outcome`] never need this: the
+     * formation state machine pins the CircleID itself.
+     */
+    func pinCircleId(formationId: String, circleId: String) throws 
+    
+    /**
      * Prepares one application record for exactly `at_head`. The bytes,
      * burned generation and outbox entry are durable before this returns;
      * transmit them unchanged (with a fresh HTTP proof per try).
@@ -721,7 +736,7 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
      * Purpose-bound readiness exporter (CDA-FP-001 §5.4.1). Does not consume
      * message generations and changes no durable state.
      */
-    func readinessExporter(circleId: String, context: Data) throws  -> Data
+    func readinessExporter(formationId: String, context: Data) throws  -> Data
     
     /**
      * Processes the next contiguous log entry (`cursor + 1`). On success the
@@ -760,7 +775,8 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
     
     /**
      * Creator: freezes a new formation attempt at H = `now`: fresh
-     * CircleID, FormationID, MemberID, slot IDs and per-attempt keys; the
+     * FormationID, MemberID, slot IDs and per-attempt keys (no CircleID: the
+     * provider assigns it at the first provision); the
      * manifest with the creator's slot and 1..7 further slots; one signed
      * invitation per slot; the creator's own binding. `provider_origin` must
      * be the participant-approved canonical HTTPS origin.
@@ -790,8 +806,11 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
     
     /**
      * Integrates the correlated outcome of request `dispatch`. A reply to a
-     * superseded dispatch changes nothing. Local activation (the gate for
-     * application records) happens only here, on a matching `200 active`.
+     * superseded dispatch changes nothing. The first validated CircleStatus
+     * pins the provider-assigned CircleID (attempt and MLS membership, same
+     * transaction); a later different CircleID halts the attempt. Local
+     * activation (the gate for application records) happens only here, on a
+     * matching `200 active`.
      */
     func formationProviderOutcome(formationId: String, dispatch: UInt64, outcome: ProviderOutcome, now: UInt64) throws  -> FormationStatus
     
@@ -939,12 +958,12 @@ open func acknowledgeEvents(circleId: String, throughSequence: UInt64)throws   {
      * MLS signature key pair, never reused across Circles or attempts.
      * Returns the raw 32-octet signature public key to bind in formation.
      */
-open func beginFormation(circleId: String, memberId: String, origin: String)throws  -> Data  {
+open func beginFormation(formationId: String, memberId: String, origin: String)throws  -> Data  {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
         uniffiCallStatus in
     uniffi_circle_mls_fn_method_circlemls_begin_formation(
             self.uniffiCloneHandle(),
-        FfiConverterString.lower(circleId),
+        FfiConverterString.lower(formationId),
         FfiConverterString.lower(memberId),
         FfiConverterString.lower(origin),uniffiCallStatus
     )
@@ -983,12 +1002,12 @@ open func cancelPending(circleId: String)throws   {try rustCallWithError(FfiConv
      * roster, creates epoch 0 and the single Add Commit with populated
      * UpdatePath, merges to epoch 1 and returns the Welcome.
      */
-open func createGroup(circleId: String, roster: [RosterEntry], keyPackages: [Data])throws  -> FormationResult  {
+open func createGroup(formationId: String, roster: [RosterEntry], keyPackages: [Data])throws  -> FormationResult  {
     return try  FfiConverterTypeFormationResult_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
         uniffiCallStatus in
     uniffi_circle_mls_fn_method_circlemls_create_group(
             self.uniffiCloneHandle(),
-        FfiConverterString.lower(circleId),
+        FfiConverterString.lower(formationId),
         FfiConverterSequenceTypeRosterEntry.lower(roster),
         FfiConverterSequenceData.lower(keyPackages),uniffiCallStatus
     )
@@ -1000,12 +1019,12 @@ open func createGroup(circleId: String, roster: [RosterEntry], keyPackages: [Dat
      * attempt, as a complete TLS MLSMessage (mls_key_package). The lifetime
      * is exactly `not_before..not_after` (UTC seconds, at most 86400).
      */
-open func createKeyPackage(circleId: String, notBefore: UInt64, notAfter: UInt64)throws  -> Data  {
+open func createKeyPackage(formationId: String, notBefore: UInt64, notAfter: UInt64)throws  -> Data  {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
         uniffiCallStatus in
     uniffi_circle_mls_fn_method_circlemls_create_key_package(
             self.uniffiCloneHandle(),
-        FfiConverterString.lower(circleId),
+        FfiConverterString.lower(formationId),
         FfiConverterUInt64.lower(notBefore),
         FfiConverterUInt64.lower(notAfter),uniffiCallStatus
     )
@@ -1045,12 +1064,12 @@ open func events(circleId: String)throws  -> [CircleEvent]  {
      * epoch 1 against the locally pinned roster. One-use: the KeyPackage
      * private material is consumed by the engine.
      */
-open func joinGroup(circleId: String, roster: [RosterEntry], welcome: Data)throws  -> FormationResult  {
+open func joinGroup(formationId: String, roster: [RosterEntry], welcome: Data)throws  -> FormationResult  {
     return try  FfiConverterTypeFormationResult_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
         uniffiCallStatus in
     uniffi_circle_mls_fn_method_circlemls_join_group(
             self.uniffiCloneHandle(),
-        FfiConverterString.lower(circleId),
+        FfiConverterString.lower(formationId),
         FfiConverterSequenceTypeRosterEntry.lower(roster),
         FfiConverterData.lower(welcome),uniffiCallStatus
     )
@@ -1100,6 +1119,29 @@ open func pendingRecord(circleId: String)throws  -> PreparedRecord?  {
 }
     
     /**
+     * Pins the provider-assigned CircleID of this membership, taken from the
+     * first validated CircleStatus for its FormationID (CDA-FP-001 §6.4).
+     * From here on the membership is addressed by that CircleID and every
+     * log record binds it in its authenticated_data (CDA-MLS-001 §3).
+     * Repeating the same CircleID is a no-op. A different CircleID for an
+     * already pinned membership is a sticky safety conflict: the Circle is
+     * blocked and stays pinned to the first value. A CircleID already pinned
+     * by another local membership is refused and changes nothing.
+     *
+     * Callers of [`Self::formation_provider_outcome`] never need this: the
+     * formation state machine pins the CircleID itself.
+     */
+open func pinCircleId(formationId: String, circleId: String)throws   {try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_method_circlemls_pin_circle_id(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),
+        FfiConverterString.lower(circleId),uniffiCallStatus
+    )
+}
+}
+    
+    /**
      * Prepares one application record for exactly `at_head`. The bytes,
      * burned generation and outbox entry are durable before this returns;
      * transmit them unchanged (with a fresh HTTP proof per try).
@@ -1138,12 +1180,12 @@ open func prepareSelfUpdate(circleId: String, atHead: UInt64, messageId: String)
      * Purpose-bound readiness exporter (CDA-FP-001 §5.4.1). Does not consume
      * message generations and changes no durable state.
      */
-open func readinessExporter(circleId: String, context: Data)throws  -> Data  {
+open func readinessExporter(formationId: String, context: Data)throws  -> Data  {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
         uniffiCallStatus in
     uniffi_circle_mls_fn_method_circlemls_readiness_exporter(
             self.uniffiCloneHandle(),
-        FfiConverterString.lower(circleId),
+        FfiConverterString.lower(formationId),
         FfiConverterData.lower(context),uniffiCallStatus
     )
 })
@@ -1241,7 +1283,8 @@ open func formationConsent(formationId: String, now: UInt64)throws  -> Formation
     
     /**
      * Creator: freezes a new formation attempt at H = `now`: fresh
-     * CircleID, FormationID, MemberID, slot IDs and per-attempt keys; the
+     * FormationID, MemberID, slot IDs and per-attempt keys (no CircleID: the
+     * provider assigns it at the first provision); the
      * manifest with the creator's slot and 1..7 further slots; one signed
      * invitation per slot; the creator's own binding. `provider_origin` must
      * be the participant-approved canonical HTTPS origin.
@@ -1310,8 +1353,11 @@ open func formationPairingQr(formationId: String, slotId: String, now: UInt64)th
     
     /**
      * Integrates the correlated outcome of request `dispatch`. A reply to a
-     * superseded dispatch changes nothing. Local activation (the gate for
-     * application records) happens only here, on a matching `200 active`.
+     * superseded dispatch changes nothing. The first validated CircleStatus
+     * pins the provider-assigned CircleID (attempt and MLS membership, same
+     * transaction); a later different CircleID halts the attempt. Local
+     * activation (the gate for application records) happens only here, on a
+     * matching `200 active`.
      */
 open func formationProviderOutcome(formationId: String, dispatch: UInt64, outcome: ProviderOutcome, now: UInt64)throws  -> FormationStatus  {
     return try  FfiConverterTypeFormationStatus_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
@@ -1729,7 +1775,6 @@ public func FfiConverterTypeCircleStatus_lift(_ buf: RustBuffer) throws -> Circl
  */
 public struct FormationActivation: Equatable, Hashable {
     public var formationId: String
-    public var circleId: String
     public var providerOrigin: String
     public var rosterCommitment: String
     public var formationContextCommitment: String
@@ -1742,14 +1787,15 @@ public struct FormationActivation: Equatable, Hashable {
      */
     public var expiresAt: UInt64
     /**
-     * Creator only: the exact JCS bytes of the ten-field CDA provision body
-     * (routing descriptor D plus C and R). None on a noncreator device.
+     * Creator only: the exact JCS bytes of the nine-field CDA provision body
+     * (seven-field routing descriptor D plus C and R; no CircleID). None on
+     * a noncreator device.
      */
     public var provisionBody: Data?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(formationId: String, circleId: String, providerOrigin: String, rosterCommitment: String, formationContextCommitment: String, 
+    public init(formationId: String, providerOrigin: String, rosterCommitment: String, formationContextCommitment: String, 
         /**
          * F.
          */issuedAt: UInt64, 
@@ -1757,11 +1803,11 @@ public struct FormationActivation: Equatable, Hashable {
          * E.
          */expiresAt: UInt64, 
         /**
-         * Creator only: the exact JCS bytes of the ten-field CDA provision body
-         * (routing descriptor D plus C and R). None on a noncreator device.
+         * Creator only: the exact JCS bytes of the nine-field CDA provision body
+         * (seven-field routing descriptor D plus C and R; no CircleID). None on
+         * a noncreator device.
          */provisionBody: Data?) {
         self.formationId = formationId
-        self.circleId = circleId
         self.providerOrigin = providerOrigin
         self.rosterCommitment = rosterCommitment
         self.formationContextCommitment = formationContextCommitment
@@ -1787,7 +1833,6 @@ public struct FfiConverterTypeFormationActivation: FfiConverterRustBuffer {
         return
             try FormationActivation(
                 formationId: FfiConverterString.read(from: &buf), 
-                circleId: FfiConverterString.read(from: &buf), 
                 providerOrigin: FfiConverterString.read(from: &buf), 
                 rosterCommitment: FfiConverterString.read(from: &buf), 
                 formationContextCommitment: FfiConverterString.read(from: &buf), 
@@ -1799,7 +1844,6 @@ public struct FfiConverterTypeFormationActivation: FfiConverterRustBuffer {
 
     public static func write(_ value: FormationActivation, into buf: inout [UInt8]) {
         FfiConverterString.write(value.formationId, into: &buf)
-        FfiConverterString.write(value.circleId, into: &buf)
         FfiConverterString.write(value.providerOrigin, into: &buf)
         FfiConverterString.write(value.rosterCommitment, into: &buf)
         FfiConverterString.write(value.formationContextCommitment, into: &buf)
@@ -2052,7 +2096,12 @@ public func FfiConverterTypeFormationSlot_lift(_ buf: RustBuffer) throws -> Form
 
 public struct FormationStatus: Equatable, Hashable {
     public var formationId: String
-    public var circleId: String
+    /**
+     * The provider-assigned CircleID, pinned from the first validated
+     * CircleStatus for this formation (CDA-FP-001 §6.4); None before. Every
+     * ordinary operation addresses the Circle by this value.
+     */
+    public var circleId: String?
     public var memberId: String
     public var role: FormationRole
     public var stage: FormationStage
@@ -2106,7 +2155,12 @@ public struct FormationStatus: Equatable, Hashable {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(formationId: String, circleId: String, memberId: String, role: FormationRole, stage: FormationStage, 
+    public init(formationId: String, 
+        /**
+         * The provider-assigned CircleID, pinned from the first validated
+         * CircleStatus for this formation (CDA-FP-001 §6.4); None before. Every
+         * ordinary operation addresses the Circle by this value.
+         */circleId: String?, memberId: String, role: FormationRole, stage: FormationStage, 
         /**
          * Sticky local stop or conflict halt.
          */stopped: String?, 
@@ -2178,7 +2232,7 @@ public struct FfiConverterTypeFormationStatus: FfiConverterRustBuffer {
         return
             try FormationStatus(
                 formationId: FfiConverterString.read(from: &buf), 
-                circleId: FfiConverterString.read(from: &buf), 
+                circleId: FfiConverterOptionString.read(from: &buf), 
                 memberId: FfiConverterString.read(from: &buf), 
                 role: FfiConverterTypeFormationRole.read(from: &buf), 
                 stage: FfiConverterTypeFormationStage.read(from: &buf), 
@@ -2201,7 +2255,7 @@ public struct FfiConverterTypeFormationStatus: FfiConverterRustBuffer {
 
     public static func write(_ value: FormationStatus, into buf: inout [UInt8]) {
         FfiConverterString.write(value.formationId, into: &buf)
-        FfiConverterString.write(value.circleId, into: &buf)
+        FfiConverterOptionString.write(value.circleId, into: &buf)
         FfiConverterString.write(value.memberId, into: &buf)
         FfiConverterTypeFormationRole.write(value.role, into: &buf)
         FfiConverterTypeFormationStage.write(value.stage, into: &buf)
@@ -2453,6 +2507,10 @@ public func FfiConverterTypePreparedRecord_lift(_ buf: RustBuffer) throws -> Pre
  * A CircleStatus decoded by the validating CDA client.
  */
 public struct ProviderCircleStatus: Equatable, Hashable {
+    /**
+     * The provider-assigned CircleID. Pinned from the first validated
+     * status; a different value later halts the attempt (sticky conflict).
+     */
     public var circleId: String
     public var formationId: String
     /**
@@ -2473,7 +2531,11 @@ public struct ProviderCircleStatus: Equatable, Hashable {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(circleId: String, formationId: String, 
+    public init(
+        /**
+         * The provider-assigned CircleID. Pinned from the first validated
+         * status; a different value later halts the attempt (sticky conflict).
+         */circleId: String, formationId: String, 
         /**
          * Canonical base64url of the 32-octet roster commitment.
          */rosterCommitment: String, rosterSize: UInt64, confirmationsReceived: UInt64, expiresAt: UInt64, 
@@ -2649,14 +2711,16 @@ public func FfiConverterTypeProviderProgress_lift(_ buf: RustBuffer) throws -> P
 
 
 /**
- * One exact provider request. Send `body` unchanged, signed by the initial
- * authorization key `key_id` of `member_id` with a fresh HTTP signature, and
- * report the result with the same `dispatch`.
+ * One exact provider request to `/v1/formations/{formation_id}...`. Send
+ * `body` unchanged, signed by the initial authorization key `key_id` of
+ * `member_id` with a fresh HTTP signature over the formation scope {origin,
+ * formationID, memberID, keyID}, and report the result with the same
+ * `dispatch`. No CircleID is sent: the provider assigns it.
  */
 public struct ProviderRequest: Equatable, Hashable {
     public var dispatch: UInt64
     public var operation: ProviderOperation
-    public var circleId: String
+    public var formationId: String
     public var memberId: String
     public var keyId: String
     /**
@@ -2666,13 +2730,13 @@ public struct ProviderRequest: Equatable, Hashable {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(dispatch: UInt64, operation: ProviderOperation, circleId: String, memberId: String, keyId: String, 
+    public init(dispatch: UInt64, operation: ProviderOperation, formationId: String, memberId: String, keyId: String, 
         /**
          * Exact JCS request body.
          */body: Data) {
         self.dispatch = dispatch
         self.operation = operation
-        self.circleId = circleId
+        self.formationId = formationId
         self.memberId = memberId
         self.keyId = keyId
         self.body = body
@@ -2696,7 +2760,7 @@ public struct FfiConverterTypeProviderRequest: FfiConverterRustBuffer {
             try ProviderRequest(
                 dispatch: FfiConverterUInt64.read(from: &buf), 
                 operation: FfiConverterTypeProviderOperation.read(from: &buf), 
-                circleId: FfiConverterString.read(from: &buf), 
+                formationId: FfiConverterString.read(from: &buf), 
                 memberId: FfiConverterString.read(from: &buf), 
                 keyId: FfiConverterString.read(from: &buf), 
                 body: FfiConverterData.read(from: &buf)
@@ -2706,7 +2770,7 @@ public struct FfiConverterTypeProviderRequest: FfiConverterRustBuffer {
     public static func write(_ value: ProviderRequest, into buf: inout [UInt8]) {
         FfiConverterUInt64.write(value.dispatch, into: &buf)
         FfiConverterTypeProviderOperation.write(value.operation, into: &buf)
-        FfiConverterString.write(value.circleId, into: &buf)
+        FfiConverterString.write(value.formationId, into: &buf)
         FfiConverterString.write(value.memberId, into: &buf)
         FfiConverterString.write(value.keyId, into: &buf)
         FfiConverterData.write(value.body, into: &buf)
@@ -2971,7 +3035,9 @@ enum CircleMlsError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError
     case Formation(message: String)
     
     /**
-     * No Circle with this ID is stored.
+     * No Circle with this ID is stored: for ordinary operations no local
+     * membership has pinned this provider-assigned CircleID; for formation
+     * operations no membership exists for this FormationID.
      */
     case UnknownCircle(message: String)
     
@@ -3620,15 +3686,15 @@ public func FfiConverterTypeProviderObservation_lift(_ buf: RustBuffer) throws -
 public enum ProviderOperation: Equatable, Hashable {
     
     /**
-     * `PUT /v1/circles/{circleID}` (creator).
+     * `PUT /v1/formations/{formationID}` (creator).
      */
     case provision
     /**
-     * `POST /v1/circles/{circleID}/activation`.
+     * `POST /v1/formations/{formationID}/activation`.
      */
     case activate
     /**
-     * `POST /v1/circles/{circleID}/formation-abort`.
+     * `POST /v1/formations/{formationID}/formation-abort`.
      */
     case abort
 
@@ -4479,6 +4545,17 @@ fileprivate struct FfiConverterSequenceTypeRosterEntry: FfiConverterRustBuffer {
         return seq
     }
 }
+/**
+ * [`CDA_EDITION`] for the bindings, so platform code can check that its own
+ * discovery constant equals the core's.
+ */
+public func cdaEdition() -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_func_cda_edition(uniffiCallStatus
+    )
+})
+}
 
 private enum InitializationResult {
     case ok
@@ -4495,10 +4572,13 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
+    if (uniffi_circle_mls_checksum_func_cda_edition() != 15292) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_circle_mls_checksum_method_circlemls_acknowledge_events() != 14870) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_circle_mls_checksum_method_circlemls_begin_formation() != 57887) {
+    if (uniffi_circle_mls_checksum_method_circlemls_begin_formation() != 31562) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circle_mls_checksum_method_circlemls_begin_leave() != 11307) {
@@ -4507,10 +4587,10 @@ private let initializationResult: InitializationResult = {
     if (uniffi_circle_mls_checksum_method_circlemls_cancel_pending() != 14417) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_circle_mls_checksum_method_circlemls_create_group() != 50041) {
+    if (uniffi_circle_mls_checksum_method_circlemls_create_group() != 43196) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_circle_mls_checksum_method_circlemls_create_key_package() != 5798) {
+    if (uniffi_circle_mls_checksum_method_circlemls_create_key_package() != 34597) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circle_mls_checksum_method_circlemls_erase() != 53044) {
@@ -4519,7 +4599,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_circle_mls_checksum_method_circlemls_events() != 55309) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_circle_mls_checksum_method_circlemls_join_group() != 52424) {
+    if (uniffi_circle_mls_checksum_method_circlemls_join_group() != 30793) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circle_mls_checksum_method_circlemls_mark_closed() != 18011) {
@@ -4531,13 +4611,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_circle_mls_checksum_method_circlemls_pending_record() != 54951) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_circle_mls_checksum_method_circlemls_pin_circle_id() != 18834) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_circle_mls_checksum_method_circlemls_prepare_application() != 20400) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circle_mls_checksum_method_circlemls_prepare_self_update() != 11163) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_circle_mls_checksum_method_circlemls_readiness_exporter() != 38677) {
+    if (uniffi_circle_mls_checksum_method_circlemls_readiness_exporter() != 14372) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circle_mls_checksum_method_circlemls_receive() != 34244) {
@@ -4558,7 +4641,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_circle_mls_checksum_method_circlemls_formation_consent() != 45360) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_circle_mls_checksum_method_circlemls_formation_create() != 42453) {
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_create() != 55466) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circle_mls_checksum_method_circlemls_formation_discard() != 12048) {
@@ -4570,7 +4653,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_circle_mls_checksum_method_circlemls_formation_pairing_qr() != 59551) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_circle_mls_checksum_method_circlemls_formation_provider_outcome() != 10463) {
+    if (uniffi_circle_mls_checksum_method_circlemls_formation_provider_outcome() != 24794) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circle_mls_checksum_method_circlemls_formation_provider_resume() != 47942) {

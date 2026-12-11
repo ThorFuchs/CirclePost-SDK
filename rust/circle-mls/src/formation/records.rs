@@ -33,7 +33,7 @@ enum Field {
     AuthorizationKey,
 }
 
-const COMMON: [&str; 5] = ["type", "formationProfile", "circleID", "formationID", "signerMemberID"];
+const COMMON: [&str; 4] = ["type", "formationProfile", "formationID", "signerMemberID"];
 
 fn schema(kind: &str) -> Option<&'static [(&'static str, Field)]> {
     use Field::*;
@@ -127,7 +127,7 @@ pub fn check_record(record: &Value, kind: &str) -> Result<()> {
     let body = Closed::new(wrapper.get("body"), &names)?;
     body.constant("type", kind)?;
     body.constant("formationProfile", PROFILE)?;
-    for id in ["circleID", "formationID", "signerMemberID"] {
+    for id in ["formationID", "signerMemberID"] {
         body.bytes(id, 16)?;
     }
     fields.iter().try_for_each(|(name, field)| check_field(&body, name, *field))
@@ -135,10 +135,10 @@ pub fn check_record(record: &Value, kind: &str) -> Result<()> {
 
 /// [`check_record`] plus the record's own scope and signer, and the strict
 /// signature under the pinned key of that signer.
-pub fn verify_signed(record: &Value, kind: &str, circle_id: &str, formation_id: &str, signer_member_id: &str, signer_key: &[u8]) -> Result<()> {
+pub fn verify_signed(record: &Value, kind: &str, formation_id: &str, signer_member_id: &str, signer_key: &[u8]) -> Result<()> {
     check_record(record, kind)?;
     let body = &record["body"];
-    if body["circleID"] != circle_id || body["formationID"] != formation_id || body["signerMemberID"] != signer_member_id {
+    if body["formationID"] != formation_id || body["signerMemberID"] != signer_member_id {
         return Err(invalid(format!("{kind} record scope or signer")));
     }
     verify_record(record, signer_key)
@@ -154,9 +154,8 @@ pub fn check_label(label: &str) -> Result<()> {
     Ok(())
 }
 
-const MANIFEST_FIELDS: [&str; 14] = [
+const MANIFEST_FIELDS: [&str; 13] = [
     "formationProfile",
-    "circleID",
     "formationID",
     "providerOrigin",
     "membershipPolicy",
@@ -177,7 +176,7 @@ const MANIFEST_FIELDS: [&str; 14] = [
 pub fn check_manifest(m: &Value) -> Result<()> {
     let o = Closed::new(m, &MANIFEST_FIELDS)?;
     o.constant("formationProfile", PROFILE)?;
-    for id in ["circleID", "formationID", "creatorMemberID", "initiatorSlotID"] {
+    for id in ["formationID", "creatorMemberID", "initiatorSlotID"] {
         o.bytes(id, 16)?;
     }
     let origin = o.str("providerOrigin")?;

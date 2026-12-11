@@ -99,13 +99,15 @@ fn three_person_pairing_binds_every_slot() {
     for (device, fid) in &p.invitees {
         let s = device.db.formation_status(fid.clone()).unwrap();
         assert_eq!(s.stage, FormationStage::Bound);
-        assert_eq!(s.circle_id, st.circle_id);
+        assert_eq!(s.formation_id, st.formation_id);
+        assert_eq!(s.circle_id, None, "no CircleID before the provider assigns one");
         assert!(st.slots.iter().any(|x| x.member_id.as_deref() == Some(s.member_id.as_str())));
-        // The verified manifest started this device's Circle membership.
-        assert_eq!(device.db.status(&s.circle_id).unwrap().phase, Phase::Forming);
+        // The verified manifest started this device's Circle membership; it
+        // has no ordinary (CircleID-addressed) existence yet.
+        assert!(device.db.status(&s.formation_id).is_err());
         assert!(s.slots.iter().any(|x| x.own && x.state == SlotState::Bound));
     }
-    assert_eq!(p.creator.db.status(&st.circle_id).unwrap().phase, Phase::Forming);
+    assert_eq!(st.circle_id, None);
 }
 
 #[test]
@@ -258,7 +260,7 @@ impl Peer {
     }
     fn send(&self, kind: &str, payload: Value, to: &str, to_key: &str, issued: u64, expires: u64) -> (Value, Vec<u8>) {
         let key = decode_b64url(to_key, 32).unwrap();
-        let body = json!({"type": "transfer", "formationProfile": PROFILE, "circleID": self.scope.circle_id,
+        let body = json!({"type": "transfer", "formationProfile": PROFILE,
             "formationID": self.scope.formation_id, "signerMemberID": self.member_id, "recipientMemberID": to,
             "recipientKeyDigest": envelope::recipient_key_digest(&key).unwrap(), "envelopeID": envelope::new_envelope_id().unwrap(),
             "intendedManifestCommitment": self.intended, "issuedAt": issued, "expiresAt": expires, "kind": kind, "payload": payload});
@@ -296,13 +298,13 @@ impl FakeInvitee {
         let st = creator.db.formation_create(ORIGIN.into(), "Anna".into(), vec!["Eva".into()], auth(0), T0).unwrap();
         let slot = st.slots.iter().find(|s| !s.own).unwrap().slot_id.clone();
         let (_, q1) = qr::decode(&creator.db.formation_pairing_qr(st.formation_id.clone(), slot, T0).unwrap()).unwrap();
-        let scope = Scope { circle_id: st.circle_id.clone(), formation_id: st.formation_id.clone() };
+        let scope = Scope { formation_id: st.formation_id.clone() };
         let peer = Peer::new(1, scope, q1["intendedManifestCommitment"].as_str().unwrap().into());
         let auth_v = json!({"keyID": id("peer-http-key", 1), "algorithm": "ed25519",
             "publicKey": encode_b64url(&FormationSigner::from_seed(&seed("peer-http", 1)).unwrap().public_key())});
         let mls = encode_b64url(&FormationSigner::from_seed(&seed("peer-mls", 1)).unwrap().public_key());
         let credential = qr::credential_commitment(&peer.member_id, &auth_v, &mls, &peer.formation_key(), &peer.recipient_key()).unwrap();
-        let mut q2 = json!({"type": "pair-qr-response", "formationProfile": PROFILE, "circleID": q1["circleID"],
+        let mut q2 = json!({"type": "pair-qr-response", "formationProfile": PROFILE,
             "formationID": q1["formationID"], "sessionID": q1["sessionID"], "slotID": q1["slotID"],
             "q1Commitment": qr::q1_commitment(&q1).unwrap(), "memberID": peer.member_id,
             "formationSigningKey": peer.formation_key(), "recipientKey": peer.recipient_key(), "credentialCommitment": credential});
@@ -340,7 +342,7 @@ impl FakeInvitee {
     fn acceptance(&self, steps: &(Value, Value, Value), transcript: Option<String>, at: u64) -> Value {
         let inv = &steps.0["body"]["payload"]["invitation"];
         let t = transcript.unwrap_or_else(|| qr::pairing_transcript_digest(&self.q(), &steps.0, &steps.1, &steps.2).unwrap());
-        self.peer.sign(json!({"type": "accept", "formationProfile": PROFILE, "circleID": self.q1["circleID"],
+        self.peer.sign(json!({"type": "accept", "formationProfile": PROFILE,
             "formationID": self.q1["formationID"], "signerMemberID": self.peer.member_id,
             "intendedManifestCommitment": self.peer.intended, "slotID": self.q1["slotID"],
             "invitationCommitment": commit(INVITATION, inv).unwrap(), "pairingTranscriptDigest": t, "acceptedAt": at,
@@ -368,7 +370,7 @@ fn hand_driven_invitee_binds_and_attestation_verifies() {
     let out = f.send_acceptance(accept.clone(), T0 + 3).unwrap();
     assert_eq!(out.status.stage, FormationStage::AllBound);
     let att = f.peer.open(&out.outbound[0])["body"]["payload"].clone();
-    verify_signed(&att, "attest", &f.peer.scope.circle_id, &f.peer.scope.formation_id, f.creator_id(), &creator_key).unwrap();
+    verify_signed(&att, "attest", &f.peer.scope.formation_id, f.creator_id(), &creator_key).unwrap();
     assert_eq!(att["body"]["acceptanceCommitment"], commit(ACCEPTANCE, &accept).unwrap());
     assert_eq!(att["body"]["boundAt"], T0 + 3);
 }
@@ -487,22 +489,22 @@ struct FakeCreator {
 
 impl FakeCreator {
     fn new() -> Self {
-        let scope = Scope { circle_id: id("circle", 0), formation_id: id("attempt", 0) };
+        let scope = Scope { formation_id: id("attempt", 0) };
         let mut peer = Peer::new(0, scope.clone(), String::new());
         let slots = {
             let mut s = vec![json!({"slotID": id("slot", 0), "displayLabel": "Anna"}), json!({"slotID": id("slot", 1), "displayLabel": "Eva"})];
             s.sort_by(|a, b| a["slotID"].as_str().cmp(&b["slotID"].as_str()));
             s
         };
-        let manifest = json!({"formationProfile": PROFILE, "circleID": scope.circle_id, "formationID": scope.formation_id,
+        let manifest = json!({"formationProfile": PROFILE, "formationID": scope.formation_id,
             "providerOrigin": ORIGIN, "membershipPolicy": "fixed", "creatorMemberID": peer.member_id, "initiatorSlotID": id("slot", 0),
             "initiatorFormationSigningKey": peer.formation_key(), "initiatorRecipientKey": peer.recipient_key(),
             "humanIssuedAt": T0, "humanExpiresAt": T0 + 604_800, "mlsVersion": 1, "cipherSuite": 1, "slots": slots});
         peer.intended = commit(INTENDED_MANIFEST, &manifest).unwrap();
-        let invitation = peer.sign(json!({"type": "invite", "formationProfile": PROFILE, "circleID": scope.circle_id,
+        let invitation = peer.sign(json!({"type": "invite", "formationProfile": PROFILE,
             "formationID": scope.formation_id, "signerMemberID": peer.member_id, "intendedManifestCommitment": peer.intended,
             "slotID": id("slot", 1), "invitationID": id("invite", 1), "generation": 1, "issuedAt": T0, "expiresAt": T0 + 604_800}));
-        let q1 = json!({"type": "pair-qr-init", "formationProfile": PROFILE, "circleID": scope.circle_id, "formationID": scope.formation_id,
+        let q1 = json!({"type": "pair-qr-init", "formationProfile": PROFILE, "formationID": scope.formation_id,
             "sessionID": id("session", 0), "slotID": id("slot", 1), "intendedManifestCommitment": peer.intended,
             "invitationCommitment": commit(INVITATION, &invitation).unwrap(), "creatorMemberID": peer.member_id,
             "formationSigningKey": peer.formation_key(), "recipientKey": peer.recipient_key(), "expiresAt": T0 + 1800});

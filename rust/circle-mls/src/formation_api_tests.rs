@@ -85,7 +85,7 @@ fn signed_offer(inv: &FormationState, f0: &str, key_package: &[u8], revision: u6
     let slot = inv.invitee.as_ref().unwrap().q1["slotID"].clone();
     inv.signer()
         .unwrap()
-        .sign_record(json!({"type": "offer", "formationProfile": PROFILE, "circleID": inv.circle_id, "formationID": inv.formation_id,
+        .sign_record(json!({"type": "offer", "formationProfile": PROFILE, "formationID": inv.formation_id,
             "signerMemberID": inv.member_id, "finalizationCommitment": f0, "slotID": slot, "revision": revision,
             "offeredAt": at, "keyPackageDigest": digest(key_package)}))
         .unwrap()
@@ -173,7 +173,7 @@ fn key_packages_are_checked_when_offered_not_only_at_group_creation() {
     let err = devices[0].0.formation_receive(forge(&b, "keypackage-offer", stolen, &creator, e, f + 20), f + 20).unwrap_err();
     assert!(format!("{err:?}").contains("bound identity"), "{err:?}");
     // then its own package that ends after E: both rejected at admission.
-    let long = devices[j].0.create_key_package(&b.circle_id, f + 100, e + 50).unwrap();
+    let long = devices[j].0.create_key_package(&b.formation_id, f + 100, e + 50).unwrap();
     let late = json!({"offer": signed_offer(&b, &f0, &long, 1, f + 100), "keyPackage": encode_b64url(&long)});
     let err = devices[0].0.formation_receive(forge(&b, "keypackage-offer", late, &creator, e, f + 100), f + 100).unwrap_err();
     assert!(format!("{err:?}").contains("deadline"), "{err:?}");
@@ -181,7 +181,8 @@ fn key_packages_are_checked_when_offered_not_only_at_group_creation() {
     assert_eq!(st.stage, FormationStage::Finalizing);
     assert_eq!(st.stopped, None);
     assert!(state(&devices[0]).fin().unwrap().offers.is_empty(), "nothing stored that could block the group");
-    assert_eq!(devices[0].0.status(&st.circle_id).unwrap().phase, crate::types::Phase::Forming, "no group was created");
+    let row = devices[0].0.with_tx(|tx| crate::store::load(tx, &st.formation_id)).unwrap();
+    assert_eq!(row.phase, crate::types::Phase::Forming, "no group was created");
 }
 
 #[test]
@@ -239,7 +240,7 @@ fn invitee_halts_on_initial_group_claims_that_differ_from_its_own_state() {
     // Recover the genuine payload by opening the creator's envelope as the invitee.
     let record = crate::formation::envelope::open(
         &group[0],
-        &crate::formation::envelope::Scope { circle_id: inv.circle_id.clone(), formation_id: inv.formation_id.clone() },
+        &crate::formation::envelope::Scope { formation_id: inv.formation_id.clone() },
         &crate::formation::envelope::Recipient { member_id: &inv.member_id, private_key: &inv.recipient_secret().unwrap() },
     )
     .unwrap();
@@ -274,7 +275,7 @@ fn invitee_rejects_a_selection_without_its_own_exact_offer() {
     let e = f + 86_400;
     let record = crate::formation::envelope::open(
         &group[0],
-        &crate::formation::envelope::Scope { circle_id: inv.circle_id.clone(), formation_id: inv.formation_id.clone() },
+        &crate::formation::envelope::Scope { formation_id: inv.formation_id.clone() },
         &crate::formation::envelope::Recipient { member_id: &inv.member_id, private_key: &inv.recipient_secret().unwrap() },
     )
     .unwrap();

@@ -7,6 +7,19 @@ use openmls::prelude::*;
 
 use crate::error::{CircleMlsError, Result};
 
+/// The exact CDA edition this engine implements: formation under
+/// `/v1/formations/{formationID}`, provider-assigned CircleIDs, MLS
+/// group_id = FormationID (erratum E04). Editions compare by exact equality,
+/// with no fallback (CDA-0001 §3.3).
+pub const CDA_EDITION: &str = "0.1.0-draft.22";
+
+/// [`CDA_EDITION`] for the bindings, so platform code can check that its own
+/// discovery constant equals the core's.
+#[uniffi::export]
+pub fn cda_edition() -> String {
+    CDA_EDITION.to_string()
+}
+
 /// The only admitted suite: MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519.
 pub const SUITE: Ciphersuite = Ciphersuite::MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519;
 /// Readiness exporter label (CDA-FP-001 §5.4.1).
@@ -61,7 +74,7 @@ pub fn encode_b64url(bytes: &[u8]) -> String {
     URL_SAFE_NO_PAD.encode(bytes)
 }
 
-/// A 16-octet CDA identifier (CircleID, MemberID) as raw bytes.
+/// A 16-octet CDA identifier (CircleID, FormationID, MemberID) as raw bytes.
 pub fn identifier(text: &str) -> Result<[u8; 16]> {
     let v = decode_b64url(text, 16)?;
     Ok(v.try_into().expect("length checked"))
@@ -107,7 +120,8 @@ pub fn check_origin(origin: &str) -> Result<()> {
 }
 
 /// The exact MLS authenticated_data of a log record (CDA-MLS-001 §3):
-/// compact JCS array `["CDA/1/MLS-log",origin,circleID,memberID,messageID,atHead]`.
+/// compact JCS array `["CDA/1/MLS-log",origin,circleID,memberID,messageID,atHead]`,
+/// where circleID is the pinned provider-assigned CircleID (not the group_id).
 /// Every component is validated ASCII without characters that JCS escapes,
 /// so the canonical form is plain quoting.
 pub fn log_aad(origin: &str, circle_id: &str, member_id: &str, message_id: &str, at_head: u64) -> Result<Vec<u8>> {

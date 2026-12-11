@@ -271,7 +271,7 @@ void uniffi_circle_mls_fn_method_circlemls_acknowledge_events(uint64_t ptr, Rust
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_BEGIN_FORMATION
 #define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_BEGIN_FORMATION
-RustBuffer uniffi_circle_mls_fn_method_circlemls_begin_formation(uint64_t ptr, RustBuffer circle_id, RustBuffer member_id, RustBuffer origin, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_circle_mls_fn_method_circlemls_begin_formation(uint64_t ptr, RustBuffer formation_id, RustBuffer member_id, RustBuffer origin, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_BEGIN_LEAVE
@@ -286,12 +286,12 @@ void uniffi_circle_mls_fn_method_circlemls_cancel_pending(uint64_t ptr, RustBuff
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_CREATE_GROUP
 #define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_CREATE_GROUP
-RustBuffer uniffi_circle_mls_fn_method_circlemls_create_group(uint64_t ptr, RustBuffer circle_id, RustBuffer roster, RustBuffer key_packages, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_circle_mls_fn_method_circlemls_create_group(uint64_t ptr, RustBuffer formation_id, RustBuffer roster, RustBuffer key_packages, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_CREATE_KEY_PACKAGE
 #define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_CREATE_KEY_PACKAGE
-RustBuffer uniffi_circle_mls_fn_method_circlemls_create_key_package(uint64_t ptr, RustBuffer circle_id, uint64_t not_before, uint64_t not_after, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_circle_mls_fn_method_circlemls_create_key_package(uint64_t ptr, RustBuffer formation_id, uint64_t not_before, uint64_t not_after, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_ERASE
@@ -306,7 +306,7 @@ RustBuffer uniffi_circle_mls_fn_method_circlemls_events(uint64_t ptr, RustBuffer
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_JOIN_GROUP
 #define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_JOIN_GROUP
-RustBuffer uniffi_circle_mls_fn_method_circlemls_join_group(uint64_t ptr, RustBuffer circle_id, RustBuffer roster, RustBuffer welcome, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_circle_mls_fn_method_circlemls_join_group(uint64_t ptr, RustBuffer formation_id, RustBuffer roster, RustBuffer welcome, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_MARK_CLOSED
@@ -324,6 +324,11 @@ void uniffi_circle_mls_fn_method_circlemls_mark_gap(uint64_t ptr, RustBuffer cir
 RustBuffer uniffi_circle_mls_fn_method_circlemls_pending_record(uint64_t ptr, RustBuffer circle_id, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_PIN_CIRCLE_ID
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_PIN_CIRCLE_ID
+void uniffi_circle_mls_fn_method_circlemls_pin_circle_id(uint64_t ptr, RustBuffer formation_id, RustBuffer circle_id, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_PREPARE_APPLICATION
 #define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_PREPARE_APPLICATION
 RustBuffer uniffi_circle_mls_fn_method_circlemls_prepare_application(uint64_t ptr, RustBuffer circle_id, uint64_t at_head, RustBuffer message_id, RustBuffer plaintext, RustBuffer intent_ref, RustCallStatus *_Nonnull out_status
@@ -336,7 +341,7 @@ RustBuffer uniffi_circle_mls_fn_method_circlemls_prepare_self_update(uint64_t pt
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_READINESS_EXPORTER
 #define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_READINESS_EXPORTER
-RustBuffer uniffi_circle_mls_fn_method_circlemls_readiness_exporter(uint64_t ptr, RustBuffer circle_id, RustBuffer context, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_circle_mls_fn_method_circlemls_readiness_exporter(uint64_t ptr, RustBuffer formation_id, RustBuffer context, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_RECEIVE
@@ -432,6 +437,12 @@ RustBuffer uniffi_circle_mls_fn_method_circlemls_formation_status(uint64_t ptr, 
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_FORMATION_STOP
 #define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_FORMATION_STOP
 RustBuffer uniffi_circle_mls_fn_method_circlemls_formation_stop(uint64_t ptr, RustBuffer formation_id, RustBuffer reason, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_FUNC_CDA_EDITION
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_FUNC_CDA_EDITION
+RustBuffer uniffi_circle_mls_fn_func_cda_edition(RustCallStatus *_Nonnull out_status
+    
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_CIRCLE_MLS_RUSTBUFFER_ALLOC
@@ -694,6 +705,12 @@ void ffi_circle_mls_rust_future_free_void(uint64_t handle
 void ffi_circle_mls_rust_future_complete_void(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_CHECKSUM_FUNC_CDA_EDITION
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_CHECKSUM_FUNC_CDA_EDITION
+uint16_t uniffi_circle_mls_checksum_func_cda_edition(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_CHECKSUM_METHOD_CIRCLEMLS_ACKNOWLEDGE_EVENTS
 #define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_CHECKSUM_METHOD_CIRCLEMLS_ACKNOWLEDGE_EVENTS
 uint16_t uniffi_circle_mls_checksum_method_circlemls_acknowledge_events(void
@@ -763,6 +780,12 @@ uint16_t uniffi_circle_mls_checksum_method_circlemls_mark_gap(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_CHECKSUM_METHOD_CIRCLEMLS_PENDING_RECORD
 #define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_CHECKSUM_METHOD_CIRCLEMLS_PENDING_RECORD
 uint16_t uniffi_circle_mls_checksum_method_circlemls_pending_record(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_CHECKSUM_METHOD_CIRCLEMLS_PIN_CIRCLE_ID
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_CHECKSUM_METHOD_CIRCLEMLS_PIN_CIRCLE_ID
+uint16_t uniffi_circle_mls_checksum_method_circlemls_pin_circle_id(void
     
 );
 #endif
