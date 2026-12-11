@@ -350,7 +350,10 @@ func makeProvider(_ clock: ProviderClock) async throws -> CircleProvider {
         #expect(c.members.map(\.activeKeyID) == [alice.keyID, bob.keyID])
         #expect(c.members.map(\.keyCount) == [1, 2])
         #expect(c.members[0].pendingRotationExpiresAt == nil)
-        #expect(c.members[1].pendingRotationExpiresAt == now + 3600)
+        // The provider stamps its own wall clock, which may have passed a
+        // second boundary since `now` was read.
+        let rotationExpiry = try #require(c.members[1].pendingRotationExpiresAt)
+        #expect((now + 3600...clock.now + 3600).contains(rotationExpiry))
 
         // Metadata only: nothing in the overview carries a payload, a public
         // key or a commitment.
@@ -362,7 +365,8 @@ func makeProvider(_ clock: ProviderClock) async throws -> CircleProvider {
         r = await provider.handle(try signed(alice, now: now, "POST", circle + "/leave"))
         #expect(r.status == 200)
         c = try #require(try await provider.overview().circles.first)
-        #expect(c.state == "closed" && c.finalHead == 3 && c.closedAt == now)
+        #expect(c.state == "closed" && c.finalHead == 3)
+        #expect((now...clock.now).contains(try #require(c.closedAt)))
         #expect(c.members[0].state == "departed")
         await provider.close()
     }
