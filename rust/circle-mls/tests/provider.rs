@@ -4,9 +4,12 @@
 //! a matching `200 active`, advisory stops between bound members, and erasure
 //! of formation keys and unfinished MLS state.
 //!
-//! `FakeProvider` follows CDA-FP-001 §6 closely enough to drive the client:
-//! it recomputes R from D and C, counts distinct confirmations and closes a
-//! pending Circle on abort. It is a test double, not a conforming provider.
+//! `FakeProvider` follows CDA-FP-001 §6 (edition 0.1.0-draft.22) closely
+//! enough to drive the client: formation routes are keyed by FormationID, the
+//! provider generates the CircleID at the first provision and returns it in
+//! every CircleStatus, it recomputes R from D and C, counts distinct
+//! confirmations and closes a pending Circle on abort. It is a test double,
+//! not a conforming provider.
 
 mod common;
 
@@ -14,11 +17,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use circle_mls::formation::commitment::{commit, ROSTER_COMMITMENT};
 use circle_mls::formation::jcs::canonical;
+use circle_mls::profile::encode_b64url;
 use circle_mls::*;
 use common::*;
 use serde_json::{json, Value};
 
 struct Circle {
+    /// Provider-generated at the first admitted provision.
+    circle_id: String,
     body: Vec<u8>,
     descriptor: Value,
     confirmed: BTreeSet<String>,
@@ -28,7 +34,10 @@ struct Circle {
 
 #[derive(Default)]
 struct FakeProvider {
+    /// Keyed by FormationID.
     circles: BTreeMap<String, Circle>,
+    /// Source of fresh CircleIDs (a test stand-in for 16 CSPRNG octets).
+    issued: u8,
     /// Forced answer for the next request, if any.
     script: Vec<ProviderOutcome>,
     requests: Vec<ProviderRequest>,
@@ -39,10 +48,10 @@ fn problem(http_status: u16, code: &str) -> ProviderOutcome {
 }
 
 impl FakeProvider {
-    fn status(c: &Circle, circle_id: &str) -> ProviderCircleStatus {
+    fn status(c: &Circle) -> ProviderCircleStatus {
         let d = &c.descriptor;
         ProviderCircleStatus {
-            circle_id: circle_id.into(),
+            circle_id: c.circle_id.clone(),
             formation_id: d["formationID"].as_str().unwrap().into(),
             roster_commitment: d["rosterCommitment"].as_str().unwrap().into(),
             roster_size: d["roster"].as_array().unwrap().len() as u64,
@@ -62,12 +71,13 @@ impl FakeProvider {
         assert_eq!(canonical(&body).unwrap(), r.body, "request bodies are exact JCS");
         match r.operation {
             ProviderOperation::Provision => {
-                if let Some(c) = self.circles.get(&r.circle_id) {
-                    return if c.body == r.body { ProviderOutcome::Status { http_status: 200, status: Self::status(c, &r.circle_id) } } else { problem(409, "cda.circle_conflict") };
+                if let Some(c) = self.circles.get(&r.formation_id) {
+                    return if c.body == r.body { ProviderOutcome::Status { http_status: 200, status: Self::status(c) } } else { problem(409, "cda.circle_conflict") };
                 }
-                assert_eq!(body.as_object().unwrap().len(), 10);
+                assert_eq!(body.as_object().unwrap().len(), 9, "seven-field D plus C and R");
+                assert!(body.get("circleID").is_none(), "a client never proposes a CircleID");
                 assert_eq!(body["creatorMemberID"], r.member_id.as_str(), "only the creator provisions");
-                assert_eq!(body["circleID"], r.circle_id.as_str());
+                assert_eq!(body["formationID"], r.formation_id.as_str(), "path FormationID equals the body");
                 let (f, e) = (body["issuedAt"].as_u64().unwrap(), body["expiresAt"].as_u64().unwrap());
                 assert_eq!(e - f, 86_400);
                 if now >= e {
@@ -78,13 +88,15 @@ impl FakeProvider {
                 d.as_object_mut().unwrap().remove("rosterCommitment");
                 let r_ = commit(ROSTER_COMMITMENT, &json!({"descriptor": d, "formationContextCommitment": c_})).unwrap();
                 assert_eq!(body["rosterCommitment"], r_.as_str(), "the provider recomputes R from D and C");
-                let c = Circle { body: r.body.clone(), descriptor: body, confirmed: BTreeSet::new(), state: "pending", outcome: "pending" };
-                let s = Self::status(&c, &r.circle_id);
-                self.circles.insert(r.circle_id.clone(), c);
+                self.issued += 1;
+                let circle_id = encode_b64url(&[0xc0 ^ self.issued; 16]);
+                let c = Circle { circle_id, body: r.body.clone(), descriptor: body, confirmed: BTreeSet::new(), state: "pending", outcome: "pending" };
+                let s = Self::status(&c);
+                self.circles.insert(r.formation_id.clone(), c);
                 ProviderOutcome::Status { http_status: 201, status: s }
             }
             ProviderOperation::Activate | ProviderOperation::Abort => {
-                let Some(c) = self.circles.get_mut(&r.circle_id) else { return problem(401, "cda.authentication_failed") };
+                let Some(c) = self.circles.get_mut(&r.formation_id) else { return problem(401, "cda.authentication_failed") };
                 assert_eq!(body.as_object().unwrap().len(), 2);
                 if body["formationID"] != c.descriptor["formationID"] || body["rosterCommitment"] != c.descriptor["rosterCommitment"] {
                     return problem(409, "cda.roster_commitment_conflict");
@@ -97,17 +109,17 @@ impl FakeProvider {
                     (ProviderOperation::Abort, "pending", _) => {
                         c.state = "closed";
                         c.outcome = "aborted";
-                        ProviderOutcome::Status { http_status: 200, status: Self::status(c, &r.circle_id) }
+                        ProviderOutcome::Status { http_status: 200, status: Self::status(c) }
                     }
-                    (ProviderOperation::Activate, "active", _) => ProviderOutcome::Status { http_status: 200, status: Self::status(c, &r.circle_id) },
+                    (ProviderOperation::Activate, "active", _) => ProviderOutcome::Status { http_status: 200, status: Self::status(c) },
                     (ProviderOperation::Activate, "pending", _) => {
                         c.confirmed.insert(r.member_id.clone());
                         if c.confirmed.len() == roster.len() {
                             c.state = "active";
                             c.outcome = "activated";
-                            ProviderOutcome::Status { http_status: 200, status: Self::status(c, &r.circle_id) }
+                            ProviderOutcome::Status { http_status: 200, status: Self::status(c) }
                         } else {
-                            ProviderOutcome::Status { http_status: 202, status: Self::status(c, &r.circle_id) }
+                            ProviderOutcome::Status { http_status: 202, status: Self::status(c) }
                         }
                     }
                     other => panic!("unexpected {other:?}"),
@@ -156,7 +168,6 @@ fn provider_of(net: &Net, i: usize) -> ProviderProgress {
 #[test]
 fn three_members_activate_through_the_provider_and_erase_formation_keys() {
     let (net, f) = formed(3);
-    let circle = net.status(0).circle_id;
     let mut provider = FakeProvider::default();
     // Noncreators may confirm before provisioning is observed: generic 401,
     // no pause, bounded retry.
@@ -165,20 +176,29 @@ fn three_members_activate_through_the_provider_and_erase_formation_keys() {
     assert_eq!(provider.requests.last().unwrap().operation, ProviderOperation::Activate);
     let p = provider_of(&net, 1);
     assert!(p.confirmation_exposed && p.paused.is_none() && p.observation == ProviderObservation::Unknown);
-    assert!(net.devices[1].0.prepare_application(&circle, 0, &msg_id(1), b"x".to_vec(), None).is_err());
+    assert_eq!(net.status(1).circle_id, None, "a generic 401 carries no CircleID");
 
     let end = activate_all(&net, &mut provider, f + 101);
     assert_eq!(provider.requests.iter().filter(|r| r.operation == ProviderOperation::Provision).count(), 1);
+    assert!(provider.requests.iter().all(|r| r.formation_id == net.status(0).formation_id), "formation routes use the FormationID");
+    let circle = provider.circles.values().next().unwrap().circle_id.clone();
+    assert_ne!(circle, net.status(0).formation_id);
     for i in 0..3 {
         let s = net.status(i);
         assert_eq!(s.stage, FormationStage::Activated, "device {i}");
+        assert_eq!(s.circle_id.as_deref(), Some(circle.as_str()), "every member pinned the provider-assigned CircleID");
         assert_eq!(s.provider.as_ref().unwrap().observation, ProviderObservation::Active);
         assert!(s.keys_erased, "temporary formation keys erased after activation");
         assert!(!s.mls_state_erased);
         assert!(net.devices[i].0.formation_retransmit(net.devices[i].1.clone(), end).unwrap().is_empty());
         assert!(matches!(net.devices[i].0.formation_provider_step(net.devices[i].1.clone(), end).unwrap(), ProviderStep::Idle { .. }));
+        assert!(matches!(net.devices[i].0.status(&s.formation_id), Err(CircleMlsError::UnknownCircle)), "addressed by CircleID only");
         net.devices[i].0.prepare_application(&circle, 0, &msg_id(i as u32 + 1), b"hello".to_vec(), None).unwrap();
     }
+    // The records bind the pinned CircleID: a member integrates another's.
+    let first = net.devices[0].0.pending_record(&circle).unwrap().unwrap();
+    let entry = LogEntry { sequence: 1, sender_member_id: net.status(0).member_id, message_id: first.message_id, payload: first.bytes };
+    assert!(matches!(net.devices[1].0.receive(&circle, entry).unwrap(), ReceiveOutcome::Application { .. }));
     let creator = provider_of(&net, 0);
     assert!(creator.provision_exposed && creator.confirmation_exposed && creator.readiness_exposed);
     assert!(net.devices[0].0.formation_abort(net.devices[0].1.clone(), "late".into(), false, end).is_err(), "active: use Leave");
@@ -288,8 +308,8 @@ fn pauses_and_halts_follow_the_decision_table() {
     let ProviderStep::Send { request } = db.formation_provider_step(fid.clone(), f + 100).unwrap() else { panic!() };
     let active = ProviderCircleStatus { confirmations_received: 2, state: "active".into(), formation_outcome: "activated".into(), ..status };
     let own = net.status(0);
+    assert_eq!(request.formation_id, *fid);
     let active = ProviderCircleStatus {
-        circle_id: request.circle_id.clone(),
         formation_id: fid.clone(),
         roster_commitment: own.roster_commitment.unwrap(),
         expires_at: own.finalization_expires_at.unwrap(),
@@ -310,7 +330,8 @@ fn expiry_and_late_reconciliation() {
     let s = net.status(0);
     assert_eq!(s.provider.unwrap().observation, ProviderObservation::ExpiredHistoryUnknown);
     assert!(s.keys_erased && s.mls_state_erased);
-    assert_eq!(net.devices[0].0.status(&s.circle_id).unwrap().phase, Phase::Erased);
+    assert_eq!(s.circle_id, None, "a Problem carries no CircleID");
+    assert!(matches!(net.devices[0].0.readiness_exporter(&s.formation_id, vec![]), Err(CircleMlsError::NotPermitted(m)) if m.contains("erased")));
 
     // After E: nothing automatic; an explicit episode may only reconcile an
     // already exposed confirmation, at most eight times.
@@ -349,7 +370,7 @@ fn abort_before_finalization_stops_bound_members_and_discards_unexposed_state() 
     assert_eq!(out.outbound.len(), 2, "one advisory per bound member");
     assert!(out.status.stopped.as_ref().unwrap().contains("local abort"));
     assert!(out.status.keys_erased && out.status.mls_state_erased, "nothing exposed: safe discard");
-    assert_eq!(creator.status(&out.status.circle_id).unwrap().phase, Phase::Erased);
+    assert!(matches!(creator.readiness_exporter(&out.status.formation_id, vec![]), Err(CircleMlsError::NotPermitted(m)) if m.contains("erased")));
     assert_eq!(creator.formation_retransmit(fid.clone(), h + 501).unwrap(), out.outbound, "exact advisories stay deliverable");
     assert!(creator.formation_finalize(fid.clone(), h + 600).is_err());
     for e in &out.outbound {
@@ -422,7 +443,7 @@ fn explicit_discard_after_a_stop_with_exposure() {
     assert!(st.keys_erased && !st.mls_state_erased);
     let st = db.formation_discard(fid.clone()).unwrap();
     assert!(st.mls_state_erased);
-    assert_eq!(db.status(&st.circle_id).unwrap().phase, Phase::Erased);
+    assert!(matches!(db.readiness_exporter(&st.formation_id, vec![]), Err(CircleMlsError::NotPermitted(m)) if m.contains("erased")));
     assert!(matches!(db.formation_provider_step(fid.clone(), f + 101).unwrap(), ProviderStep::Idle { .. }));
 }
 
@@ -439,4 +460,66 @@ fn invitee_stop_before_binding_is_local_only() {
     assert!(out.outbound.is_empty(), "no unbound key may emit a protocol abort");
     assert!(out.status.keys_erased && out.status.mls_state_erased);
     assert!(d.formation_abort(scan.status.formation_id, "again".into(), false, h + 2).is_err());
+}
+
+#[test]
+fn the_first_validated_status_pins_the_provider_circle_id() {
+    let (net, f) = formed(2);
+    let mut provider = FakeProvider::default();
+    let (db, fid) = &net.devices[0];
+    // Provision `201 pending` pins the CircleID on the creator.
+    let ProviderStep::Send { request } = db.formation_provider_step(fid.clone(), f + 100).unwrap() else { panic!() };
+    assert_eq!((request.operation, request.formation_id.as_str()), (ProviderOperation::Provision, fid.as_str()));
+    let answer = provider.handle(&request, f + 100);
+    let ProviderOutcome::Status { status, .. } = answer.clone() else { panic!() };
+    let st = db.formation_provider_outcome(fid.clone(), request.dispatch, answer, f + 100).unwrap();
+    let circle = status.circle_id.clone();
+    assert_eq!(st.circle_id.as_deref(), Some(circle.as_str()));
+    // Pinned but pending: addressable, yet no application record before activation.
+    assert_eq!(db.status(&circle).unwrap().epoch, 1);
+    let blocked = db.prepare_application(&circle, 0, &msg_id(1), b"x".to_vec(), None);
+    assert!(matches!(blocked, Err(CircleMlsError::NotPermitted(m)) if m.contains("activat")), "no application records before activation");
+    // The own activation answered with another CircleID: sticky conflict.
+    let ProviderStep::Send { request } = db.formation_provider_step(fid.clone(), f + 100).unwrap() else { panic!() };
+    assert_eq!(request.operation, ProviderOperation::Activate);
+    let ProviderOutcome::Status { http_status, status: s } = provider.handle(&request, f + 100) else { panic!() };
+    assert_eq!(http_status, 202);
+    let other = ProviderCircleStatus { circle_id: encode_b64url(&[0x5a; 16]), ..s };
+    let st = db.formation_provider_outcome(fid.clone(), request.dispatch, ProviderOutcome::Status { http_status, status: other }, f + 100).unwrap();
+    assert!(st.stopped.unwrap().contains("different CircleID"));
+    assert_eq!(st.circle_id.as_deref(), Some(circle.as_str()), "the first pin stays");
+    assert_ne!(st.stage, FormationStage::Activated);
+    assert!(matches!(db.formation_provider_step(fid.clone(), f + 200).unwrap(), ProviderStep::Idle { .. }));
+
+    // The invitee pins from its own activation answer.
+    let mut now = f + 100;
+    while let ProviderStep::Wait { not_before } = drive(&net, 1, &mut provider, now) {
+        now = not_before;
+    }
+    let invitee = net.status(1);
+    assert_eq!(invitee.circle_id.as_deref(), Some(circle.as_str()));
+    assert_eq!(invitee.provider.unwrap().observation, ProviderObservation::Active);
+}
+
+#[test]
+fn malformed_or_locally_taken_circle_ids_are_never_pinned() {
+    let (net, f) = formed(2);
+    let (db, fid) = &net.devices[0];
+    let ProviderStep::Send { request } = db.formation_provider_step(fid.clone(), f + 100).unwrap() else { panic!() };
+    let ProviderOutcome::Status { status, .. } = FakeProvider::default().handle(&request, f + 100) else { panic!() };
+    // A noncanonical circleID is an untrusted response: pause, pin nothing.
+    let bad = ProviderCircleStatus { circle_id: "AAAA".into(), ..status.clone() };
+    let st = db.formation_provider_outcome(fid.clone(), request.dispatch, ProviderOutcome::Status { http_status: 201, status: bad }, f + 100).unwrap();
+    assert!(st.provider.unwrap().paused.unwrap().contains("circleID"));
+    assert_eq!(st.circle_id, None);
+
+    // A CircleID that another local membership already pinned halts.
+    let other = encode_b64url(&[0x42; 16]);
+    db.begin_formation(&other, &encode_b64url(&[0x43; 16]), ORIGIN).unwrap();
+    db.pin_circle_id(&other, &status.circle_id).unwrap();
+    db.formation_provider_resume(fid.clone(), f + 200).unwrap();
+    let ProviderStep::Send { request } = db.formation_provider_step(fid.clone(), f + 200).unwrap() else { panic!() };
+    let st = db.formation_provider_outcome(fid.clone(), request.dispatch, ProviderOutcome::Status { http_status: 201, status }, f + 200).unwrap();
+    assert!(st.stopped.unwrap().contains("another local formation"));
+    assert_eq!(st.circle_id, None);
 }

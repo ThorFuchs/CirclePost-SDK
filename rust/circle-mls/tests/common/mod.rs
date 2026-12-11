@@ -151,8 +151,10 @@ pub fn check_complete(net: &Net, f: u64) {
         assert_eq!(s.finalization_issued_at, Some(f));
         assert_eq!(s.finalization_expires_at, Some(f + 86_400));
         assert!(s.slots.iter().all(|x| x.state == SlotState::Bound && x.member_id.is_some()));
-        let circle = net.devices[i].0.status(&s.circle_id).unwrap();
-        assert_eq!(circle.phase, Phase::Active);
-        assert_eq!(circle.epoch, 1);
+        // The group exists (the exporter needs a formed group), but there is
+        // no CircleID and therefore no ordinary operation before provisioning.
+        assert_eq!(s.circle_id, None);
+        assert_eq!(net.devices[i].0.readiness_exporter(&s.formation_id, b"probe".to_vec()).unwrap().len(), 32);
+        assert!(matches!(net.devices[i].0.status(&s.formation_id), Err(CircleMlsError::UnknownCircle)));
     }
 }

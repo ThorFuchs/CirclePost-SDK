@@ -32,10 +32,9 @@ pub const MAX_INFO_BYTES: usize = 1024;
 
 const ENVELOPE_FIELDS: [&str; 5] = ["format", "recipientKeyDigest", "envelopeID", "enc", "ciphertext"];
 
-const TRANSFER_FIELDS: [&str; 13] = [
+const TRANSFER_FIELDS: [&str; 12] = [
     "type",
     "formationProfile",
-    "circleID",
     "formationID",
     "signerMemberID",
     "recipientMemberID",
@@ -83,10 +82,10 @@ pub fn recipient_key_digest(recipient_key: &[u8]) -> Result<String> {
     Ok(digest(&admit_x25519_public(recipient_key)?))
 }
 
-/// The routing scope a recipient reconstructs from its own pinned state.
+/// The routing scope a recipient reconstructs from its own pinned state. The
+/// provider-assigned CircleID is not part of it (CDA-FP-001 §1, §5.1).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Scope {
-    pub circle_id: String,
     pub formation_id: String,
 }
 
@@ -98,7 +97,6 @@ pub fn hpke_info(scope: &Scope, recipient_member_id: &str, recipient_key_digest:
         &json!({
             "format": FORMAT,
             "formationProfile": PROFILE,
-            "circleID": scope.circle_id,
             "formationID": scope.formation_id,
             "recipientMemberID": recipient_member_id,
             "recipientKeyDigest": recipient_key_digest,
@@ -117,14 +115,14 @@ pub fn new_envelope_id() -> Result<String> {
 }
 
 /// Checks the closed transfer record shape: `{body, signature}` with the
-/// thirteen-field body, exact encodings, a known kind and its closed payload.
+/// twelve-field body, exact encodings, a known kind and its closed payload.
 pub fn check_transfer(record: &Value) -> Result<()> {
     let wrapper = Closed::new(record, &["body", "signature"])?;
     wrapper.bytes("signature", 64)?;
     let body = Closed::new(wrapper.get("body"), &TRANSFER_FIELDS)?;
     body.constant("type", "transfer")?;
     body.constant("formationProfile", PROFILE)?;
-    for id in ["circleID", "formationID", "signerMemberID", "recipientMemberID", "envelopeID"] {
+    for id in ["formationID", "signerMemberID", "recipientMemberID", "envelopeID"] {
         body.bytes(id, 16)?;
     }
     body.bytes("recipientKeyDigest", 32)?;
@@ -144,7 +142,7 @@ pub fn seal(record: &Value, recipient_key: &[u8], scope: &Scope) -> Result<Value
     let body = &record["body"];
     let hint = recipient_key_digest(recipient_key)?;
     let field = |name: &str| body[name].as_str().unwrap_or_default();
-    if field("recipientKeyDigest") != hint || field("circleID") != scope.circle_id || field("formationID") != scope.formation_id {
+    if field("recipientKeyDigest") != hint || field("formationID") != scope.formation_id {
         return Err(invalid("transfer body does not match the recipient scope"));
     }
     let plaintext = canonical(record)?;
@@ -204,8 +202,7 @@ pub fn open(bytes: &[u8], scope: &Scope, recipient: &Recipient) -> Result<Value>
     let record = parse_exact(&plaintext, MAX_PLAINTEXT_BYTES)?;
     check_transfer(&record)?;
     let body = &record["body"];
-    let agrees = body["circleID"] == scope.circle_id.as_str()
-        && body["formationID"] == scope.formation_id.as_str()
+    let agrees = body["formationID"] == scope.formation_id.as_str()
         && body["recipientMemberID"] == recipient.member_id
         && body["recipientKeyDigest"] == hint
         && body["envelopeID"] == envelope_id;

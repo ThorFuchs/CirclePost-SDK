@@ -133,7 +133,7 @@ pub(crate) fn verify_bound_roster(m: &Value, intended: &str, bound: &Value, f: u
     if bindings.len() != slots.len() {
         return Err(formation_error("bound roster does not cover every slot"));
     }
-    let (circle, formation) = (m["circleID"].as_str().unwrap_or_default(), m["formationID"].as_str().unwrap_or_default());
+    let formation = m["formationID"].as_str().unwrap_or_default();
     let creator = m["creatorMemberID"].as_str().unwrap_or_default();
     let creator_key = decode_b64url(m["initiatorFormationSigningKey"].as_str().unwrap_or_default(), 32)?;
     let h = m["humanIssuedAt"].as_u64().unwrap_or(u64::MAX);
@@ -146,8 +146,8 @@ pub(crate) fn verify_bound_roster(m: &Value, intended: &str, bound: &Value, f: u
         let (inv, acc, att) = (b.get("invitation"), b.get("acceptance"), b.get("attestation"));
         let member = acc["body"]["signerMemberID"].as_str().ok_or_else(|| invalid("acceptance signer"))?;
         let member_key = decode_b64url(acc["body"]["formationSigningKey"].as_str().ok_or_else(|| invalid("formation key"))?, 32)?;
-        verify_signed(acc, "accept", circle, formation, member, &member_key)?;
-        verify_signed(att, "attest", circle, formation, creator, &creator_key)?;
+        verify_signed(acc, "accept", formation, member, &member_key)?;
+        verify_signed(att, "attest", formation, creator, &creator_key)?;
         let a = &acc["body"];
         let (accepted, bound_at) = (t(acc, "acceptedAt"), t(att, "boundAt"));
         let own_slot = slot["slotID"] == m["initiatorSlotID"];
@@ -171,7 +171,7 @@ pub(crate) fn verify_bound_roster(m: &Value, intended: &str, bound: &Value, f: u
                 && a["formationSigningKey"] == m["initiatorFormationSigningKey"]
                 && a["recipientKey"] == m["initiatorRecipientKey"];
         } else {
-            verify_signed(inv, "invite", circle, formation, creator, &creator_key)?;
+            verify_signed(inv, "invite", formation, creator, &creator_key)?;
             ok = ok
                 && member != creator
                 && inv["body"]["slotID"] == slot["slotID"]
@@ -201,13 +201,12 @@ pub(crate) fn verify_bound_roster(m: &Value, intended: &str, bound: &Value, f: u
     Ok(members(bound))
 }
 
-/// D: the eight-field routing descriptor (§4.2).
+/// D: the seven-field routing descriptor (§4.2), without CircleID.
 fn descriptor(m: &Value, members: &[Member], f: u64, e: u64) -> Value {
     let mut roster: Vec<Value> = members.iter().map(|x| json!({"memberID": x.member_id, "authorizationKey": x.authorization_key})).collect();
     roster.sort_by(|a, b| a["memberID"].as_str().cmp(&b["memberID"].as_str()));
     json!({
         "formationProfile": PROFILE,
-        "circleID": m["circleID"],
         "formationID": m["formationID"],
         "providerOrigin": m["providerOrigin"],
         "creatorMemberID": m["creatorMemberID"],
@@ -280,7 +279,7 @@ impl FormationState {
         let intended = self.intended.clone().expect("creator manifest");
         let members = verify_bound_roster(&m, &intended, &bound, f, f)?;
         let start = self.signer()?.sign_record(json!({
-            "type": "start", "formationProfile": PROFILE, "circleID": self.circle_id, "formationID": self.formation_id,
+            "type": "start", "formationProfile": PROFILE, "formationID": self.formation_id,
             "signerMemberID": self.member_id, "intendedManifestCommitment": intended,
             "boundRosterCommitment": commit(BOUND_ROSTER, &bound)?, "issuedAt": f, "expiresAt": e,
         }))?;
@@ -363,7 +362,7 @@ impl FormationState {
         let intended = self.intended.clone().expect("admitted");
         let creator = m["creatorMemberID"].as_str().unwrap_or_default();
         let creator_key = decode_b64url(m["initiatorFormationSigningKey"].as_str().unwrap_or_default(), 32)?;
-        verify_signed(&start, "start", &self.circle_id, &self.formation_id, creator, &creator_key)?;
+        verify_signed(&start, "start", &self.formation_id, creator, &creator_key)?;
         let (f, e) = (t(&start, "issuedAt"), t(&start, "expiresAt"));
         let h = m["humanIssuedAt"].as_u64().unwrap_or(u64::MAX);
         let issued = t(record, "issuedAt");
@@ -398,7 +397,7 @@ impl FormationState {
         // One fresh KeyPackage: lifetime now..E (at most 86400 s, ends by E).
         let key_package = engine.key_package(now, e)?;
         let offer = self.signer()?.sign_record(json!({
-            "type": "offer", "formationProfile": PROFILE, "circleID": self.circle_id, "formationID": self.formation_id,
+            "type": "offer", "formationProfile": PROFILE, "formationID": self.formation_id,
             "signerMemberID": self.member_id, "finalizationCommitment": f0, "slotID": session.q1["slotID"],
             "revision": 1, "offeredAt": now, "keyPackageDigest": digest(&key_package),
         }))?;
@@ -434,7 +433,7 @@ impl FormationState {
     fn check_offer(&self, pair: &Value, member: &Member, fin: &Finalization, issued: u64) -> Result<Vec<u8>> {
         let p = Closed::new(pair, &["offer", "keyPackage"])?;
         let offer = p.get("offer");
-        verify_signed(offer, "offer", &self.circle_id, &self.formation_id, &member.member_id, &decode_b64url(&member.formation_key, 32)?)?;
+        verify_signed(offer, "offer", &self.formation_id, &member.member_id, &decode_b64url(&member.formation_key, 32)?)?;
         let bytes = decode_b64url_range(p.str("keyPackage")?, 1, MAX_KEY_PACKAGE_BYTES)?;
         let at = t(offer, "offeredAt");
         let ok = offer["body"]["finalizationCommitment"] == fin.f0
@@ -533,7 +532,7 @@ impl FormationState {
             "finalizationCommitment": fin.f0,
             "routingCommitment": fin.r0,
             "selectedOffers": selected,
-            "mlsGroupID": self.circle_id,
+            "mlsGroupID": self.formation_id,
             "mlsEpoch": "1",
             "groupContextDigest": digest(&result.group_context),
             "welcomeDigest": digest(welcome),
@@ -545,7 +544,7 @@ impl FormationState {
     }
 
     fn exporter_context(&self, r: &str, member_id: &str) -> Result<Vec<u8>> {
-        canonical(&json!({"formationProfile": PROFILE, "circleID": self.circle_id, "formationID": self.formation_id,
+        canonical(&json!({"formationProfile": PROFILE, "formationID": self.formation_id,
                           "rosterCommitment": r, "memberID": member_id}))
     }
 
@@ -553,7 +552,7 @@ impl FormationState {
     fn own_ready(&self, r: &str, transcript: &Value, now: u64, engine: &mut dyn Engine) -> Result<Value> {
         let witness = engine.exporter(&self.exporter_context(r, &self.member_id)?)?;
         self.signer()?.sign_record(json!({
-            "type": "ready", "formationProfile": PROFILE, "circleID": self.circle_id, "formationID": self.formation_id,
+            "type": "ready", "formationProfile": PROFILE, "formationID": self.formation_id,
             "signerMemberID": self.member_id, "intendedManifestCommitment": self.intended, "rosterCommitment": r,
             "slotID": self.own_slot(), "groupContextDigest": transcript["groupContextDigest"],
             "formationSigningKey": encode_b64url(&self.signer()?.public_key()), "issuedAt": now,
@@ -637,7 +636,7 @@ impl FormationState {
             .into_iter()
             .find(|x| x.member_id == signer && x.member_id != self.member_id)
             .ok_or_else(|| formation_error("ready statement from an unbound member"))?;
-        verify_signed(ready, "ready", &self.circle_id, &self.formation_id, &signer, &decode_b64url(&member.formation_key, 32)?)?;
+        verify_signed(ready, "ready", &self.formation_id, &signer, &decode_b64url(&member.formation_key, 32)?)?;
         let b = &ready["body"];
         let issued = t(ready, "issuedAt");
         let witness = engine.exporter(&self.exporter_context(&r, &signer)?)?;

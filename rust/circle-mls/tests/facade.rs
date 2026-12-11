@@ -5,7 +5,10 @@ use circle_mls::profile::{encode_b64url, log_aad};
 use circle_mls::*;
 
 const ORIGIN: &str = "https://provider.example";
+/// The provider-assigned CircleID the members pin (log AAD, addressing).
 const CIRCLE: &str = "AAECAwQFBgcICQoLDA0ODw";
+/// The client-chosen FormationID: the MLS group_id (CDA-MLS-001 §2).
+const FORMATION: &str = "v9ka8LHbOyB33Xld05-LcQ";
 
 fn member_id(i: u8) -> String {
     encode_b64url(&[i; 16])
@@ -33,16 +36,19 @@ impl Net {
     fn form(n: u8) -> (Net, Vec<FormationResult>) {
         let nodes: Vec<CircleMls> = (0..n).map(|_| CircleMls::open_in_memory().unwrap()).collect();
         let ids: Vec<String> = (1..=n).map(member_id).collect();
-        let keys: Vec<Vec<u8>> = nodes.iter().zip(&ids).map(|(db, id)| db.begin_formation(CIRCLE, id, ORIGIN).unwrap()).collect();
+        let keys: Vec<Vec<u8>> = nodes.iter().zip(&ids).map(|(db, id)| db.begin_formation(FORMATION, id, ORIGIN).unwrap()).collect();
         let roster: Vec<RosterEntry> =
             ids.iter().zip(&keys).map(|(m, k)| RosterEntry { member_id: m.clone(), signature_key: k.clone() }).collect();
         let t = now();
-        let kps: Vec<Vec<u8>> = nodes[1..].iter().map(|db| db.create_key_package(CIRCLE, t - 60, t + 3600).unwrap()).collect();
-        let created = nodes[0].create_group(CIRCLE, roster.clone(), kps).unwrap();
+        let kps: Vec<Vec<u8>> = nodes[1..].iter().map(|db| db.create_key_package(FORMATION, t - 60, t + 3600).unwrap()).collect();
+        let created = nodes[0].create_group(FORMATION, roster.clone(), kps).unwrap();
         let welcome = created.welcome.clone().unwrap();
         let mut results = vec![created];
         for db in &nodes[1..] {
-            results.push(db.join_group(CIRCLE, roster.clone(), welcome.clone()).unwrap());
+            results.push(db.join_group(FORMATION, roster.clone(), welcome.clone()).unwrap());
+        }
+        for db in &nodes {
+            db.pin_circle_id(FORMATION, CIRCLE).unwrap();
         }
         (Net { nodes, ids, log: Vec::new(), next_msg: 0 }, results)
     }
@@ -121,7 +127,7 @@ fn formation_reaches_common_epoch_one() {
     }
     assert!(results[0].welcome.is_some() && results[1].welcome.is_none());
     let ctx = br#"{"memberID":"AQEBAQEBAQEBAQEBAQEBAQ"}"#.to_vec();
-    let x: Vec<Vec<u8>> = net.nodes.iter().map(|db| db.readiness_exporter(CIRCLE, ctx.clone()).unwrap()).collect();
+    let x: Vec<Vec<u8>> = net.nodes.iter().map(|db| db.readiness_exporter(FORMATION, ctx.clone()).unwrap()).collect();
     assert!(x.iter().all(|v| v == &x[0] && v.len() == 32));
     for db in &net.nodes {
         let s = db.status(CIRCLE).unwrap();
@@ -133,13 +139,13 @@ fn formation_reaches_common_epoch_one() {
 fn formation_rejects_unbound_material_and_restarts() {
     let a = CircleMls::open_in_memory().unwrap();
     let b = CircleMls::open_in_memory().unwrap();
-    let ka = a.begin_formation(CIRCLE, &member_id(1), ORIGIN).unwrap();
-    let kb = b.begin_formation(CIRCLE, &member_id(2), ORIGIN).unwrap();
-    assert!(matches!(a.begin_formation(CIRCLE, &member_id(1), ORIGIN), Err(CircleMlsError::NotPermitted(_))), "no restart in place");
+    let ka = a.begin_formation(FORMATION, &member_id(1), ORIGIN).unwrap();
+    let kb = b.begin_formation(FORMATION, &member_id(2), ORIGIN).unwrap();
+    assert!(matches!(a.begin_formation(FORMATION, &member_id(1), ORIGIN), Err(CircleMlsError::NotPermitted(_))), "no restart in place");
     let t = now();
-    assert!(b.create_key_package(CIRCLE, t, t + 86_401).is_err(), "lifetime > 86400");
-    let kp = b.create_key_package(CIRCLE, t - 60, t + 3600).unwrap();
-    assert!(matches!(b.create_key_package(CIRCLE, t, t + 60), Err(CircleMlsError::NotPermitted(_))), "one KeyPackage");
+    assert!(b.create_key_package(FORMATION, t, t + 86_401).is_err(), "lifetime > 86400");
+    let kp = b.create_key_package(FORMATION, t - 60, t + 3600).unwrap();
+    assert!(matches!(b.create_key_package(FORMATION, t, t + 60), Err(CircleMlsError::NotPermitted(_))), "one KeyPackage");
 
     let good = vec![
         RosterEntry { member_id: member_id(1), signature_key: ka.clone() },
@@ -147,19 +153,20 @@ fn formation_rejects_unbound_material_and_restarts() {
     ];
     let mut wrong_key = good.clone();
     wrong_key[1].signature_key = vec![9u8; 32];
-    assert!(matches!(a.create_group(CIRCLE, wrong_key, vec![kp.clone()]), Err(CircleMlsError::Formation(_))));
+    assert!(matches!(a.create_group(FORMATION, wrong_key, vec![kp.clone()]), Err(CircleMlsError::Formation(_))));
     let mut wrong_member = good.clone();
     wrong_member[1].member_id = member_id(3);
-    assert!(matches!(a.create_group(CIRCLE, wrong_member, vec![kp.clone()]), Err(CircleMlsError::Formation(_))));
+    assert!(matches!(a.create_group(FORMATION, wrong_member, vec![kp.clone()]), Err(CircleMlsError::Formation(_))));
+    a.pin_circle_id(FORMATION, CIRCLE).unwrap();
     assert_eq!(a.status(CIRCLE).unwrap().phase, Phase::Forming, "failed formation rolled back");
 
-    let welcome = a.create_group(CIRCLE, good.clone(), vec![kp]).unwrap().welcome.unwrap();
+    let welcome = a.create_group(FORMATION, good.clone(), vec![kp]).unwrap().welcome.unwrap();
     // Joiner pins a different roster: the Welcome must be rejected.
     let mut other = good.clone();
     other[0].signature_key = vec![7u8; 32];
-    assert!(matches!(b.join_group(CIRCLE, other, welcome.clone()), Err(CircleMlsError::Formation(_))));
-    assert!(b.join_group(CIRCLE, good.clone(), welcome[..welcome.len() - 1].to_vec()).is_err(), "truncated Welcome");
-    assert_eq!(b.join_group(CIRCLE, good, welcome).unwrap().epoch, 1);
+    assert!(matches!(b.join_group(FORMATION, other, welcome.clone()), Err(CircleMlsError::Formation(_))));
+    assert!(b.join_group(FORMATION, good.clone(), welcome[..welcome.len() - 1].to_vec()).is_err(), "truncated Welcome");
+    assert_eq!(b.join_group(FORMATION, good, welcome).unwrap().epoch, 1);
 }
 
 #[test]
@@ -248,7 +255,7 @@ fn self_update_merges_on_own_echo_and_at_peers() {
         assert!(matches!(&net.sync(i)[..], [ReceiveOutcome::PeerCommit { epoch: 2, .. }]));
     }
     let ctx = b"ctx".to_vec();
-    let x: Vec<_> = net.nodes.iter().map(|db| db.readiness_exporter(CIRCLE, ctx.clone()).unwrap()).collect();
+    let x: Vec<_> = net.nodes.iter().map(|db| db.readiness_exporter(FORMATION, ctx.clone()).unwrap()).collect();
     assert!(x.iter().all(|v| v == &x[0]), "same epoch-2 secrets");
     net.send(2, "epoch two");
     net.sync_all();
@@ -383,16 +390,18 @@ fn state_survives_reopen_with_staged_commit() {
     // Move node 0 onto a file database by re-forming with a file-backed node.
     let a = CircleMls::open(path.to_str().unwrap()).unwrap();
     let b = CircleMls::open_in_memory().unwrap();
-    let ka = a.begin_formation(CIRCLE, &net.ids[0], ORIGIN).unwrap();
-    let kb = b.begin_formation(CIRCLE, &net.ids[1], ORIGIN).unwrap();
+    let ka = a.begin_formation(FORMATION, &net.ids[0], ORIGIN).unwrap();
+    let kb = b.begin_formation(FORMATION, &net.ids[1], ORIGIN).unwrap();
     let roster = vec![
         RosterEntry { member_id: net.ids[0].clone(), signature_key: ka },
         RosterEntry { member_id: net.ids[1].clone(), signature_key: kb },
     ];
     let t = now();
-    let kp = b.create_key_package(CIRCLE, t - 60, t + 600).unwrap();
-    let w = a.create_group(CIRCLE, roster.clone(), vec![kp]).unwrap().welcome.unwrap();
-    b.join_group(CIRCLE, roster, w).unwrap();
+    let kp = b.create_key_package(FORMATION, t - 60, t + 600).unwrap();
+    let w = a.create_group(FORMATION, roster.clone(), vec![kp]).unwrap().welcome.unwrap();
+    b.join_group(FORMATION, roster, w).unwrap();
+    a.pin_circle_id(FORMATION, CIRCLE).unwrap();
+    b.pin_circle_id(FORMATION, CIRCLE).unwrap();
     net.nodes = vec![a, b];
     net.log.clear();
 
@@ -423,7 +432,7 @@ fn closure_drains_then_erases() {
     assert!(matches!(&net.sync(1)[..], [ReceiveOutcome::Application { .. }]));
     net.nodes[1].erase(CIRCLE, false).unwrap();
     assert_eq!(net.nodes[1].status(CIRCLE).unwrap().phase, Phase::Erased);
-    assert!(net.nodes[1].readiness_exporter(CIRCLE, vec![]).is_err());
+    assert!(net.nodes[1].readiness_exporter(FORMATION, vec![]).is_err());
     assert_eq!(net.nodes[1].events(CIRCLE).unwrap().len(), 1, "app events kept");
 }
 
@@ -463,4 +472,86 @@ fn retention_gap_blocks_sticky_at_the_durable_cursor() {
     let id = net.fresh_id();
     assert!(matches!(net.nodes[1].prepare_application(CIRCLE, 0, &id, b"x".to_vec(), None), Err(CircleMlsError::NotPermitted(_))));
     net.nodes[1].erase(CIRCLE, true).unwrap();
+}
+
+#[test]
+fn group_id_is_the_formation_id_and_the_aad_binds_the_pinned_circle_id() {
+    let (mut net, results) = Net::form(2);
+    // The verified GroupContext carries the raw FormationID as group_id, and
+    // not the CircleID (CDA-E04, CDA-MLS-001 §2).
+    let formation = circle_mls::profile::identifier(FORMATION).unwrap();
+    let circle = circle_mls::profile::identifier(CIRCLE).unwrap();
+    let context = &results[0].group_context;
+    assert!(context.windows(16).any(|w| w == formation));
+    assert!(!context.windows(16).any(|w| w == circle));
+    // An honest record binds the pinned CircleID and verifies.
+    let r = net.send(0, "bound");
+    let expected = log_aad(ORIGIN, CIRCLE, &net.ids[0], &r.message_id, 0).unwrap();
+    assert!(r.bytes.windows(expected.len()).any(|w| w == expected.as_slice()), "authenticated_data is visible in the record");
+    net.sync_all();
+}
+
+#[test]
+fn split_view_circle_ids_fail_the_aad_check() {
+    // A provider that hands the two members different CircleIDs for one
+    // formation: the first message of the other member is rejected.
+    let nodes: Vec<CircleMls> = (0..2).map(|_| CircleMls::open_in_memory().unwrap()).collect();
+    let ids: Vec<String> = (1..=2).map(member_id).collect();
+    let keys: Vec<Vec<u8>> = nodes.iter().zip(&ids).map(|(db, id)| db.begin_formation(FORMATION, id, ORIGIN).unwrap()).collect();
+    let roster: Vec<RosterEntry> = ids.iter().zip(&keys).map(|(m, k)| RosterEntry { member_id: m.clone(), signature_key: k.clone() }).collect();
+    let t = now();
+    let kp = nodes[1].create_key_package(FORMATION, t - 60, t + 3600).unwrap();
+    let welcome = nodes[0].create_group(FORMATION, roster.clone(), vec![kp]).unwrap().welcome.unwrap();
+    nodes[1].join_group(FORMATION, roster, welcome).unwrap();
+    let other = encode_b64url(&[0x77; 16]);
+    nodes[0].pin_circle_id(FORMATION, CIRCLE).unwrap();
+    nodes[1].pin_circle_id(FORMATION, &other).unwrap();
+    let r = nodes[0].prepare_application(CIRCLE, 0, &msg_id(1), b"hi".to_vec(), None).unwrap();
+    let entry = LogEntry { sequence: 1, sender_member_id: ids[0].clone(), message_id: r.message_id, payload: r.bytes };
+    assert!(matches!(nodes[1].receive(&other, entry), Ok(ReceiveOutcome::Blocked { reason: BlockReason::AadMismatch, .. })));
+    assert_eq!(nodes[1].status(&other).unwrap().cursor, 0);
+}
+
+#[test]
+fn ordinary_operations_need_the_pinned_circle_id() {
+    let a = CircleMls::open_in_memory().unwrap();
+    a.begin_formation(FORMATION, &member_id(1), ORIGIN).unwrap();
+    // Unpinned: the membership has no ordinary address, the FormationID is
+    // never one.
+    assert!(matches!(a.status(CIRCLE), Err(CircleMlsError::UnknownCircle)));
+    assert!(matches!(a.status(FORMATION), Err(CircleMlsError::UnknownCircle)));
+    assert!(matches!(a.prepare_application(FORMATION, 0, &msg_id(1), b"x".to_vec(), None), Err(CircleMlsError::UnknownCircle)));
+    assert!(a.pin_circle_id(FORMATION, "not-an-id").is_err());
+    a.pin_circle_id(FORMATION, CIRCLE).unwrap();
+    a.pin_circle_id(FORMATION, CIRCLE).unwrap();
+    assert_eq!(a.status(CIRCLE).unwrap().phase, Phase::Forming);
+    // One CircleID addresses exactly one local membership.
+    let other_formation = encode_b64url(&[0x55; 16]);
+    a.begin_formation(&other_formation, &member_id(1), ORIGIN).unwrap();
+    assert!(matches!(a.pin_circle_id(&other_formation, CIRCLE), Err(CircleMlsError::NotPermitted(_))));
+    // A different CircleID for a pinned membership is a sticky conflict.
+    a.pin_circle_id(FORMATION, &encode_b64url(&[0x66; 16])).unwrap();
+    let st = a.status(CIRCLE).unwrap();
+    assert!(st.blocked.unwrap().starts_with("circle_conflict"));
+    assert!(matches!(a.status(&encode_b64url(&[0x66; 16])), Err(CircleMlsError::UnknownCircle)), "first pin wins");
+}
+
+#[test]
+fn databases_of_an_earlier_edition_are_refused() {
+    let dir = std::env::temp_dir().join(format!("circle-mls-edition-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("old.sqlite");
+    let _ = std::fs::remove_file(&path);
+    {
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        conn.execute_batch("CREATE TABLE circle (circle_id TEXT PRIMARY KEY) STRICT;").unwrap();
+    }
+    assert!(matches!(CircleMls::open(path.to_str().unwrap()), Err(CircleMlsError::Storage(m)) if m.contains("draft.22")));
+    // A fresh database opens, and reopens.
+    let fresh = dir.join("new.sqlite");
+    let _ = std::fs::remove_file(&fresh);
+    drop(CircleMls::open(fresh.to_str().unwrap()).unwrap());
+    drop(CircleMls::open(fresh.to_str().unwrap()).unwrap());
+    assert_eq!(circle_mls::profile::cda_edition(), "0.1.0-draft.22");
+    std::fs::remove_dir_all(&dir).ok();
 }

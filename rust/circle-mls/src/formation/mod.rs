@@ -2,10 +2,11 @@
 //! domain-separated commitments, strict key and signature admission, signed
 //! records, the two QR roots and the cir-oob-v1 HPKE envelope.
 //!
-//! The primitives are byte-exact building blocks checked against the frozen
-//! F02A and F02B vectors (tag cda-f1). They hold no state and decide no
-//! admission on their own: authorization, phase, time and lifecycle belong to
-//! the state machine in `pairing` (SDK-D02).
+//! The primitives are byte-exact building blocks checked against the F02A,
+//! F02B and CDA-PC-001 design vectors of edition 0.1.0-draft.22 (erratum E04:
+//! no circleID in any client-side formation root). They hold no state and
+//! decide no admission on their own: authorization, phase, time and
+//! lifecycle belong to the state machine in `pairing` (SDK-D02).
 
 pub mod commitment;
 pub mod envelope;

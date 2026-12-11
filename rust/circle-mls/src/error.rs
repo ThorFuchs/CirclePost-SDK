@@ -13,7 +13,9 @@ pub enum CircleMlsError {
     /// Formation material failed verification (KeyPackage, Welcome, roster).
     #[error("formation verification failed: {0}")]
     Formation(String),
-    /// No Circle with this ID is stored.
+    /// No Circle with this ID is stored: for ordinary operations no local
+    /// membership has pinned this provider-assigned CircleID; for formation
+    /// operations no membership exists for this FormationID.
     #[error("unknown circle")]
     UnknownCircle,
     /// The MLS engine reported an error.

@@ -22,27 +22,28 @@ use crate::store;
 use crate::types::{FormationResult, RosterEntry};
 use crate::CircleMls;
 
-/// Engine operations on the attempt's Circle inside the caller's transaction.
+/// Engine operations on the attempt's membership (keyed by FormationID, the
+/// MLS group_id) inside the caller's transaction.
 struct TxEngine<'a> {
     tx: &'a rusqlite::Transaction<'a>,
-    circle_id: String,
+    formation_id: String,
 }
 
 impl Engine for TxEngine<'_> {
     fn key_package(&mut self, not_before: u64, not_after: u64) -> Result<Vec<u8>> {
-        CircleMls::create_key_package_tx(self.tx, &self.circle_id, not_before, not_after)
+        CircleMls::create_key_package_tx(self.tx, &self.formation_id, not_before, not_after)
     }
     fn check_key_package(&mut self, key_package: &[u8], member_id: &str, signature_key: &[u8], max_not_after: u64) -> Result<()> {
-        CircleMls::check_key_package_tx(self.tx, &self.circle_id, key_package, member_id, signature_key, max_not_after)
+        CircleMls::check_key_package_tx(self.tx, &self.formation_id, key_package, member_id, signature_key, max_not_after)
     }
     fn create_group(&mut self, roster: Vec<RosterEntry>, key_packages: Vec<Vec<u8>>, max_not_after: u64) -> Result<FormationResult> {
-        CircleMls::create_group_tx(self.tx, &self.circle_id, roster, key_packages, Some(max_not_after))
+        CircleMls::create_group_tx(self.tx, &self.formation_id, roster, key_packages, Some(max_not_after))
     }
     fn join_group(&mut self, roster: Vec<RosterEntry>, welcome: Vec<u8>) -> Result<FormationResult> {
-        CircleMls::join_group_tx(self.tx, &self.circle_id, roster, welcome)
+        CircleMls::join_group_tx(self.tx, &self.formation_id, roster, welcome)
     }
     fn exporter(&mut self, context: &[u8]) -> Result<Vec<u8>> {
-        CircleMls::readiness_exporter_tx(self.tx, &self.circle_id, context.to_vec())
+        CircleMls::readiness_exporter_tx(self.tx, &self.formation_id, context.to_vec())
     }
 }
 
@@ -116,7 +117,10 @@ pub struct FormationSlot {
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct FormationStatus {
     pub formation_id: String,
-    pub circle_id: String,
+    /// The provider-assigned CircleID, pinned from the first validated
+    /// CircleStatus for this formation (CDA-FP-001 §6.4); None before. Every
+    /// ordinary operation addresses the Circle by this value.
+    pub circle_id: Option<String>,
     pub member_id: String,
     pub role: FormationRole,
     pub stage: FormationStage,
@@ -181,22 +185,24 @@ pub struct ProviderProgress {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum ProviderOperation {
-    /// `PUT /v1/circles/{circleID}` (creator).
+    /// `PUT /v1/formations/{formationID}` (creator).
     Provision,
-    /// `POST /v1/circles/{circleID}/activation`.
+    /// `POST /v1/formations/{formationID}/activation`.
     Activate,
-    /// `POST /v1/circles/{circleID}/formation-abort`.
+    /// `POST /v1/formations/{formationID}/formation-abort`.
     Abort,
 }
 
-/// One exact provider request. Send `body` unchanged, signed by the initial
-/// authorization key `key_id` of `member_id` with a fresh HTTP signature, and
-/// report the result with the same `dispatch`.
+/// One exact provider request to `/v1/formations/{formation_id}...`. Send
+/// `body` unchanged, signed by the initial authorization key `key_id` of
+/// `member_id` with a fresh HTTP signature over the formation scope {origin,
+/// formationID, memberID, keyID}, and report the result with the same
+/// `dispatch`. No CircleID is sent: the provider assigns it.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct ProviderRequest {
     pub dispatch: u64,
     pub operation: ProviderOperation,
-    pub circle_id: String,
+    pub formation_id: String,
     pub member_id: String,
     pub key_id: String,
     /// Exact JCS request body.
@@ -215,6 +221,8 @@ pub enum ProviderStep {
 /// A CircleStatus decoded by the validating CDA client.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct ProviderCircleStatus {
+    /// The provider-assigned CircleID. Pinned from the first validated
+    /// status; a different value later halts the attempt (sticky conflict).
     pub circle_id: String,
     pub formation_id: String,
     /// Canonical base64url of the 32-octet roster commitment.
@@ -258,7 +266,6 @@ fn observation(o: Observation) -> ProviderObservation {
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct FormationActivation {
     pub formation_id: String,
-    pub circle_id: String,
     pub provider_origin: String,
     pub roster_commitment: String,
     pub formation_context_commitment: String,
@@ -266,8 +273,9 @@ pub struct FormationActivation {
     pub issued_at: u64,
     /// E.
     pub expires_at: u64,
-    /// Creator only: the exact JCS bytes of the ten-field CDA provision body
-    /// (routing descriptor D plus C and R). None on a noncreator device.
+    /// Creator only: the exact JCS bytes of the nine-field CDA provision body
+    /// (seven-field routing descriptor D plus C and R; no CircleID). None on
+    /// a noncreator device.
     pub provision_body: Option<Vec<u8>>,
 }
 
@@ -321,7 +329,7 @@ fn save(tx: &rusqlite::Transaction, state: &mut FormationState, engine: Option<&
         Discard::KeysAndMls => {
             state.erase_keys();
             store::formation_clear_responses(tx, &state.formation_id)?;
-            CircleMls::abandon_tx(tx, &state.circle_id)?;
+            CircleMls::abandon_tx(tx, &state.formation_id)?;
             state.mls_erased = true;
             engine = None;
         }
@@ -474,7 +482,8 @@ impl CircleMls {
     // MARK: Asynchronous formation (CDA-FP-001), pairing and binding
 
     /// Creator: freezes a new formation attempt at H = `now`: fresh
-    /// CircleID, FormationID, MemberID, slot IDs and per-attempt keys; the
+    /// FormationID, MemberID, slot IDs and per-attempt keys (no CircleID: the
+    /// provider assigns it at the first provision); the
     /// manifest with the creator's slot and 1..7 further slots; one signed
     /// invitation per slot; the creator's own binding. `provider_origin` must
     /// be the participant-approved canonical HTTPS origin.
@@ -488,7 +497,7 @@ impl CircleMls {
     ) -> Result<FormationStatus> {
         check_origin(&provider_origin)?;
         self.with_tx(|tx| {
-            let circle_id = random_member_id()?;
+            let formation_id = random_member_id()?;
             let member_id = random_member_id()?;
             let (mls_key, engine) = new_mls_identity()?;
             let state = pairing::create(NewCreator {
@@ -497,13 +506,13 @@ impl CircleMls {
                 other_labels: &other_labels,
                 authorization_key: auth_value(&authorization_key),
                 mls_signature_key: &mls_key,
-                circle_id: circle_id.clone(),
+                formation_id: formation_id.clone(),
                 member_id: member_id.clone(),
                 now,
             })?;
-            insert_forming(tx, &circle_id, &member_id, &provider_origin, &mls_key, engine)?;
+            insert_forming(tx, &formation_id, &member_id, &provider_origin, &mls_key, engine)?;
             let text = serde_json::to_string(&state).map_err(|e| CircleMlsError::Storage(e.to_string()))?;
-            store::insert_formation(tx, &state.formation_id, &circle_id, &state.recipient_key_digest()?, &text, None)?;
+            store::insert_formation(tx, &formation_id, &state.recipient_key_digest()?, &text, None)?;
             status(&state)
         })
     }
@@ -549,13 +558,13 @@ impl CircleMls {
                 member_id: random_member_id()?,
                 now,
             })?;
-            if store::formation_exists_for_circle(tx, &state.circle_id)? {
+            if store::formation_exists(tx, &state.formation_id)? {
                 return Err(CircleMlsError::NotPermitted(
-                    "this device already holds an attempt for this Circle; a fresh attempt needs a fresh formation".into(),
+                    "this device already holds an attempt for this formation; a fresh attempt needs a fresh formation".into(),
                 ));
             }
             let text = serde_json::to_string(&state).map_err(|e| CircleMlsError::Storage(e.to_string()))?;
-            store::insert_formation(tx, &state.formation_id, &state.circle_id, &state.recipient_key_digest()?, &text, Some(&engine))?;
+            store::insert_formation(tx, &state.formation_id, &state.recipient_key_digest()?, &text, Some(&engine))?;
             Ok(InvitationScan { response_qr, status: status(&state)? })
         })
     }
@@ -572,7 +581,7 @@ impl CircleMls {
             state.tick(now)?;
             let had_manifest = state.manifest.is_some();
             let admitted = store::formation_input_count(tx, &formation_id)?;
-            let mut engine_ops = TxEngine { tx, circle_id: state.circle_id.clone() };
+            let mut engine_ops = TxEngine { tx, formation_id: state.formation_id.clone() };
             let (out, fact) = pairing::receive(
                 &mut state,
                 &envelope,
@@ -592,7 +601,7 @@ impl CircleMls {
                 if let (Some(m), Some(e)) = (&state.manifest, engine.take()) {
                     let origin = m["providerOrigin"].as_str().unwrap_or_default().to_string();
                     let key = crate::profile::decode_b64url(&state.mls_signature_key, 32)?;
-                    insert_forming(tx, &state.circle_id, &state.member_id, &origin, &key, e)?;
+                    insert_forming(tx, &state.formation_id, &state.member_id, &origin, &key, e)?;
                 }
             }
             save(tx, &mut state, engine.as_deref())?;
@@ -668,7 +677,6 @@ impl CircleMls {
             let f = state.fin()?;
             Ok(FormationActivation {
                 formation_id: state.formation_id.clone(),
-                circle_id: state.circle_id.clone(),
                 provider_origin: state.manifest.as_ref().and_then(|m| m["providerOrigin"].as_str()).unwrap_or_default().into(),
                 roster_commitment: f.r.clone().expect("G03"),
                 formation_context_commitment: f.c.clone().expect("G03"),
@@ -730,7 +738,7 @@ impl CircleMls {
                             Op::Activate => ProviderOperation::Activate,
                             Op::Abort => ProviderOperation::Abort,
                         },
-                        circle_id: state.circle_id.clone(),
+                        formation_id: state.formation_id.clone(),
                         member_id: state.member_id.clone(),
                         key_id,
                         body,
@@ -743,8 +751,11 @@ impl CircleMls {
     }
 
     /// Integrates the correlated outcome of request `dispatch`. A reply to a
-    /// superseded dispatch changes nothing. Local activation (the gate for
-    /// application records) happens only here, on a matching `200 active`.
+    /// superseded dispatch changes nothing. The first validated CircleStatus
+    /// pins the provider-assigned CircleID (attempt and MLS membership, same
+    /// transaction); a later different CircleID halts the attempt. Local
+    /// activation (the gate for application records) happens only here, on a
+    /// matching `200 active`.
     pub fn formation_provider_outcome(&self, formation_id: String, dispatch: u64, outcome: ProviderOutcome, now: u64) -> Result<FormationStatus> {
         self.with_tx(|tx| {
             let (mut state, engine) = load(tx, &formation_id)?;
@@ -753,6 +764,7 @@ impl CircleMls {
                 ProviderOutcome::Status { http_status, status: s } => provider::Outcome::Status {
                     http: http_status,
                     status: provider::Status {
+                        circle_id_taken: store::formation_for_circle(tx, &s.circle_id)?.is_some_and(|f| f != formation_id),
                         circle_id: s.circle_id,
                         formation_id: s.formation_id,
                         roster_commitment: s.roster_commitment,
@@ -767,6 +779,11 @@ impl CircleMls {
                 ProviderOutcome::Unknown { .. } => provider::Outcome::Unknown,
             };
             state.provider_outcome(dispatch, outcome, now)?;
+            if let Some(circle_id) = &state.circle_id {
+                if store::circle_exists(tx, &formation_id)? {
+                    CircleMls::pin_circle_id_tx(tx, &formation_id, circle_id)?;
+                }
+            }
             save(tx, &mut state, engine.as_deref())?;
             status(&state)
         })

@@ -1,11 +1,13 @@
-//! CDA-FP-001 formation primitives against the frozen review vectors of tag
-//! cda-f1 (CIR-F02A and CIR-F02B, copied to tests/fixtures/formation). The
-//! deterministic keys are public test seeds: never production material.
+//! CDA-FP-001 formation primitives against the draft.22 design vectors and
+//! fixtures (CIR-F02A, CIR-F02B, CDA-PC-001 and the formation/provision
+//! fixtures, copied to tests/fixtures/formation). The deterministic keys are
+//! public test seeds: never production material.
 
 use circle_mls::formation::commitment::{self, commit, digest, signing_input};
 use circle_mls::formation::envelope::{self, Recipient, Scope};
 use circle_mls::formation::jcs::{canonical, parse_exact, MAX_RECORD_BYTES};
 use circle_mls::formation::keys::{admit_ed25519_public, admit_signature, admit_x25519_public, verify_record, x25519_public, FormationSigner};
+use circle_mls::formation::records::{check_manifest, check_record};
 use circle_mls::formation::{qr, PROFILE};
 use circle_mls::profile::{decode_b64url, encode_b64url};
 use hpke_rs::hpke_types::{AeadAlgorithm, KdfAlgorithm, KemAlgorithm};
@@ -16,6 +18,9 @@ use sha2::{Digest, Sha256};
 
 const F02A: &str = include_str!("fixtures/formation/CIR-F02A-vectors.json");
 const F02B: &str = include_str!("fixtures/formation/CIR-F02B-vectors.json");
+const PC001: &str = include_str!("fixtures/formation/CDA-PC-001-vectors.json");
+const FORMATION_FIXTURE: &str = include_str!("fixtures/formation/formation-async-v1.json");
+const PROVISION_JCS: &[u8] = include_bytes!("fixtures/formation/circle-provision.jcs.json");
 
 // ---------------------------------------------------------------- recipe
 
@@ -65,14 +70,13 @@ fn graph(n: usize) -> Graph {
     let hh: u64 = 1_796_040_000;
     let f = hh + 2 * 86_400;
     let e = f + 86_400;
-    let cid = id("circle", n);
     let fid = id("attempt", n);
     let mids: Vec<String> = (0..n).map(|i| id("member", i)).collect();
     let slots: Vec<String> = (0..n).map(|i| id("slot", i)).collect();
     let keys: Vec<FormationSigner> = (0..n).map(|i| signer("formation-sign", i)).collect();
     let labels = ["Anna", "Pe\u{301}tra", "P\u{e9}tra", "\u{10000}", "Claudia", "Mia", "Eva", "Anna"];
     let base = |kind: &str, i: usize| {
-        json!({"type": kind, "formationProfile": PROFILE, "circleID": cid, "formationID": fid, "signerMemberID": mids[i]})
+        json!({"type": kind, "formationProfile": PROFILE, "formationID": fid, "signerMemberID": mids[i]})
     };
     let signed = |body: Value, i: usize| {
         let record = keys[i].sign_record(body).unwrap();
@@ -81,7 +85,7 @@ fn graph(n: usize) -> Graph {
     };
 
     let manifest = json!({
-        "formationProfile": PROFILE, "circleID": cid, "formationID": fid,
+        "formationProfile": PROFILE, "formationID": fid,
         "providerOrigin": "https://provider.example", "membershipPolicy": "fixed",
         "creatorMemberID": mids[0], "initiatorSlotID": slots[0],
         "initiatorFormationSigningKey": public("formation-sign", 0),
@@ -132,7 +136,7 @@ fn graph(n: usize) -> Graph {
         0,
     );
     let f0 = h(commitment::FINALIZATION_START, &start["body"]);
-    let descriptor = json!({"formationProfile": PROFILE, "circleID": cid, "formationID": fid,
+    let descriptor = json!({"formationProfile": PROFILE, "formationID": fid,
         "providerOrigin": manifest["providerOrigin"], "creatorMemberID": mids[0], "issuedAt": f, "expiresAt": e,
         "roster": sorted_by(roster, |m| m["memberID"].as_str().unwrap().to_string())});
     let r0 = h(commitment::ROUTING_ROSTER, &descriptor);
@@ -149,14 +153,14 @@ fn graph(n: usize) -> Graph {
         "routingCommitment": r0,
         "selectedOffers": sorted_by(offers.iter().map(|o| json!({"memberID": o["body"]["signerMemberID"],
             "offerCommitment": h(commitment::OFFER, o)})).collect(), |s| s["memberID"].as_str().unwrap().to_string()),
-        "mlsGroupID": cid, "mlsEpoch": "1", "groupContextDigest": fake("context", n),
+        "mlsGroupID": fid, "mlsEpoch": "1", "groupContextDigest": fake("context", n),
         "welcomeDigest": fake("welcome", n), "epochAuthenticator": fake("authenticator", n)});
     let c = h(commitment::FORMATION_CONTEXT, &transcript);
     let r = h(commitment::ROSTER_COMMITMENT, &json!({"descriptor": descriptor, "formationContextCommitment": c}));
     let mut ready = vec![];
     let mut contexts = vec![];
     for i in 0..n {
-        contexts.push(json!({"formationProfile": PROFILE, "circleID": cid, "formationID": fid, "rosterCommitment": r, "memberID": mids[i]}));
+        contexts.push(json!({"formationProfile": PROFILE, "formationID": fid, "rosterCommitment": r, "memberID": mids[i]}));
         ready.push(signed(
             with(&base("ready", i), json!({"intendedManifestCommitment": i_, "rosterCommitment": r, "slotID": slots[i],
                 "groupContextDigest": transcript["groupContextDigest"], "formationSigningKey": public("formation-sign", i),
@@ -193,6 +197,59 @@ fn f02a_graph_checkpoints_match_frozen_vectors() {
             assert_eq!(parse_exact(&bytes, MAX_RECORD_BYTES).unwrap(), g.records[key]);
         }
     }
+}
+
+#[test]
+fn formation_fixture_and_provision_body_match_the_two_member_graph() {
+    let fixture: Value = serde_json::from_str(FORMATION_FIXTURE).unwrap();
+    let g = graph(2);
+    for key in ["manifest", "boundRoster", "start", "descriptor", "offers", "transcript", "ready", "exporterContexts"] {
+        assert_eq!(g.records[key], fixture[key], "{key}");
+    }
+    assert_eq!(g.checkpoints, fixture["expected"]);
+    // E04: no CircleID anywhere on the client side; group_id = FormationID.
+    let fid = &g.records["manifest"]["formationID"];
+    assert_eq!(&g.records["transcript"]["mlsGroupID"], fid);
+    assert!(!String::from_utf8(raw(&g.records)).unwrap().contains("circleID"));
+    let d = g.records["descriptor"].as_object().unwrap();
+    assert_eq!(d.len(), 7, "seven-field routing descriptor");
+    // The nine-field provision body (D flattened plus C and R), byte-exact.
+    let provision = with(&g.records["descriptor"], json!({"formationContextCommitment": g.checkpoints["C"], "rosterCommitment": g.checkpoints["R"]}));
+    assert_eq!(provision, fixture["provision"]);
+    assert_eq!(raw(&provision), PROVISION_JCS);
+    assert_eq!(json!({"formationID": fid, "rosterCommitment": g.checkpoints["R"]}), fixture["activation"]);
+    // Draft.20 shapes (with circleID) are not admitted.
+    let ready = &g.records["ready"][0];
+    check_record(ready, "ready").unwrap();
+    let mut old = ready.clone();
+    old["body"]["circleID"] = json!(id("circle", 2));
+    assert!(check_record(&old, "ready").is_err());
+    check_manifest(&g.records["manifest"]).unwrap();
+    assert!(check_manifest(&with(&g.records["manifest"], json!({"circleID": id("circle", 2)}))).is_err());
+}
+
+#[test]
+fn pc001_qr_texts_are_the_draft22_roots() {
+    // CDA-PC-001 binds the code session to the exact F02B Q1/Q2 texts. The
+    // code-pairing derivations themselves (CPace, HKDF, SAS, tags) are not
+    // implemented in this crate (S16); this checks the shared QR layer.
+    let v: Value = serde_json::from_str(PC001).unwrap();
+    let p = pairing();
+    let inputs = &v["inputs"];
+    let (k1, q1) = qr::decode(inputs["qr1Text"].as_str().unwrap()).unwrap();
+    let (k2, q2) = qr::decode(inputs["qr2Text"].as_str().unwrap()).unwrap();
+    assert_eq!((k1, k2), (qr::QrKind::Init, qr::QrKind::Response));
+    assert_eq!((&q1, &q2), (&p.q1, &p.q2));
+    assert_eq!(inputs["qr1Text"], json!(qr::encode(&p.q1).unwrap()));
+    assert_eq!(inputs["qr2Text"], json!(qr::encode(&p.q2).unwrap()));
+    assert!(q1.get("circleID").is_none() && q2.get("circleID").is_none());
+    assert_eq!(q2["q1Commitment"], json!(qr::q1_commitment(&q1).unwrap()));
+    assert_eq!(v["qrModeQ"], json!(qr::pair_commitment(&q1, &q2).unwrap()));
+    assert_ne!(v["qrModeQ"], v["expected"]["q"], "code-mode Q differs from QR-mode Q");
+    // A draft.20 root (with circleID) is not admitted.
+    let old = with(&q1, json!({"circleID": id("circle", 2)}));
+    assert!(qr::encode(&old).is_err());
+    assert!(qr::decode(&format!("CIR1:{}", encode_b64url(&raw(&old)))).is_err());
 }
 
 #[test]
@@ -371,7 +428,7 @@ fn pairing() -> Pairing {
     let g = graph(2);
     let m = &g.records["manifest"];
     let i_ = g.records["boundRoster"]["intendedManifestCommitment"].as_str().unwrap().to_string();
-    let scope = Scope { circle_id: m["circleID"].as_str().unwrap().into(), formation_id: m["formationID"].as_str().unwrap().into() };
+    let scope = Scope { formation_id: m["formationID"].as_str().unwrap().into() };
     let hh = m["humanIssuedAt"].as_u64().unwrap();
     let a0 = m["creatorMemberID"].as_str().unwrap().to_string();
     let bb = g.records["boundRoster"]["bindings"].as_array().unwrap().iter().find(|b| !b["invitation"].is_null()).unwrap().clone();
@@ -382,13 +439,13 @@ fn pairing() -> Pairing {
     let (ska, skb) = (seed("recipient", 0), seed("recipient", 1));
     let (pka, pkb) = (m["initiatorRecipientKey"].as_str().unwrap().to_string(), old["recipientKey"].as_str().unwrap().to_string());
 
-    let q1 = json!({"type": "pair-qr-init", "formationProfile": PROFILE, "circleID": scope.circle_id, "formationID": scope.formation_id,
+    let q1 = json!({"type": "pair-qr-init", "formationProfile": PROFILE, "formationID": scope.formation_id,
         "sessionID": id("test-pair-session", 0), "slotID": old["slotID"], "intendedManifestCommitment": i_,
         "invitationCommitment": h(commitment::INVITATION, inv), "creatorMemberID": a0,
         "formationSigningKey": m["initiatorFormationSigningKey"], "recipientKey": pka, "expiresAt": hh + 1800});
     let credential = qr::credential_commitment(&b0, &old["authorizationKey"], old["mlsSignatureKey"].as_str().unwrap(),
         old["formationSigningKey"].as_str().unwrap(), old["recipientKey"].as_str().unwrap()).unwrap();
-    let q2 = json!({"type": "pair-qr-response", "formationProfile": PROFILE, "circleID": scope.circle_id, "formationID": scope.formation_id,
+    let q2 = json!({"type": "pair-qr-response", "formationProfile": PROFILE, "formationID": scope.formation_id,
         "sessionID": q1["sessionID"], "slotID": q1["slotID"], "q1Commitment": qr::q1_commitment(&q1).unwrap(),
         "memberID": b0, "formationSigningKey": old["formationSigningKey"], "recipientKey": pkb, "credentialCommitment": credential});
     let q = qr::pair_commitment(&q1, &q2).unwrap();
@@ -402,7 +459,7 @@ fn pairing() -> Pairing {
     let mut message = |i: usize, kind: &str, payload: Value, from_a: bool| -> Value {
         let (src, dst, key, pk, sk, spk) =
             if from_a { (&a0, &b0, &ka, &pkb, &skb, ka.public_key()) } else { (&b0, &a0, &kb, &pka, &ska, kb.public_key()) };
-        let body = json!({"type": "transfer", "formationProfile": PROFILE, "circleID": scope.circle_id, "formationID": scope.formation_id,
+        let body = json!({"type": "transfer", "formationProfile": PROFILE, "formationID": scope.formation_id,
             "signerMemberID": src, "recipientMemberID": dst, "recipientKeyDigest": hint(pk), "envelopeID": id("test-envelope", i),
             "intendedManifestCommitment": i_, "issuedAt": hh + i as u64, "expiresAt": expires, "kind": kind, "payload": payload});
         let (env, info) = wrap(&body, key, sk, &scope, &seed("public-hpke-ephemeral", i));
@@ -430,12 +487,12 @@ fn pairing() -> Pairing {
     let g3 = graph(3);
     let m3 = &g3.records["manifest"];
     let i3 = g3.records["boundRoster"]["intendedManifestCommitment"].as_str().unwrap();
-    let scope3 = Scope { circle_id: m3["circleID"].as_str().unwrap().into(), formation_id: m3["formationID"].as_str().unwrap().into() };
+    let scope3 = Scope { formation_id: m3["formationID"].as_str().unwrap().into() };
     let r1 = g3.records["ready"][1].clone();
     let dst = g3.records["ready"][2]["body"]["signerMemberID"].as_str().unwrap();
     let sk2 = seed("recipient", 2);
     let now = g3.records["start"]["body"]["issuedAt"].as_u64().unwrap() + 120;
-    let body3 = json!({"type": "transfer", "formationProfile": PROFILE, "circleID": scope3.circle_id, "formationID": scope3.formation_id,
+    let body3 = json!({"type": "transfer", "formationProfile": PROFILE, "formationID": scope3.formation_id,
         "signerMemberID": m3["creatorMemberID"], "recipientMemberID": dst, "recipientKeyDigest": hint(&recipient_public(2)),
         "envelopeID": id("relay-envelope", 0), "intendedManifestCommitment": i3, "issuedAt": now,
         "expiresAt": g3.records["start"]["body"]["expiresAt"], "kind": "readiness", "payload": r1});
@@ -517,7 +574,7 @@ fn f02b_envelope_negatives_are_rejected() {
         out[field] = json!(encode_b64url(&f(bytes)));
         out
     };
-    let wrong_circle = Scope { circle_id: id("wrong-circle", 0), ..p.scope.clone() };
+    let wrong_formation = Scope { formation_id: id("wrong-formation", 0) };
     let outsider = signer("outsider", 0);
     let (outsider_env, _) = wrap(b, &outsider, &skb, &p.scope, &seed("negative-ephemeral", 0));
 
@@ -528,7 +585,7 @@ fn f02b_envelope_negatives_are_rejected() {
     let negatives: Vec<(&str, bool)> = vec![
         ("wrong-hpke-private-key", direct_wrong_key.is_err()),
         ("wrong-recipient-key", good(e, &p.scope, &p.b0, &ska, &p.a0, &pka, &p.i_, hh + 1).is_err()),
-        ("wrong-circle-info", good(e, &wrong_circle, &p.b0, &skb, &p.a0, &pka, &p.i_, hh + 1).is_err()),
+        ("wrong-formation-info", good(e, &wrong_formation, &p.b0, &skb, &p.a0, &pka, &p.i_, hh + 1).is_err()),
         ("wrong-recipient-member", good(e, &p.scope, &p.a0, &skb, &p.a0, &pka, &p.i_, hh + 1).is_err()),
         ("wrong-envelope-id", good(&with(e, json!({"envelopeID": id("wrong-envelope", 0)})), &p.scope, &p.b0, &skb, &p.a0, &pka, &p.i_, hh + 1).is_err()),
         ("wrong-recipient-hint", good(&with(e, json!({"recipientKeyDigest": hint(&recipient_public(0))})), &p.scope, &p.b0, &skb, &p.a0, &pka, &p.i_, hh + 1).is_err()),

@@ -14,6 +14,11 @@
 //! Local activation (the gate for application records) happens only on a
 //! validated `200 active` CircleStatus that matches the pinned descriptor,
 //! after G03, with the own confirmation exposed and no stop.
+//!
+//! The provider assigns the CircleID at the first admitted provision
+//! (CDA-E04). The attempt pins it from the first validated CircleStatus for
+//! its FormationID; a later status with a different CircleID is a sticky
+//! safety conflict, handled like `409 cda.circle_conflict` (§6.2, §6.4).
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -22,6 +27,7 @@ use super::finalize::members;
 use super::jcs::canonical;
 use super::pairing::{FormationState, Role};
 use crate::error::{CircleMlsError, Result};
+use crate::profile::identifier;
 
 /// Automatic or user-resumed pre-E provision/activation attempts per attempt.
 pub const MAX_ATTEMPTS: u32 = 64;
@@ -36,7 +42,8 @@ fn not_permitted(reason: impl Into<String>) -> CircleMlsError {
     CircleMlsError::NotPermitted(reason.into())
 }
 
-/// The three formation operations at the provider.
+/// The three formation operations at the provider, all under
+/// `/v1/formations/{formationID}` (CDA-FP-001 §6.1–6.3).
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Op {
     Provision,
@@ -112,7 +119,10 @@ pub(crate) enum Step {
 
 /// A provider CircleStatus as the app's validated client decoded it.
 pub(crate) struct Status {
+    /// The provider-assigned CircleID.
     pub circle_id: String,
+    /// This CircleID is already pinned locally by another formation.
+    pub circle_id_taken: bool,
     pub formation_id: String,
     pub roster_commitment: String,
     pub roster_size: u64,
@@ -246,8 +256,22 @@ impl FormationState {
             Outcome::Unknown => {}
             Outcome::Problem { http, code, retry_after } => self.on_problem(op, http, &code, retry_after, now),
             Outcome::Status { http, status } => {
-                let pinned = status.circle_id == self.circle_id
-                    && status.formation_id == self.formation_id
+                if identifier(&status.circle_id).is_err() {
+                    self.provider().paused = Some("CircleStatus carries a noncanonical circleID".into());
+                    return Ok(true);
+                }
+                match &self.circle_id {
+                    Some(pinned) if *pinned != status.circle_id => {
+                        self.halt("provider reported a different CircleID for this formation".into());
+                        return Ok(true);
+                    }
+                    None if status.circle_id_taken => {
+                        self.halt("provider CircleID is already pinned by another local formation".into());
+                        return Ok(true);
+                    }
+                    _ => {}
+                }
+                let pinned = status.formation_id == self.formation_id
                     && r.as_deref() == Some(status.roster_commitment.as_str())
                     && status.roster_size == n
                     && status.expires_at == e
@@ -262,7 +286,9 @@ impl FormationState {
                     self.halt("provider status does not match the pinned formation".into());
                     return Ok(true);
                 }
-                self.on_status(op, http, &status, now);
+                if self.on_status(op, http, &status, now) && self.circle_id.is_none() {
+                    self.circle_id = Some(status.circle_id);
+                }
             }
         }
         Ok(true)
@@ -295,7 +321,9 @@ impl FormationState {
         }
     }
 
-    fn on_status(&mut self, op: Op, http: u16, s: &Status, now: u64) {
+    /// Integrates a scope-validated status. Returns whether it was accepted
+    /// as a provider observation (only then may its CircleID be pinned).
+    fn on_status(&mut self, op: Op, http: u16, s: &Status, now: u64) -> bool {
         let observed = match (s.state.as_str(), s.formation_outcome.as_str()) {
             ("pending", _) => Observation::Pending,
             ("active", _) => Observation::Active,
@@ -313,16 +341,16 @@ impl FormationState {
         };
         if !expected {
             self.provider().paused = Some(format!("unexpected {http} {} for {op:?}", s.state));
-            return;
+            return false;
         }
         let p = self.provider();
         if p.observation == Observation::Active && observed == Observation::Pending {
             self.halt("provider reported pending after active".into());
-            return;
+            return false;
         }
         if observed == Observation::Active && !p.a_exp {
             self.halt("provider reported active before the own confirmation escaped".into());
-            return;
+            return false;
         }
         if op == Op::Provision {
             p.provision_seen = true;
@@ -334,5 +362,6 @@ impl FormationState {
         if activate {
             self.finalization.as_mut().expect("finalization").activated = true;
         }
+        true
     }
 }
