@@ -24,5 +24,7 @@
 | `scripts/circle-mls-swift-smoke.sh` | all suites pass; CircleChatKitTests 14/14: ChatStore contract on JSON and on SQLite (same assertions, including reopen), 5 profile/key-file tests, 3 formation mesh tests, 4 payload tests |
 | Mesh with mixed stores | odd devices use SQLite + key files, even devices JSON + memory, in the same formations |
 | `scripts/circle-s04-interop.sh` against the Node CDA harness | 10/10, 334 requests (same total as S13); the chat test reads Ben's lines back from his SQLite file |
+| macOS 27.3, Swift 6.4.2 (Apple), XCFramework unchanged | root package `swift test --skip CircleInteropTests`: all suites pass, including CircleSDKTests 52/52 and CircleChatKitTests 14/14 |
+| iOS app (Xcode 27.2, deployment target iOS 18) | builds for the simulator; two-device UI test on two iOS 27.2 simulators passes again (Anna and Ben, about 92 s each, 28 provider requests) |
 
-Not run here: macOS and iOS simulator builds of this change (follows on the Mac), a cross-process lock test (the in-process test uses two file descriptions, which `flock` treats the same way), CSDK-LP-001 LP-1 wire inspection (no ProfileID exists anywhere on the request path; an explicit check comes with the profile-aware apps).
+Not run: a cross-process lock test (the in-process test uses two file descriptions, which `flock` treats the same way), CSDK-LP-001 LP-1 wire inspection (no ProfileID exists anywhere on the request path; an explicit check comes with the profile-aware apps).
