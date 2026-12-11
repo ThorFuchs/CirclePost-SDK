@@ -40,7 +40,7 @@
   - both packages build without warnings;
   - `swift test` on the monitor: 6/6; on the provider: 11/11;
   - interop with `CIRCLE_INTEROP_PROVIDER=monitor`: **9 of 9**, 313 requests. The provider-observed table is byte-identical to the Node and Swift CLI runs of SDK-D08 (SHA-256 `a441f826…7654`).
-- **Interface.** The bundled app was opened with `open` (ad-hoc signature verified with `codesign --verify --strict`). It ran three SDK interop tests against it (two-member formation and exchange, eight members, foreign member): all passed. The app then wrote its window as PNGs with `--snapshot`. They show 102 requests and 3 Circles (forming, closed with 8 members, active), the status counters, and the member table with the creator and the confirmations. No content appears. The pictures are in `docs/images/`.
+- **Interface.** The bundled app was opened with `open` (ad-hoc signature verified with `codesign --verify --strict`). It ran three SDK interop tests against it (two-member formation and exchange, eight members, foreign member): all passed. The app then wrote its window as PNGs with `--snapshot`. They show 102 requests and 3 Circles (forming, closed with 8 members, active), the status counters, and the member table with the creator and the confirmations. No content appears. The pictures are in `docs/images/` (build `eb4eeea`; since then the key column shows `ausstehend (n)` for a member without an active key, and the member table columns are narrower. A second UI run on the final build was not done).
 - No Rust change, so the XCFramework from `2c9d72a` still applies.
 
 ## Not covered yet (NOT_RUN)
