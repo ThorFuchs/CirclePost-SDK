@@ -77,8 +77,14 @@ jobs:
       - run: cargo clippy --locked --all-targets --manifest-path rust/circle-mls/Cargo.toml -- -D warnings
       - run: cargo test --locked --manifest-path rust/circle-mls/Cargo.toml
       - run: cargo build --locked --manifest-path rust/circle-mls/Cargo.toml
-      - name: UniFFI Swift bindings are current
+      - name: UniFFI Swift and Kotlin bindings are current
         run: scripts/circle-mls-bindings.sh --check
+      # Kotlin SDK (kotlin/): CDA client, the circle-mls bindings over JNA
+      # against the library just built, and the session layer. Runner JDK.
+      - name: Kotlin SDK tests (JVM)
+        run: |
+          java -version
+          kotlin/gradlew --project-dir kotlin --console=plain --no-daemon test
       - name: Swift smoke test of the bindings (runner toolchain)
         run: |
           swift --version

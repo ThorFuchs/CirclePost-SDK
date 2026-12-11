@@ -18,6 +18,9 @@
 # With CIRCLE_INTEROP_PROVIDER=monitor (macOS only) every test gets a fresh
 # Circle Monitor app process (monitor/), whose in-app provider prints the
 # same start and request lines (--log-requests).
+# With CIRCLE_INTEROP_CLIENT=kotlin the Kotlin interop tests (kotlin/,
+# circle-core, tag "interop") run instead of the Swift ones, against the same
+# provider choice; they need a JDK 17+ and load libcircle_mls through JNA.
 # Local interop evidence only; no conformance claim, nothing is deployed.
 set -euo pipefail
 cda="$(cd "${1:?path to a Circle-Delivery-API checkout}" && pwd)"
@@ -53,18 +56,44 @@ case "$kind" in
 esac
 echo "local provider ($kind): $origin, CDA $(git -C "$cda" rev-parse --short HEAD)"
 
+client="${CIRCLE_INTEROP_CLIENT:-swift}"
+list_tests() {
+  case "$client" in
+    swift) awk '/^final class [A-Za-z]+: XCTestCase/ {c=$3; sub(":","",c)} /func test[A-Za-z0-9]+\(/ {m=$0; sub(/.*func /,"",m); sub(/\(.*/,"",m); print c "/" m}' \
+      "$root"/rust/circle-mls/swift-smoke/Tests/CircleInteropTests/*.swift ;;
+    kotlin) awk '/^class [A-Za-z]+InteropTest/ {c=$2; sub(/[ {].*/,"",c)} /@Test/ {t=1; next} t && /fun [A-Za-z0-9]+\(/ {m=$0; sub(/.*fun /,"",m); sub(/\(.*/,"",m); print c "/" m; t=0}' \
+      "$root"/kotlin/circle-core/src/test/kotlin/org/circle/core/interop/*.kt ;;
+    *) echo "CIRCLE_INTEROP_CLIENT must be swift or kotlin" >&2; exit 1 ;;
+  esac
+}
+
 # Interop tests by source: "Class/testMethod".
 tests=()
 while IFS= read -r t; do
   [ -n "$t" ] || continue
   if [ ${#filters[@]} -eq 0 ]; then tests+=("$t"); continue; fi
   for f in "${filters[@]}"; do case "$t" in *"$f"*) tests+=("$t"); break ;; esac; done
-done < <(awk '/^final class [A-Za-z]+: XCTestCase/ {c=$3; sub(":","",c)} /func test[A-Za-z0-9]+\(/ {m=$0; sub(/.*func /,"",m); sub(/\(.*/,"",m); print c "/" m}' \
-  "$root"/rust/circle-mls/swift-smoke/Tests/CircleInteropTests/*.swift | sort)
+done < <(list_tests | sort)
 [ ${#tests[@]} -gt 0 ] || { echo "no interop test selected" >&2; exit 1; }
 
 destination="${CIRCLE_INTEROP_DESTINATION:-}"
-if [ -n "$destination" ]; then
+if [ "$client" = "kotlin" ]; then
+  [ -z "$destination" ] || { echo "CIRCLE_INTEROP_DESTINATION is for the Swift client" >&2; exit 1; }
+  crate="$root/rust/circle-mls"
+  cargo build --locked --lib --manifest-path "$crate/Cargo.toml"
+  export CIRCLE_MLS_LIB_DIR="${CARGO_TARGET_DIR:-$crate/target}/debug"
+  gradle=("$root/kotlin/gradlew" --project-dir "$root/kotlin" --console=plain)
+  "${gradle[@]}" -q :circle-core:testClasses
+  # Prints one PASSED/SKIPPED/FAILED line per test; a skipped test fails the run.
+  run_test() {
+    local out
+    out="$("${gradle[@]}" :circle-core:interopTest --tests "org.circle.core.interop.${1//\//.}" 2>&1)" || { echo "$out"; return 1; }
+    local results
+    results="$(grep -E "^[A-Za-z]+InteropTest > .* (PASSED|SKIPPED|FAILED)$" <<<"$out" || true)"
+    echo "$results"
+    grep -q " PASSED$" <<<"$results" && ! grep -qE " (SKIPPED|FAILED)$" <<<"$results"
+  }
+elif [ -n "$destination" ]; then
   [ "$(uname -s)" = "Darwin" ] || { echo "CIRCLE_INTEROP_DESTINATION needs macOS" >&2; exit 1; }
   cd "$root"
   xcflags=(-scheme CircleSDK-Package -destination "$destination" -derivedDataPath "$scratch/dd")
