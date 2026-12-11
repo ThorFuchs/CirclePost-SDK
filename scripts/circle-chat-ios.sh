@@ -10,7 +10,9 @@
 # Needs XcodeGen and the XCFramework (scripts/build-xcframework.sh). Derived
 # data lives on the system volume: codesign rejects bundles on exFAT/FAT.
 # The app talks to a local provider on 127.0.0.1 (default port 8787, as the
-# Circle Monitor runs it); start that first.
+# Circle Monitor runs it); for `run`, start one first. `uitest` starts the
+# CDA repository's Node harness on 8787 itself (CIRCLE_CHAT_CDA, default
+# ../Circle-Delivery-API) and prints the requests it answered.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 project="$root/demo/ios"
@@ -43,6 +45,16 @@ case "${1:-build}" in
     generate
     shared="$(mktemp -d)"
     echo "shared: $shared"
+    cda="${CIRCLE_CHAT_CDA:-$root/../Circle-Delivery-API}"
+    stage="$("$cda/providers/cloudflare/research/s04-local-provider/stage.sh")"
+    mkdir -p "$shared/provider"
+    node --no-warnings "$stage/providers/cloudflare/research/s04-local-provider/server.mjs" \
+      --origin https://provider.example:8443 --port 8787 --dir "$shared/provider" > "$shared/provider.log" 2>&1 &
+    provider=$!
+    trap 'kill "$provider" 2>/dev/null; rm -rf "$stage"' EXIT
+    for _ in $(seq 50); do grep -q '"listen"' "$shared/provider.log" && break; sleep 0.2; done
+    grep -q '"listen"' "$shared/provider.log" || { cat "$shared/provider.log" >&2; exit 1; }
+    echo "local provider (node): CDA $(git -C "$cda" rev-parse --short HEAD)"
     flags=(-project "$project/CircleChat.xcodeproj" -scheme CircleChat -derivedDataPath "$derived")
     xcodebuild build-for-testing "${flags[@]}" -destination "id=$2" -quiet
     xcrun simctl boot "$2" 2>/dev/null || true
@@ -51,10 +63,10 @@ case "${1:-build}" in
     export TEST_RUNNER_CIRCLE_CHAT_SHARED="$shared"
     t=CircleChatUITests/TwoDeviceChatUITests
     xcodebuild test-without-building "${flags[@]}" -destination "id=$2" -only-testing:"$t/testAnnaCreatesPairsStartsAndChats" \
-      > "$shared/anna.log" 2>&1 &
+      -resultBundlePath "$shared/anna.xcresult" > "$shared/anna.log" 2>&1 &
     anna=$!
     xcodebuild test-without-building "${flags[@]}" -destination "id=$3" -only-testing:"$t/testBenJoinsConsentsAndChats" \
-      > "$shared/ben.log" 2>&1 &
+      -resultBundlePath "$shared/ben.xcresult" > "$shared/ben.log" 2>&1 &
     ben=$!
     rc=0
     wait "$anna" || rc=1
@@ -62,6 +74,17 @@ case "${1:-build}" in
     for who in anna ben; do
       echo "== $who"; grep -E "Test Case .*(passed|failed)|error:|skipped" "$shared/$who.log" || tail -20 "$shared/$who.log"
     done
+    echo "== provider-observed requests (count, status, method, target shape, code)"
+    grep '"kind":"request"' "$shared/provider.log" | python3 -c '
+import json, re, sys, collections
+rows = collections.Counter()
+for line in sys.stdin:
+    r = json.loads(line)
+    t = re.sub(r"[A-Za-z0-9_-]{22}", "{id}", r["target"]); t = re.sub(r"=[0-9]+", "=N", t)
+    rows[(r["status"], r["method"], t, r.get("code", ""))] += 1
+for (status, method, target, code), n in sorted(rows.items(), key=lambda x: (x[0][2], x[0][0])):
+    print(f"{n:4}  {status} {method} {target} {code}".rstrip())
+print("total", sum(rows.values()))'
     exit "$rc"
     ;;
   *) echo "usage: $0 generate|build|run <udid>...|uitest <a> <b>" >&2; exit 1 ;;
