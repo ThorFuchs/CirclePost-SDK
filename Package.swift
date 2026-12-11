@@ -30,6 +30,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
     products.append(.library(name: "CircleMLS", targets: ["CircleMLS"]))
     products.append(.library(name: "CircleFormation", targets: ["CircleFormation"]))
     products.append(.library(name: "CircleCore", targets: ["CircleCore"]))
+    products.append(.library(name: "CircleChatKit", targets: ["CircleChatKit"]))
     targets += [
         .binaryTarget(name: "CircleMLSFFI", path: xcframework),
         .target(
@@ -43,6 +44,11 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
         .target(name: "CircleFormation", dependencies: ["CircleSDK", "CircleMLS"]),
         // Core/Pull session for an active Circle: Append, Fetch, ordered receive.
         .target(name: "CircleCore", dependencies: ["CircleSDK", "CircleMLS"]),
+        // Demo chat logic (S13): formation over a nearby carrier, archive, chat.
+        .target(
+            name: "CircleChatKit",
+            dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")]
+        ),
         .testTarget(
             name: "CircleMLSSmokeTests",
             dependencies: ["CircleMLS"],
@@ -53,10 +59,15 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
             dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")],
             path: "rust/circle-mls/swift-smoke/Tests/CircleFormationTests"
         ),
+        .testTarget(
+            name: "CircleChatKitTests",
+            dependencies: ["CircleChatKit", "CircleCore", "CircleMLS", "CircleSDK"],
+            path: "rust/circle-mls/swift-smoke/Tests/CircleChatKitTests"
+        ),
         // S04 interop; skipped unless scripts/circle-s04-interop.sh runs it.
         .testTarget(
             name: "CircleInteropTests",
-            dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")],
+            dependencies: ["CircleChatKit", "CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")],
             path: "rust/circle-mls/swift-smoke/Tests/CircleInteropTests"
         ),
     ]
