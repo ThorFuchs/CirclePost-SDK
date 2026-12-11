@@ -14,6 +14,13 @@ happens in it:
 - **Requests:** every answered request with time, Circle, member, operation,
   status, problem code, sequence, payload size and Circle state.
 
+![All requests: counters, status classes and the request log](../docs/images/circle-monitor-requests.png)
+
+![One Circle: state, counters, members and its requests](../docs/images/circle-monitor-circle.png)
+
+The pictures show the app after three SDK interop tests ran against it
+(build `eb4eeea`).
+
 **Metadata only.** The app never shows a message payload, a message ID, a
 public or private key, a signature, a nonce, a formation commitment or a
 descriptor. The provider never hands them out: the monitor reads only the
