@@ -3,6 +3,7 @@
 //! profile and keeps all engine state, cursor, outbox and app events in one
 //! SQLite database, changed by one transaction per operation.
 
+pub mod admission;
 mod circle;
 mod error;
 mod formation_api;
@@ -12,6 +13,7 @@ mod provider;
 mod store;
 mod types;
 
+pub use admission::*;
 pub use circle::CircleMls;
 pub use error::{CircleMlsError, Result};
 pub use formation_api::*;
