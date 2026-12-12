@@ -125,6 +125,8 @@ This is local evidence only. It is not CirclePost conformance, not native-device
 | S19 | Android demo chat, iOS ↔ Android | planned |
 | S20 | LAN TLS with a local CA, real devices | planned |
 
+Proposed re-plan: [SDK-D16](docs/decisions/SDK-D16-rust-sdk-architecture.md) (PROPOSED) makes Rust the third full SDK with the `circlepost-*` crates, moves Swift and Kotlin onto one sans-I/O core and re-orders S15–S20. The table above stays in force until the owner approves it.
+
 ## Consumer independence
 
 EquiVetica is an intended consumer, not a normative dependency. The SDK must stay usable by any application.
