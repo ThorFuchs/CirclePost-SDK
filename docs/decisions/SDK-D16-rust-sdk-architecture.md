@@ -1,6 +1,6 @@
 # SDK-D16 — Rust SDK architecture and `circlepost-*` names
 
-**Status:** PROPOSED (2026-12-12). Not in force until the owner approves it. Items 1–7 record what the owner already agreed in conversation; the questions in §Open owner decisions are not yet decided.
+**Status:** ACCEPTED — owner decision 2026-12-12: "SDK-D16 freigegeben, alle Empfehlungen übernehmen, weiter mit S15a". The four open questions are decided as recommended (§Owner decisions).
 **Date:** 2026-12-12
 **Baseline:** CirclePost `0.1.0-draft.23`, frozen baseline F2 (CP-E02 in force). This record changes no wire format, no CirclePost document and no CP-FP-001 transcript.
 **Settles:** SDK-D14 item 3. That item kept module and package names (`CircleSDK`, `circle-mls`, `org.circle.*`) and the remaining `Provider` names until this decision, so that applications rename only once more.
@@ -126,7 +126,7 @@ Renamed once, together with the move to `circlepost-ffi`:
 
 | Today | New |
 |---|---|
-| Swift package products `CircleSDK`, `CircleCore`, `CircleFormation` | `CirclePost` (one product over `circlepost-ffi`), `CirclePostFormation` if a separate product stays |
+| Swift package products `CircleSDK`, `CircleCore`, `CircleFormation`, `CircleMLS` | `CirclePost` (one product over `circlepost-ffi`) |
 | `CircleChatKit`, `CircleChatSQLite` | `CirclePostChat`, `CirclePostChatSQLite` |
 | Kotlin `org.circle.*`, Gradle modules `circle-sdk`, `circle-core`, `circle-mls` | `org.circlepost.*`, `circlepost`, `circlepost-ffi` |
 | `FormationProviderDriver`, `FormationProviderRun`, `FormationProviderError` (Swift and Kotlin) | `FormationDeliveryDriver`, `FormationDeliveryRun`, `FormationDeliveryError` |
@@ -160,9 +160,9 @@ The macOS SwiftUI chat app (old S17) is covered by `circlepost-chat-tauri`; a na
 - The loss of a second independent client implementation is accepted, under the mitigations of item 8.
 - Nothing is published to crates.io, npm, Maven or a package index by this decision.
 
-## Open owner decisions
+## Owner decisions (2026-12-12)
 
-1. **Name of the SDK crate:** `circlepost` (recommended: `use circlepost::…`) or `circlepost-sdk`.
-2. **Swift product layout:** one product `CirclePost`, or keep separate products (`CirclePost`, `CirclePostFormation`).
-3. **Migration order:** Swift first (S16, recommended: the iOS demo exists) or Kotlin first.
-4. **SDK-D12:** mark it superseded by this record for the terminal client.
+1. **SDK crate name:** `circlepost` (`use circlepost::…`).
+2. **Swift product layout:** one product `CirclePost` over `circlepost-ffi`; no separate `CirclePostFormation` product. The chat products stay separate (`CirclePostChat`, `CirclePostChatSQLite`).
+3. **Migration order:** Swift first (S16), then Kotlin (S17).
+4. **SDK-D12:** superseded by this record for the terminal client (S18 builds on `circlepost-cli`).
