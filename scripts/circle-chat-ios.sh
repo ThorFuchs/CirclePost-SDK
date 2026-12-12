@@ -11,8 +11,8 @@
 # data lives on the system volume: codesign rejects bundles on exFAT/FAT.
 # The app talks to a local provider on 127.0.0.1 (default port 8787, as the
 # Circle Monitor runs it); for `run`, start one first. `uitest` starts the
-# CDA repository's Node harness on 8787 itself (CIRCLE_CHAT_CDA, default
-# ../Circle-Delivery-API) and prints the requests it answered.
+# Node harness of CirclePost-Cloudflare on 8787 itself (CIRCLE_CHAT_CLOUDFLARE, default
+# ../CirclePost-Cloudflare) and prints the requests it answered.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 project="$root/demo/ios"
@@ -45,16 +45,16 @@ case "${1:-build}" in
     generate
     shared="$(mktemp -d)"
     echo "shared: $shared"
-    cda="${CIRCLE_CHAT_CDA:-$root/../Circle-Delivery-API}"
-    stage="$("$cda/providers/cloudflare/local-provider/stage.sh")"
+    cda="${CIRCLE_CHAT_CLOUDFLARE:-$root/../CirclePost-Cloudflare}"
+    stage="$("$cda/local-provider/stage.sh")"
     mkdir -p "$shared/provider"
-    node --no-warnings "$stage/providers/cloudflare/local-provider/server.mjs" \
+    node --experimental-transform-types --no-warnings "$stage/local-provider/server.mjs" \
       --origin https://provider.example:8443 --port 8787 --dir "$shared/provider" > "$shared/provider.log" 2>&1 &
     provider=$!
     trap 'kill "$provider" 2>/dev/null; rm -rf "$stage"' EXIT
     for _ in $(seq 50); do grep -q '"listen"' "$shared/provider.log" && break; sleep 0.2; done
     grep -q '"listen"' "$shared/provider.log" || { cat "$shared/provider.log" >&2; exit 1; }
-    echo "local provider (node): CDA $(git -C "$cda" rev-parse --short HEAD)"
+    echo "local provider (node): CirclePost-Cloudflare $(git -C "$cda" rev-parse --short HEAD)"
     flags=(-project "$project/CircleChat.xcodeproj" -scheme CircleChat -derivedDataPath "$derived")
     xcodebuild build-for-testing "${flags[@]}" -destination "id=$2" -quiet
     xcrun simctl boot "$2" 2>/dev/null || true
