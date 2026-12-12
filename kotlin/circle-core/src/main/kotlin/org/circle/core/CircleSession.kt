@@ -1,5 +1,5 @@
 // Core/Pull for one active Circle (CP-0001 §6, CP-AP-001 §9, CP-MLS-001):
-// the circle-mls core prepares and integrates records, CirclePostClient moves them.
+// the circlepost-mls core prepares and integrates records, CirclePostClient moves them.
 // Pull is authoritative: the own record counts as sent only once its exact
 // echo is integrated from the log. The session never retargets a prepared
 // record and never resubmits it with different bytes, MessageID or atHead.

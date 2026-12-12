@@ -1,4 +1,6 @@
-// Where and how the circle-mls engine database lives on a device.
+// Where and how the circlepost-mls engine database lives on a device. The
+// file keeps its original name `circle-mls.sqlite` so that existing installs
+// keep their state (SDK-D17).
 //
 // The database holds live MLS secrets, cursors and pending records. It must
 // never come back from a backup or move to another device: a restored MLS

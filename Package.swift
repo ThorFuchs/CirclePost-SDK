@@ -18,7 +18,7 @@ var targets: [Target] = [
     ),
 ]
 
-// CircleMLS: the CP-MLS-001 engine (rust/circle-mls) via its committed UniFFI
+// CircleMLS: the CP-MLS-001 engine (rust/circlepost-mls) via its committed UniFFI
 // Swift bindings and the CircleMLSFFI.xcframework that
 // scripts/build-xcframework.sh builds on a Mac. The XCFramework is not
 // committed: until it has been built (and on Linux), the package has no
@@ -37,9 +37,9 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
         .target(
             name: "CircleMLS",
             dependencies: ["CircleMLSFFI"],
-            path: "rust/circle-mls/bindings/swift",
-            exclude: ["circle_mlsFFI.h", "circle_mlsFFI.modulemap"],
-            sources: ["circle_mls.swift"]
+            path: "rust/circlepost-mls/bindings/swift",
+            exclude: ["circlepost_mlsFFI.h", "circlepost_mlsFFI.modulemap"],
+            sources: ["circlepost_mls.swift"]
         ),
         // Carries the core's CP-FP-001 provider requests over CirclePostClient.
         .target(name: "CircleFormation", dependencies: ["CircleSDK", "CircleMLS"]),
@@ -62,7 +62,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
         .testTarget(
             name: "CircleMLSSmokeTests",
             dependencies: ["CircleMLS"],
-            path: "rust/circle-mls/swift-smoke/Tests/CircleMLSSmokeTests"
+            path: "rust/circlepost-mls/swift-smoke/Tests/CircleMLSSmokeTests"
         ),
         .testTarget(
             name: "CircleFormationTests",
@@ -70,18 +70,18 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
                 "CircleCore", "CircleFormation", "CircleMLS", "CircleSDK",
                 .product(name: "Crypto", package: "swift-crypto"), .product(name: "_CryptoExtras", package: "swift-crypto"),
             ],
-            path: "rust/circle-mls/swift-smoke/Tests/CircleFormationTests"
+            path: "rust/circlepost-mls/swift-smoke/Tests/CircleFormationTests"
         ),
         .testTarget(
             name: "CircleChatKitTests",
             dependencies: ["CircleChatKit", "CircleChatSQLite", "CircleCore", "CircleMLS", "CircleSDK"],
-            path: "rust/circle-mls/swift-smoke/Tests/CircleChatKitTests"
+            path: "rust/circlepost-mls/swift-smoke/Tests/CircleChatKitTests"
         ),
         // S04 interop; skipped unless scripts/circle-s04-interop.sh runs it.
         .testTarget(
             name: "CircleInteropTests",
             dependencies: ["CircleChatKit", "CircleChatSQLite", "CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")],
-            path: "rust/circle-mls/swift-smoke/Tests/CircleInteropTests"
+            path: "rust/circlepost-mls/swift-smoke/Tests/CircleInteropTests"
         ),
     ]
 }

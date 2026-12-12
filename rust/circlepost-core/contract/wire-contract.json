@@ -1,0 +1,1259 @@
+{
+  "schemaVersion": 1,
+  "edition": "0.1.0-draft.23",
+  "sequenceMax": "18446744073709551614",
+  "floorCursorMax": "18446744073709551615",
+  "maxUTCSecond": 253402300799,
+  "maxPageResponseBytes": 1048576,
+  "maxOtherResponseBytes": 16384,
+  "maxResponseHeaderBytes": 16384,
+  "maxJSONDepth": 16,
+  "maxObjectMembers": 128,
+  "maxArrayItems": 128,
+  "requiredCoreFeatures": [
+    "circle-provisioning",
+    "circle-activation",
+    "member-authorization",
+    "ordered-log",
+    "append-idempotency",
+    "non-destructive-fetch",
+    "retention-gap-detection",
+    "circle-leave",
+    "formation-abort",
+    "conditional-append"
+  ],
+  "operations": [
+    {
+      "id": "getCapabilities",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "request": {
+        "media": null,
+        "schema": null
+      },
+      "responses": {
+        "200": {
+          "media": "application/json",
+          "schema": "Capabilities",
+          "codes": []
+        },
+        "400": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "414": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "429": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.rate_limited"
+          ]
+        },
+        "431": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "503": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.delivery_service_unavailable"
+          ]
+        }
+      }
+    },
+    {
+      "id": "provisionCircle",
+      "method": "PUT",
+      "path": "/v1/formations/{formationID}",
+      "request": {
+        "media": "application/json",
+        "schema": "CircleProvision"
+      },
+      "responses": {
+        "200": {
+          "media": "application/json",
+          "schema": "CircleStatus",
+          "codes": []
+        },
+        "201": {
+          "media": "application/json",
+          "schema": "CircleStatus",
+          "codes": []
+        },
+        "400": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "401": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authentication_required",
+            "circlepost.authentication_failed",
+            "circlepost.signature_expired",
+            "circlepost.nonce_replayed"
+          ]
+        },
+        "403": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authorization_key_inactive",
+            "circlepost.member_not_authorized",
+            "circlepost.admission_required"
+          ]
+        },
+        "404": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.resource_not_found"
+          ]
+        },
+        "409": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.circle_conflict"
+          ]
+        },
+        "410": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.formation_aborted",
+            "circlepost.formation_expired",
+            "circlepost.circle_closed"
+          ]
+        },
+        "413": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.payload_too_large"
+          ]
+        },
+        "414": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "415": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.unsupported_media_type"
+          ]
+        },
+        "422": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.semantic_error"
+          ]
+        },
+        "429": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.rate_limited"
+          ]
+        },
+        "431": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "503": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.delivery_service_unavailable"
+          ]
+        }
+      }
+    },
+    {
+      "id": "confirmCircleActivation",
+      "method": "POST",
+      "path": "/v1/formations/{formationID}/activation",
+      "request": {
+        "media": "application/json",
+        "schema": "ActivationConfirmation"
+      },
+      "responses": {
+        "200": {
+          "media": "application/json",
+          "schema": "CircleStatus",
+          "codes": []
+        },
+        "202": {
+          "media": "application/json",
+          "schema": "CircleStatus",
+          "codes": []
+        },
+        "400": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "401": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authentication_required",
+            "circlepost.authentication_failed",
+            "circlepost.signature_expired",
+            "circlepost.nonce_replayed"
+          ]
+        },
+        "403": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authorization_key_inactive",
+            "circlepost.member_not_authorized",
+            "circlepost.admission_required"
+          ]
+        },
+        "404": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.resource_not_found"
+          ]
+        },
+        "409": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.roster_commitment_conflict"
+          ]
+        },
+        "410": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.formation_aborted",
+            "circlepost.formation_expired",
+            "circlepost.circle_closed"
+          ]
+        },
+        "413": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.payload_too_large"
+          ]
+        },
+        "414": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "415": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.unsupported_media_type"
+          ]
+        },
+        "429": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.rate_limited"
+          ]
+        },
+        "431": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "503": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.delivery_service_unavailable"
+          ]
+        }
+      }
+    },
+    {
+      "id": "getCircleHead",
+      "method": "GET",
+      "path": "/v1/circles/{circleID}/head",
+      "request": {
+        "media": null,
+        "schema": null
+      },
+      "responses": {
+        "200": {
+          "media": "application/json",
+          "schema": "LogHead",
+          "codes": []
+        },
+        "400": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "401": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authentication_required",
+            "circlepost.authentication_failed",
+            "circlepost.signature_expired",
+            "circlepost.nonce_replayed"
+          ]
+        },
+        "403": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authorization_key_inactive",
+            "circlepost.member_not_authorized"
+          ]
+        },
+        "404": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.resource_not_found"
+          ]
+        },
+        "414": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "429": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.rate_limited"
+          ]
+        },
+        "431": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "503": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.delivery_service_unavailable"
+          ]
+        }
+      }
+    },
+    {
+      "id": "appendMessage",
+      "method": "POST",
+      "path": "/v1/circles/{circleID}/messages",
+      "request": {
+        "media": "application/octet-stream",
+        "schema": "opaque-bytes"
+      },
+      "responses": {
+        "200": {
+          "media": "application/json",
+          "schema": "AppendReceipt",
+          "codes": []
+        },
+        "201": {
+          "media": "application/json",
+          "schema": "AppendReceipt",
+          "codes": []
+        },
+        "400": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "401": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authentication_required",
+            "circlepost.authentication_failed",
+            "circlepost.signature_expired",
+            "circlepost.nonce_replayed"
+          ]
+        },
+        "403": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authorization_key_inactive",
+            "circlepost.member_not_authorized"
+          ]
+        },
+        "404": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.resource_not_found"
+          ]
+        },
+        "409": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.message_id_conflict",
+            "circlepost.head_changed"
+          ]
+        },
+        "410": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.message_id_expired",
+            "circlepost.circle_closed"
+          ]
+        },
+        "413": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.payload_too_large"
+          ]
+        },
+        "414": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "415": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.unsupported_media_type"
+          ]
+        },
+        "429": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.rate_limited",
+            "circlepost.circle_capacity"
+          ]
+        },
+        "431": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "503": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.delivery_service_unavailable"
+          ]
+        }
+      }
+    },
+    {
+      "id": "fetchMessages",
+      "method": "GET",
+      "path": "/v1/circles/{circleID}/messages",
+      "request": {
+        "media": null,
+        "schema": null
+      },
+      "responses": {
+        "200": {
+          "media": "application/json",
+          "schema": "MessagePage",
+          "codes": []
+        },
+        "400": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request",
+            "circlepost.cursor_ahead"
+          ]
+        },
+        "401": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authentication_required",
+            "circlepost.authentication_failed",
+            "circlepost.signature_expired",
+            "circlepost.nonce_replayed"
+          ]
+        },
+        "403": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authorization_key_inactive",
+            "circlepost.member_not_authorized"
+          ]
+        },
+        "404": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.resource_not_found"
+          ]
+        },
+        "410": {
+          "media": "application/problem+json",
+          "schema": "CursorExpiredProblem",
+          "codes": [
+            "circlepost.cursor_expired"
+          ]
+        },
+        "414": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "429": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.rate_limited"
+          ]
+        },
+        "431": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "503": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.delivery_service_unavailable"
+          ]
+        }
+      }
+    },
+    {
+      "id": "leaveCircle",
+      "method": "POST",
+      "path": "/v1/circles/{circleID}/leave",
+      "request": {
+        "media": null,
+        "schema": null
+      },
+      "responses": {
+        "200": {
+          "media": "application/json",
+          "schema": "LeaveReceipt",
+          "codes": []
+        },
+        "400": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "401": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authentication_required",
+            "circlepost.authentication_failed",
+            "circlepost.signature_expired",
+            "circlepost.nonce_replayed"
+          ]
+        },
+        "403": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authorization_key_inactive",
+            "circlepost.member_not_authorized"
+          ]
+        },
+        "404": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.resource_not_found"
+          ]
+        },
+        "414": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "429": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.rate_limited"
+          ]
+        },
+        "431": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "503": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.delivery_service_unavailable"
+          ]
+        }
+      }
+    },
+    {
+      "id": "registerPushSubscription",
+      "method": "PUT",
+      "path": "/v1/circles/{circleID}/push-subscriptions/{subscriptionID}",
+      "request": {
+        "media": "application/json",
+        "schema": "PushSubscription"
+      },
+      "responses": {
+        "200": {
+          "media": null,
+          "schema": null,
+          "codes": []
+        },
+        "201": {
+          "media": null,
+          "schema": null,
+          "codes": []
+        },
+        "400": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "401": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authentication_required",
+            "circlepost.authentication_failed",
+            "circlepost.signature_expired",
+            "circlepost.nonce_replayed"
+          ]
+        },
+        "403": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authorization_key_inactive",
+            "circlepost.member_not_authorized"
+          ]
+        },
+        "404": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.resource_not_found"
+          ]
+        },
+        "409": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.push_subscription_limit"
+          ]
+        },
+        "410": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.circle_closed"
+          ]
+        },
+        "413": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.payload_too_large"
+          ]
+        },
+        "414": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "415": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.unsupported_media_type"
+          ]
+        },
+        "422": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.semantic_error",
+            "circlepost.push_configuration_unsupported"
+          ]
+        },
+        "429": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.rate_limited"
+          ]
+        },
+        "431": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "501": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.feature_unavailable"
+          ]
+        },
+        "503": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.delivery_service_unavailable"
+          ]
+        }
+      }
+    },
+    {
+      "id": "unregisterPushSubscription",
+      "method": "DELETE",
+      "path": "/v1/circles/{circleID}/push-subscriptions/{subscriptionID}",
+      "request": {
+        "media": null,
+        "schema": null
+      },
+      "responses": {
+        "204": {
+          "media": null,
+          "schema": null,
+          "codes": []
+        },
+        "400": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "401": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authentication_required",
+            "circlepost.authentication_failed",
+            "circlepost.signature_expired",
+            "circlepost.nonce_replayed"
+          ]
+        },
+        "403": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authorization_key_inactive",
+            "circlepost.member_not_authorized"
+          ]
+        },
+        "404": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.resource_not_found"
+          ]
+        },
+        "410": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.circle_closed"
+          ]
+        },
+        "414": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "429": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.rate_limited"
+          ]
+        },
+        "431": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "501": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.feature_unavailable"
+          ]
+        },
+        "503": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.delivery_service_unavailable"
+          ]
+        }
+      }
+    },
+    {
+      "id": "registerAuthorizationKeyRotation",
+      "method": "PUT",
+      "path": "/v1/circles/{circleID}/members/{memberID}/authorization-key-rotations/{newKeyID}",
+      "request": {
+        "media": "application/json",
+        "schema": "AuthorizationKeyRotationRequest"
+      },
+      "responses": {
+        "200": {
+          "media": "application/json",
+          "schema": "AuthorizationKeyRotationStatus",
+          "codes": []
+        },
+        "201": {
+          "media": "application/json",
+          "schema": "AuthorizationKeyRotationStatus",
+          "codes": []
+        },
+        "400": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "401": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authentication_required",
+            "circlepost.authentication_failed",
+            "circlepost.signature_expired",
+            "circlepost.nonce_replayed"
+          ]
+        },
+        "403": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authorization_key_inactive",
+            "circlepost.member_not_authorized"
+          ]
+        },
+        "404": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.resource_not_found"
+          ]
+        },
+        "409": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authorization_key_rotation_conflict",
+            "circlepost.authorization_key_rotation_pending",
+            "circlepost.key_budget_exhausted"
+          ]
+        },
+        "410": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.circle_closed"
+          ]
+        },
+        "413": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.payload_too_large"
+          ]
+        },
+        "414": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "415": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.unsupported_media_type"
+          ]
+        },
+        "422": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.semantic_error"
+          ]
+        },
+        "429": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.rate_limited"
+          ]
+        },
+        "431": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "503": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.delivery_service_unavailable"
+          ]
+        }
+      }
+    },
+    {
+      "id": "confirmAuthorizationKeyRotation",
+      "method": "POST",
+      "path": "/v1/circles/{circleID}/members/{memberID}/authorization-key-rotations/{newKeyID}/confirm",
+      "request": {
+        "media": null,
+        "schema": null
+      },
+      "responses": {
+        "200": {
+          "media": "application/json",
+          "schema": "AuthorizationKeyRotationStatus",
+          "codes": []
+        },
+        "400": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "401": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authentication_required",
+            "circlepost.authentication_failed",
+            "circlepost.signature_expired",
+            "circlepost.nonce_replayed"
+          ]
+        },
+        "403": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authorization_key_inactive",
+            "circlepost.member_not_authorized"
+          ]
+        },
+        "404": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.resource_not_found"
+          ]
+        },
+        "410": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.circle_closed",
+            "circlepost.authorization_key_rotation_expired"
+          ]
+        },
+        "414": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "429": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.rate_limited"
+          ]
+        },
+        "431": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "503": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.delivery_service_unavailable"
+          ]
+        }
+      }
+    },
+    {
+      "id": "abortCircleFormation",
+      "method": "POST",
+      "path": "/v1/formations/{formationID}/formation-abort",
+      "request": {
+        "media": "application/json",
+        "schema": "ActivationConfirmation"
+      },
+      "responses": {
+        "200": {
+          "media": "application/json",
+          "schema": "CircleStatus",
+          "codes": []
+        },
+        "400": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "401": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authentication_required",
+            "circlepost.authentication_failed",
+            "circlepost.signature_expired",
+            "circlepost.nonce_replayed"
+          ]
+        },
+        "403": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.authorization_key_inactive",
+            "circlepost.member_not_authorized"
+          ]
+        },
+        "404": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.resource_not_found"
+          ]
+        },
+        "409": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.formation_already_active",
+            "circlepost.roster_commitment_conflict"
+          ]
+        },
+        "410": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.formation_aborted",
+            "circlepost.formation_expired",
+            "circlepost.circle_closed"
+          ]
+        },
+        "413": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.payload_too_large"
+          ]
+        },
+        "414": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "415": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.unsupported_media_type"
+          ]
+        },
+        "429": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.rate_limited"
+          ]
+        },
+        "431": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "503": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.delivery_service_unavailable"
+          ]
+        }
+      }
+    },
+    {
+      "id": "issueAdmissionTokens",
+      "method": "POST",
+      "path": "/v1/admission/tokens",
+      "request": {
+        "media": "application/json",
+        "schema": "AdmissionTokenRequest"
+      },
+      "responses": {
+        "200": {
+          "media": "application/json",
+          "schema": "AdmissionTokenResponse",
+          "codes": []
+        },
+        "400": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "403": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.admission_rejected"
+          ]
+        },
+        "404": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.resource_not_found"
+          ]
+        },
+        "413": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.payload_too_large"
+          ]
+        },
+        "414": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "415": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.unsupported_media_type"
+          ]
+        },
+        "429": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.rate_limited"
+          ]
+        },
+        "431": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.invalid_request"
+          ]
+        },
+        "503": {
+          "media": "application/problem+json",
+          "schema": "Problem",
+          "codes": [
+            "circlepost.delivery_service_unavailable"
+          ]
+        }
+      }
+    }
+  ]
+}

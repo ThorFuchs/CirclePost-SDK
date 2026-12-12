@@ -1,5 +1,5 @@
 // Core/Pull session and formation provider driver over the CirclePost client
-// (circle-sdk) and the Rust core (circle-mls). Port of the Swift CircleCore
+// (circle-sdk) and the Rust core (circlepost-mls). Port of the Swift CircleCore
 // and CircleFormation targets.
 plugins {
     kotlin("jvm")
@@ -28,7 +28,7 @@ dependencies {
 }
 
 val circleMlsLibDir: String = providers.environmentVariable("CIRCLE_MLS_LIB_DIR")
-    .getOrElse(rootDir.resolve("../rust/circle-mls/target/debug").canonicalPath)
+    .getOrElse(rootDir.resolve("../rust/target/debug").canonicalPath)
 
 tasks.test {
     useJUnitPlatform {

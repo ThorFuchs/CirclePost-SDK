@@ -1,0 +1,22 @@
+[package]
+name = "circlepost-core"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Sans-I/O CirclePost V1 client protocol core (SDK-D16)"
+
+[dependencies]
+# Same versions as circlepost-mls (one Ed25519 and SHA-2 stack in the workspace).
+ed25519-dalek = "=2.2.0"
+sha2 = "0.10"
+base64 = "0.22"
+getrandom = "0.2"
+zeroize = "1"
+thiserror = "2"
+# Only for the embedded, trusted wire contract (contract/wire-contract.json).
+# Untrusted response bodies go through the strict parser in json.rs.
+serde_json = "1"
+
+[dev-dependencies]
+serde_json = "1"
