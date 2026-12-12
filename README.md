@@ -22,13 +22,12 @@ Native SDK for accountless, local-first, end-to-end encrypted Circles on the Cir
 | `rust/circle-mls` | CDA-MLS-001 engine facade over OpenMLS 0.9.2 with transactional SQLite state ([SDK-D01](docs/decisions/SDK-D01-mls-engine.md), accepted); see its [README](rust/circle-mls/README.md) |
 | `rust/circle-mls/bindings/swift` | Committed UniFFI 0.33 Swift bindings (generated; CI fails if they drift from the Rust interface) |
 | `rust/circle-mls/swift-smoke` | Swift smoke test of the bindings against the static library |
-| `provider/` | Local CDA development provider in Swift (Hummingbird 2, Swift-SQLite, Swift-JSON), a port of the CDA repository's Node S04 harness; separate package, no conformance claim ([SDK-D08](docs/decisions/SDK-D08-s10-swift-provider.md), [README](provider/README.md)) |
-| `monitor/` | Circle Monitor, a macOS SwiftUI app that runs the local provider and shows its Circles, members and requests, metadata only ([SDK-D09](docs/decisions/SDK-D09-s11-monitor-app.md), [README](monitor/README.md)) |
+| *(moved)* | The Swift local Delivery Service (formerly `provider/`) and the Circle Monitor app (formerly `monitor/`) now live in [CirclePost-Server](https://github.com/ThorFuchs/CirclePost-Server) (CP-E01 §6); [SDK-D08](docs/decisions/SDK-D08-s10-swift-provider.md) and [SDK-D09](docs/decisions/SDK-D09-s11-monitor-app.md) record their origin |
 | `Sources/CircleChatSQLite`, `docs/spec` | The ChatStore on Swift-SQLite; SDK-level specifications such as [CSDK-LP-001 local profiles](docs/spec/CSDK-LP-001-local-profiles.md) |
 | `Sources/CircleChatKit`, `demo/ios` | Demo chat: platform-neutral chat logic (formation over a nearby carrier, archive, chat) and the iOS SwiftUI app with MultipeerConnectivity and QR pairing ([SDK-D11](docs/decisions/SDK-D11-s13-ios-demo-chat.md), [README](demo/ios/README.md)) |
 | `kotlin/` | Kotlin SDK for the JVM and Android (Gradle 9.9.4, Kotlin 2.5.0, JVM 17): `circle-sdk` (CDA layer), `circle-mls` (UniFFI Kotlin bindings over JNA), `circle-core` (`CircleSession`, formation driver) ([SDK-D10](docs/decisions/SDK-D10-s12-kotlin-sdk.md), [README](kotlin/README.md)) |
 | `rust/circle-mls/bindings/kotlin` | Committed UniFFI Kotlin bindings, package `org.circle.mls` (generated; CI fails if they drift) |
-| `scripts/` | Wire-contract generator (Swift and Kotlin), bindings generator/check (Swift and Kotlin), Swift smoke runner, macOS XCFramework build, Circle Monitor app bundle, iOS demo chat (`circle-chat-ios.sh`), S04 interop runner (`CIRCLE_INTEROP_PROVIDER=node\|swift\|monitor`, `CIRCLE_INTEROP_CLIENT=swift\|kotlin`) |
+| `scripts/` | Wire-contract generator (Swift and Kotlin), bindings generator/check (Swift and Kotlin), Swift smoke runner, macOS XCFramework build, iOS demo chat (`circle-chat-ios.sh`), S04 interop runner against a CirclePost-Cloudflare or CirclePost-Server checkout (`CIRCLE_INTEROP_PROVIDER=node\|swift\|monitor`, `CIRCLE_INTEROP_CLIENT=swift\|kotlin`) |
 
 ## Build and test
 

@@ -1,29 +1,27 @@
 #!/usr/bin/env bash
-# S04/S05: runs the interop tests (swift-smoke CircleInteropTests) against the
-# local reference provider harness of a Circle-Delivery-API checkout
-# (providers/cloudflare/local-provider). Every test gets a fresh
-# harness (own storage directory, own test clock, loopback control listener),
-# because the harness clock only moves forward. Needs Node 22.5+ (built-in
-# SQLite), npm, cargo and Swift. Usage:
-#   scripts/circle-s04-interop.sh /path/to/Circle-Delivery-API [filter ...]
+# S04/S05: runs the interop tests (swift-smoke CircleInteropTests) against a
+# local Delivery Service. Every test gets a fresh service (own storage
+# directory, own test clock, loopback control listener), because the test
+# clock only moves forward. Usage:
+#   scripts/circle-s04-interop.sh /path/to/delivery-service-checkout [filter ...]
+# The checkout is CirclePost-Cloudflare for the Node harness (default,
+# local-provider/; needs Node 22.5+ and npm) or CirclePost-Server for
+# CIRCLE_INTEROP_PROVIDER=swift (server/, circle-provider) and
+# CIRCLE_INTEROP_PROVIDER=monitor (macOS only, monitor/: a fresh Circle Monitor
+# app process per test, whose in-app server prints the same start and request
+# lines, --log-requests). cargo and Swift are always needed.
 # A filter selects tests by substring of "Class/testMethod" (default: all).
 # With CIRCLE_INTEROP_DESTINATION set to an xcodebuild destination (macOS
 # only, e.g. 'platform=iOS Simulator,id=<UDID>'), the root package's tests run
 # there through xcodebuild against the XCFramework (build it first); the
-# harness values reach the test process as TEST_RUNNER_ variables. A
+# service values reach the test process as TEST_RUNNER_ variables. A
 # simulator shares the Mac's loopback interface.
-# With CIRCLE_INTEROP_PROVIDER=swift the tests run against the Swift local
-# provider of this repository (provider/, circle-provider) instead of the
-# Node harness; it reads the capabilities fixture of the same checkout.
-# With CIRCLE_INTEROP_PROVIDER=monitor (macOS only) every test gets a fresh
-# Circle Monitor app process (monitor/), whose in-app provider prints the
-# same start and request lines (--log-requests).
 # With CIRCLE_INTEROP_CLIENT=kotlin the Kotlin interop tests (kotlin/,
 # circle-core, tag "interop") run instead of the Swift ones, against the same
-# provider choice; they need a JDK 17+ and load libcircle_mls through JNA.
+# service choice; they need a JDK 17+ and load libcircle_mls through JNA.
 # Local interop evidence only; no conformance claim, nothing is deployed.
 set -euo pipefail
-cda="$(cd "${1:?path to a Circle-Delivery-API checkout}" && pwd)"
+ds="$(cd "${1:?path to a CirclePost-Cloudflare or CirclePost-Server checkout}" && pwd)"
 shift
 filters=("$@")
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -35,26 +33,30 @@ provider=""
 trap '[ -n "$provider" ] && kill "$provider" 2>/dev/null; rm -rf "$stage" "$scratch"' EXIT
 case "$kind" in
   node)
-    stage="$("$cda/providers/cloudflare/local-provider/stage.sh")"
-    start_provider() { exec node --no-warnings "$stage/providers/cloudflare/local-provider/server.mjs" \
+    [ -x "$ds/local-provider/stage.sh" ] || { echo "node needs a CirclePost-Cloudflare checkout" >&2; exit 1; }
+    stage="$("$ds/local-provider/stage.sh")"
+    start_provider() { exec node --experimental-transform-types --no-warnings "$stage/local-provider/server.mjs" \
       --origin "$origin" --port 0 --control-port 0 --dir "$1"; } ;;
   swift)
-    pflags=(--package-path "$root/provider" --product circle-provider)
+    [ -d "$ds/server" ] || { echo "swift needs a CirclePost-Server checkout" >&2; exit 1; }
+    pflags=(--package-path "$ds/server" --product circle-provider)
     [ "$(uname -s)" = "Darwin" ] && pflags+=(--scratch-path "$scratch/provider-build")
     swift build "${pflags[@]}"
     provider_bin="$(swift build "${pflags[@]}" --show-bin-path)/circle-provider"
-    start_provider() { exec "$provider_bin" --capabilities "$cda/protocol/fixtures/capabilities-core.json" \
+    capabilities="$(ls "$ds"/vendor/*/capabilities-core.json | head -1)"
+    start_provider() { exec "$provider_bin" --capabilities "$capabilities" \
       --origin "$origin" --port 0 --control-port 0 --dir "$1"; } ;;
   monitor)
     [ "$(uname -s)" = "Darwin" ] || { echo "CIRCLE_INTEROP_PROVIDER=monitor needs macOS" >&2; exit 1; }
-    mflags=(--package-path "$root/monitor" --product CircleMonitor --scratch-path "$scratch/monitor-build")
+    [ -d "$ds/monitor" ] || { echo "monitor needs a CirclePost-Server checkout" >&2; exit 1; }
+    mflags=(--package-path "$ds/monitor" --product CircleMonitor --scratch-path "$scratch/monitor-build")
     swift build "${mflags[@]}"
     monitor_bin="$(swift build "${mflags[@]}" --show-bin-path)/CircleMonitor"
     start_provider() { exec "$monitor_bin" --start --log-requests --origin "$origin" --port 0 --control-port 0 \
       --dir "$1"; } ;;
   *) echo "CIRCLE_INTEROP_PROVIDER must be node, swift or monitor" >&2; exit 1 ;;
 esac
-echo "local provider ($kind): $origin, CDA $(git -C "$cda" rev-parse --short HEAD)"
+echo "local Delivery Service ($kind): $origin, $(basename "$ds") $(git -C "$ds" rev-parse --short HEAD)"
 
 client="${CIRCLE_INTEROP_CLIENT:-swift}"
 list_tests() {

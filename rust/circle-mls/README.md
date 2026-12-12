@@ -114,7 +114,7 @@ scripts/circle-mls-swift-smoke.sh       # Swift smoke tests against the static l
 ```
 
 ```bash
-scripts/circle-s04-interop.sh ../Circle-Delivery-API   # S04–S06: interop against the CDA local provider harness (one per test)
+scripts/circle-s04-interop.sh ../CirclePost-Cloudflare   # S04–S06: interop against the Node harness (one per test); CIRCLE_INTEROP_PROVIDER=swift with ../CirclePost-Server
 ```
 
 ```bash
