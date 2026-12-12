@@ -65,9 +65,11 @@ struct Harness: Sendable {
         return CircleSession(engine: m.engine, client: try client, credential: m.credential, circleID: circle, clock: { clock.now })
     }
 
-    func driver(_ m: Member, maxWait: UInt64) throws -> FormationProviderDriver {
+    func driver(_ m: Member, maxWait: UInt64, admission: AdmissionWallet? = nil) throws -> FormationProviderDriver {
         let clock = clock
-        return FormationProviderDriver(engine: m.engine, client: try client, credential: m.credential, maxWait: maxWait, clock: { clock.now })
+        return FormationProviderDriver(
+            engine: m.engine, client: try client, credential: m.credential, maxWait: maxWait, admission: admission,
+            clock: { clock.now })
     }
 
     /// A driver whose waits advance the harness test clock instead of
@@ -179,14 +181,16 @@ struct Harness: Sendable {
     /// CP-FP-001 §6 activation over HTTP: the creator provisions and
     /// confirms, every invitee confirms, then everyone observes `active`.
     /// Returns the Provider-assigned CircleID every member pinned (E04).
+    /// `admission` holds one CP-CA-001 wallet per member (own profile).
     @discardableResult
-    func activate(_ members: [Member]) async throws -> CircleID {
-        _ = try await driver(members[0], maxWait: 0).run(formationID: members[0].formationID)
-        for m in members.dropFirst() {
-            _ = try await driver(m, maxWait: 0).run(formationID: m.formationID)
+    func activate(_ members: [Member], admission: [AdmissionWallet]? = nil) async throws -> CircleID {
+        let wallet = { (i: Int) in admission?[i] }
+        _ = try await driver(members[0], maxWait: 0, admission: wallet(0)).run(formationID: members[0].formationID)
+        for (i, m) in members.enumerated().dropFirst() {
+            _ = try await driver(m, maxWait: 0, admission: wallet(i)).run(formationID: m.formationID)
         }
-        for m in members {
-            let run = try await driver(m, maxWait: 5).run(formationID: m.formationID)
+        for (i, m) in members.enumerated() {
+            let run = try await driver(m, maxWait: 5, admission: wallet(i)).run(formationID: m.formationID)
             guard case let .idle(_, status) = run else {
                 XCTFail("\(run)")
                 throw CirclePostError.invalidRequest("activation did not settle")

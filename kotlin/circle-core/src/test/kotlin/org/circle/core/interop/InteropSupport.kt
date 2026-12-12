@@ -10,6 +10,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.circle.core.CircleSession
+import org.circle.core.AdmissionWallet
 import org.circle.core.FormationProviderDriver
 import org.circle.core.FormationProviderRun
 import org.circle.mls.CircleMls
@@ -57,8 +58,8 @@ class Harness private constructor(val origin: String, val transport: OkHttpTrans
     /** The session addressed by the CircleID [m]'s core pinned from the provider (E04). */
     fun session(m: Member) = CircleSession.forFormation(m.engine, client, m.credential, m.formationId) { clock.now }
 
-    fun driver(m: Member, maxWait: ULong) =
-        FormationProviderDriver(m.engine, client, m.credential, maxWait, clock = { clock.now })
+    fun driver(m: Member, maxWait: ULong, admission: AdmissionWallet? = null) =
+        FormationProviderDriver(m.engine, client, m.credential, maxWait, admission, clock = { clock.now })
 
     /** A driver whose waits advance the harness test clock instead of sleeping. */
     fun fastDriver(m: Member, maxWait: ULong) =
@@ -178,13 +179,14 @@ class Harness private constructor(val origin: String, val transport: OkHttpTrans
     /**
      * CP-FP-001 §6 activation over HTTP: the creator provisions and
      * confirms, every invitee confirms, then everyone observes `active`.
-     * Returns the Provider-assigned CircleID every member pinned.
+     * Returns the Provider-assigned CircleID every member pinned. [admission]
+     * holds one CP-CA-001 wallet per member (own profile).
      */
-    suspend fun activate(members: List<Member>): CircleId {
-        driver(members[0], 0uL).run(members[0].formationId)
-        for (m in members.drop(1)) driver(m, 0uL).run(m.formationId)
-        for (m in members) {
-            val run = driver(m, 5uL).run(m.formationId)
+    suspend fun activate(members: List<Member>, admission: List<AdmissionWallet>? = null): CircleId {
+        driver(members[0], 0uL, admission?.get(0)).run(members[0].formationId)
+        for ((i, m) in members.withIndex().drop(1)) driver(m, 0uL, admission?.get(i)).run(m.formationId)
+        for ((i, m) in members.withIndex()) {
+            val run = driver(m, 5uL, admission?.get(i)).run(m.formationId)
             assertTrue(run is FormationProviderRun.Idle, run.toString())
             val status = (run as FormationProviderRun.Idle).status
             assertEquals(FormationStage.ACTIVATED, status.stage)

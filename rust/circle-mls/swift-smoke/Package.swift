@@ -31,7 +31,10 @@ let package = Package(
             dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")]
         ),
         .testTarget(name: "CircleMLSSmokeTests", dependencies: ["CircleMLS"]),
-        .testTarget(name: "CircleFormationTests", dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK"]),
+        .testTarget(
+            name: "CircleFormationTests",
+            dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "_CryptoExtras", package: "swift-crypto")]
+        ),
         // The ChatStore on Swift-SQLite (macOS, Linux).
         .target(
             name: "CircleChatSQLite",

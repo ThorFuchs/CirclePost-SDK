@@ -72,6 +72,9 @@ public class DeliveryOrigin(public val text: String) {
         }
     }
 
+    /** `host[:port]`: the Privacy Pass issuer and origin name of CP-CA-001 §3. */
+    public val authority: String get() = text.removePrefix("https://")
+
     override fun equals(other: Any?): Boolean = other is DeliveryOrigin && text == other.text
 
     override fun hashCode(): Int = text.hashCode()
@@ -133,7 +136,7 @@ public sealed class RequestContent {
  * client-chosen FormationID under `/v1/formations/{formationID}`; every other
  * operation by the Provider-assigned CircleID under `/v1/circles/{circleID}`.
  * The optional client admission issuance (`issueAdmissionTokens`, CP-CA-001)
- * is in [WireContract] but not implemented by this SDK.
+ * is unauthenticated, like discovery.
  */
 public sealed class CirclePostOperation {
     public data object GetCapabilities : CirclePostOperation()
@@ -158,6 +161,8 @@ public sealed class CirclePostOperation {
     ) : CirclePostOperation()
     public data class ConfirmAuthorizationKeyRotation(val circleId: CircleId, val memberId: MemberId, val newKeyId: KeyId) : CirclePostOperation()
     public data class AbortCircleFormation(val formationId: FormationId, val body: Octets) : CirclePostOperation()
+    /** `POST /v1/admission/tokens` with the canonical issuance request (CP-CA-001 §4). */
+    public data class IssueAdmissionTokens(val body: Octets) : CirclePostOperation()
 
     public val method: String
         get() = when (this) {
@@ -165,7 +170,7 @@ public sealed class CirclePostOperation {
             is ProvisionCircle, is RegisterPushSubscription, is RegisterAuthorizationKeyRotation -> "PUT"
             is UnregisterPushSubscription -> "DELETE"
             is ConfirmCircleActivation, is AppendMessage, is LeaveCircle, is ConfirmAuthorizationKeyRotation,
-            is AbortCircleFormation -> "POST"
+            is AbortCircleFormation, is IssueAdmissionTokens -> "POST"
         }
 
     /** OpenAPI operationId, the key into [WireContract.operations]. */
@@ -183,6 +188,7 @@ public sealed class CirclePostOperation {
             is RegisterAuthorizationKeyRotation -> "registerAuthorizationKeyRotation"
             is ConfirmAuthorizationKeyRotation -> "confirmAuthorizationKeyRotation"
             is AbortCircleFormation -> "abortCircleFormation"
+            is IssueAdmissionTokens -> "issueAdmissionTokens"
         }
 
     /** The operation's entry in the generated wire contract. */
@@ -192,8 +198,8 @@ public sealed class CirclePostOperation {
     public val isMutating: Boolean
         get() = !(this == GetCapabilities || this is GetCircleHead || this is FetchMessages)
 
-    /** Public discovery is the only unauthenticated operation. */
-    public val isProtected: Boolean get() = this != GetCapabilities
+    /** Discovery and admission token issuance carry no CirclePost proof. */
+    public val isProtected: Boolean get() = this != GetCapabilities && this !is IssueAdmissionTokens
 
     public fun target(): CanonicalTarget {
         fun circle(id: CircleId, rest: String = "") = "/v1/circles/${id.text}$rest"
@@ -220,6 +226,7 @@ public sealed class CirclePostOperation {
             is ConfirmAuthorizationKeyRotation ->
                 CanonicalTarget(circle(circleId, "/members/${memberId.text}/authorization-key-rotations/${newKeyId.text}/confirm"))
             is AbortCircleFormation -> CanonicalTarget(formation(formationId, "/formation-abort"))
+            is IssueAdmissionTokens -> CanonicalTarget("/v1/admission/tokens")
         }
     }
 
@@ -230,6 +237,7 @@ public sealed class CirclePostOperation {
             is RegisterPushSubscription -> RequestContent.Json(body)
             is RegisterAuthorizationKeyRotation -> RequestContent.Json(body)
             is AbortCircleFormation -> RequestContent.Json(body)
+            is IssueAdmissionTokens -> RequestContent.Json(body)
             is AppendMessage -> RequestContent.OctetStream(payload)
             else -> RequestContent.None
         }

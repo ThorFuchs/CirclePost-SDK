@@ -19,6 +19,11 @@
 # With CIRCLE_INTEROP_CLIENT=kotlin the Kotlin interop tests (kotlin/,
 # circle-core, tag "interop") run instead of the Swift ones, against the same
 # service choice; they need a JDK 17+ and load libcircle_mls through JNA.
+# With CIRCLE_INTEROP_ADMISSION=provision (or provision,activation; Swift
+# provider only) the provider runs the candidate CP-CA-001 client admission
+# profile with a fresh RSA 2048 issuer key (openssl) and one enrollment token,
+# and only the admission interop tests run (CSDK-CA-001, PROPOSED). Without
+# it those tests are left out.
 # Local interop evidence only; no conformance claim, nothing is deployed.
 set -euo pipefail
 ds="$(cd "${1:?path to a CirclePost-Cloudflare or CirclePost-Server checkout}" && pwd)"
@@ -31,12 +36,37 @@ scratch="$(mktemp -d)"
 stage=""
 provider=""
 trap '[ -n "$provider" ] && kill "$provider" 2>/dev/null; rm -rf "$stage" "$scratch"' EXIT
+admission="${CIRCLE_INTEROP_ADMISSION:-}"
+provider_args=()
+if [ -n "$admission" ]; then
+  case "$admission" in
+    provision) required='["provision"]' ;;
+    provision,activation) required='["provision","activation"]' ;;
+    *) echo "CIRCLE_INTEROP_ADMISSION must be provision or provision,activation" >&2; exit 1 ;;
+  esac
+  mkdir -p "$scratch/admission"
+  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$scratch/admission/issuer.pem" 2>/dev/null
+  chmod 600 "$scratch/admission/issuer.pem"
+  b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+  head -c 32 /dev/urandom > "$scratch/admission/enrollment.bin"
+  CIRCLEPOST_S04_ENROLLMENT="$(b64url < "$scratch/admission/enrollment.bin")"
+  enrollment_hash="$(openssl dgst -sha256 -binary "$scratch/admission/enrollment.bin" | b64url)"
+  cat > "$scratch/admission/config.json" <<JSON
+{"required":$required,"attesters":["enrollment-token"],
+ "issuerKeys":[{"privateKey":"issuer.pem","notAfter":4102444800}],
+ "issuance":{"maxTokensPerRequest":3,"tokensPerCredentialPerDay":50,"requestsPerMinute":10},
+ "newCirclesPerHour":10,
+ "enrollmentTokens":[{"sha256":"$enrollment_hash"}]}
+JSON
+  export CIRCLEPOST_S04_ENROLLMENT
+  provider_args=(--admission "$scratch/admission/config.json")
+fi
 case "$kind" in
   node)
     [ -x "$ds/local-provider/stage.sh" ] || { echo "node needs a CirclePost-Cloudflare checkout" >&2; exit 1; }
     stage="$("$ds/local-provider/stage.sh")"
     start_provider() { exec node --experimental-transform-types --no-warnings "$stage/local-provider/server.mjs" \
-      --origin "$origin" --port 0 --control-port 0 --dir "$1"; } ;;
+      --origin "$origin" --port 0 --control-port 0 --dir "$1" ${provider_args[@]+"${provider_args[@]}"}; } ;;
   swift)
     [ -d "$ds/server" ] || { echo "swift needs a CirclePost-Server checkout" >&2; exit 1; }
     pflags=(--package-path "$ds/server" --product circle-provider)
@@ -45,7 +75,7 @@ case "$kind" in
     provider_bin="$(swift build "${pflags[@]}" --show-bin-path)/circle-provider"
     capabilities="$(ls "$ds"/vendor/*/capabilities-core.json | head -1)"
     start_provider() { exec "$provider_bin" --capabilities "$capabilities" \
-      --origin "$origin" --port 0 --control-port 0 --dir "$1"; } ;;
+      --origin "$origin" --port 0 --control-port 0 --dir "$1" ${provider_args[@]+"${provider_args[@]}"}; } ;;
   monitor)
     [ "$(uname -s)" = "Darwin" ] || { echo "CIRCLE_INTEROP_PROVIDER=monitor needs macOS" >&2; exit 1; }
     [ -d "$ds/monitor" ] || { echo "monitor needs a CirclePost-Server checkout" >&2; exit 1; }
@@ -56,6 +86,7 @@ case "$kind" in
       --dir "$1"; } ;;
   *) echo "CIRCLE_INTEROP_PROVIDER must be node, swift or monitor" >&2; exit 1 ;;
 esac
+if [ -n "$admission" ] && [ "$kind" = "monitor" ]; then echo "the monitor takes no admission configuration" >&2; exit 1; fi
 echo "local Delivery Service ($kind): $origin, $(basename "$ds") $(git -C "$ds" rev-parse --short HEAD)"
 
 client="${CIRCLE_INTEROP_CLIENT:-swift}"
@@ -73,6 +104,8 @@ list_tests() {
 tests=()
 while IFS= read -r t; do
   [ -n "$t" ] || continue
+  # The admission tests need an admission provider, and the others need one without.
+  case "$t" in AdmissionInteropTest*/*) [ -n "$admission" ] || continue ;; *) [ -z "$admission" ] || continue ;; esac
   if [ ${#filters[@]} -eq 0 ]; then tests+=("$t"); continue; fi
   for f in "${filters[@]}"; do case "$t" in *"$f"*) tests+=("$t"); break ;; esac; done
 done < <(list_tests | sort)

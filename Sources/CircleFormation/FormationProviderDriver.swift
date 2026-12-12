@@ -44,6 +44,9 @@ public struct FormationProviderDriver: Sendable {
     public let credential: MemberCredential
     /// Longest single wait the run performs before returning `.deferred`.
     public let maxWait: UInt64
+    /// CP-CA-001: tokens for provision (and activation, if required). `nil`
+    /// for a provider without client admission.
+    public let admission: AdmissionWallet?
     let clock: @Sendable () -> UInt64
     let sleep: @Sendable (UInt64) async throws -> Void
 
@@ -52,6 +55,7 @@ public struct FormationProviderDriver: Sendable {
         client: CirclePostClient,
         credential: MemberCredential,
         maxWait: UInt64 = 60,
+        admission: AdmissionWallet? = nil,
         clock: @escaping @Sendable () -> UInt64 = { UInt64(Date().timeIntervalSince1970) },
         sleep: @escaping @Sendable (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0 * 1_000_000_000) }
     ) {
@@ -59,6 +63,7 @@ public struct FormationProviderDriver: Sendable {
         self.client = client
         self.credential = credential
         self.maxWait = maxWait
+        self.admission = admission
         self.clock = clock
         self.sleep = sleep
     }
@@ -98,15 +103,54 @@ public struct FormationProviderDriver: Sendable {
         guard request.memberId == credential.memberID.text, request.keyId == credential.key.keyID.text else {
             throw FormationProviderError.credentialMismatch
         }
+        let binding: AdmissionBinding? = switch request.operation {
+        case .provision where admission != nil: .provision(formationID: request.formationId)
+        case .activate where admission?.requiredForActivation == true:
+            .activation(formationID: request.formationId, memberID: request.memberId)
+        default: nil
+        }
+        // CSDK-CA-001 CA-6/7: the token stays bound to this request across
+        // retries. Without one the request is not sent (the core already
+        // counts it as possibly exposed); the error reaches the app.
+        var token: String?
+        if let binding, let admission { token = try await admission.token(for: binding) }
+        var retried = false
+        while true {
+            let outcome = await exchange(request, formationID, token)
+            guard let binding, let admission else { return outcome }
+            switch outcome {
+            case let .status(httpStatus, _) where (200..<300).contains(httpStatus):
+                if token != nil { try await admission.release(binding) }
+            case let .problem(403, code, _) where code == "circlepost.admission_required":
+                // CA-8: a definite refusal, so nothing was reserved: discard
+                // the token and try once with a fresh one. The second 403
+                // goes to the core, which pauses (`admissionRejected`).
+                guard token != nil else { break }
+                try await admission.discard(binding)
+                if !retried {
+                    retried = true
+                    token = try await admission.token(for: binding)
+                    continue
+                }
+            default:
+                // Not reserved (definite problem) or unknown: the same token
+                // goes with every retry of this request.
+                break
+            }
+            return outcome
+        }
+    }
+
+    private func exchange(_ request: ProviderRequest, _ formationID: FormationID, _ token: String?) async -> ProviderOutcome {
         do {
             // No pinnedCircleID here: the core compares every status with its
             // pin and halts on a different CircleID itself (sticky conflict).
             let result: CircleStatusResult
             switch request.operation {
             case .provision:
-                result = try await client.provisionCircle(formationID, body: request.body, as: credential)
+                result = try await client.provisionCircle(formationID, body: request.body, as: credential, admissionToken: token)
             case .activate:
-                result = try await client.confirmActivation(formationID, body: request.body, as: credential)
+                result = try await client.confirmActivation(formationID, body: request.body, as: credential, admissionToken: token)
             case .abort:
                 result = try await client.abortFormation(formationID, body: request.body, as: credential)
             }

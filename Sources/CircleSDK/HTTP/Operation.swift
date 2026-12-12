@@ -26,8 +26,8 @@ public enum RequestContent: Sendable, Equatable {
 /// The three formation operations are addressed by the client-chosen
 /// FormationID (`/v1/formations/{formationID}`); every other protected
 /// operation by the Provider-assigned CircleID (`/v1/circles/{circleID}`).
-/// The optional CP-CA-001 `issueAdmissionTokens` operation of the wire
-/// contract is not implemented.
+/// `issueAdmissionTokens` is the optional CP-CA-001 token issuance: public
+/// (no CirclePost proof), with a JSON body.
 public enum CirclePostOperation: Sendable, Equatable {
     case getCapabilities
     case provisionCircle(FormationID, body: Data)
@@ -41,6 +41,7 @@ public enum CirclePostOperation: Sendable, Equatable {
     case registerAuthorizationKeyRotation(CircleID, memberID: MemberID, newKeyID: KeyID, body: Data)
     case confirmAuthorizationKeyRotation(CircleID, memberID: MemberID, newKeyID: KeyID)
     case abortCircleFormation(FormationID, body: Data)
+    case issueAdmissionTokens(body: Data)
 
     public var method: String {
         switch self {
@@ -48,7 +49,7 @@ public enum CirclePostOperation: Sendable, Equatable {
         case .provisionCircle, .registerPushSubscription, .registerAuthorizationKeyRotation: "PUT"
         case .unregisterPushSubscription: "DELETE"
         case .confirmCircleActivation, .appendMessage, .leaveCircle, .confirmAuthorizationKeyRotation,
-             .abortCircleFormation: "POST"
+             .abortCircleFormation, .issueAdmissionTokens: "POST"
         }
     }
 
@@ -67,6 +68,7 @@ public enum CirclePostOperation: Sendable, Equatable {
         case .registerAuthorizationKeyRotation: "registerAuthorizationKeyRotation"
         case .confirmAuthorizationKeyRotation: "confirmAuthorizationKeyRotation"
         case .abortCircleFormation: "abortCircleFormation"
+        case .issueAdmissionTokens: "issueAdmissionTokens"
         }
     }
 
@@ -82,8 +84,13 @@ public enum CirclePostOperation: Sendable, Equatable {
         }
     }
 
-    /// Public discovery is the only unauthenticated operation.
-    public var isProtected: Bool { self != .getCapabilities }
+    /// Public discovery and CP-CA-001 issuance carry no CirclePost proof.
+    public var isProtected: Bool {
+        switch self {
+        case .getCapabilities, .issueAdmissionTokens: false
+        default: true
+        }
+    }
 
     public func target() throws -> CanonicalTarget {
         func circle(_ id: CircleID, _ rest: String = "") -> String { "/v1/circles/\(id.text)\(rest)" }
@@ -116,13 +123,15 @@ public enum CirclePostOperation: Sendable, Equatable {
             return try CanonicalTarget(path: circle(id, "/members/\(member.text)/authorization-key-rotations/\(key.text)/confirm"))
         case let .abortCircleFormation(id, _):
             return try CanonicalTarget(path: formation(id, "/formation-abort"))
+        case .issueAdmissionTokens:
+            return try CanonicalTarget(path: "/v1/admission/tokens")
         }
     }
 
     public var content: RequestContent {
         switch self {
         case let .provisionCircle(_, b), let .confirmCircleActivation(_, b), let .registerPushSubscription(_, _, b),
-             let .registerAuthorizationKeyRotation(_, _, _, b), let .abortCircleFormation(_, b):
+             let .registerAuthorizationKeyRotation(_, _, _, b), let .abortCircleFormation(_, b), let .issueAdmissionTokens(b):
             .json(b)
         case let .appendMessage(_, _, _, payload):
             .octetStream(payload)

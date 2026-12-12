@@ -163,11 +163,14 @@ public class CirclePostClient(
     public fun prepare(operation: CirclePostOperation, credential: MemberCredential?): SignedRequest {
         checkRequestBounds(operation)
         if (!operation.isProtected) {
+            val content = operation.content
+            val headers = mutableListOf(HeaderField("Cache-Control", "no-store, no-cache"))
+            if (content is RequestContent.Json) headers += HeaderField("Content-Type", "application/json")
             return SignedRequest(
                 method = operation.method,
                 targetUri = operation.target().uri(origin),
-                headers = listOf(HeaderField("Cache-Control", "no-store, no-cache")),
-                body = null,
+                headers = headers,
+                body = (content as? RequestContent.Json)?.body,
                 signatureBase = "",
             )
         }
@@ -175,10 +178,30 @@ public class CirclePostClient(
         return signer.sign(operation, origin, credential.memberId, credential.key, clock(), signatureLifetime)
     }
 
-    /** Sends one operation and returns the contract-validated response. */
-    public suspend fun exchange(operation: CirclePostOperation, credential: MemberCredential?): ValidatedResponse {
+    /**
+     * Sends one operation and returns the contract-validated response.
+     * [admissionToken] is a CP-CA-001 token for a provision or activation,
+     * sent as `CirclePost-Admission-Token` outside the signature (CP-CA-001 §3).
+     */
+    public suspend fun exchange(
+        operation: CirclePostOperation,
+        credential: MemberCredential?,
+        admissionToken: String? = null,
+    ): ValidatedResponse {
         val request = try {
-            prepare(operation, credential)
+            val prepared = prepare(operation, credential)
+            if (admissionToken == null) {
+                prepared
+            } else {
+                if (operation !is CirclePostOperation.ProvisionCircle && operation !is CirclePostOperation.ConfirmCircleActivation) {
+                    throw CirclePostException.InvalidRequest("${operation.operationId} carries no admission token")
+                }
+                val raw = Base64Url.decodeCanonical(admissionToken, 354)
+                if (admissionToken.length != 472 || raw == null || raw[0] != 0.toByte() || raw[1] != 2.toByte()) {
+                    throw CirclePostException.InvalidRequest("not a type 2 admission token")
+                }
+                prepared.copy(headers = prepared.headers + HeaderField("CirclePost-Admission-Token", admissionToken))
+            }
         } catch (e: CirclePostException) {
             throw e
         } catch (e: Exception) {
@@ -217,14 +240,24 @@ public class CirclePostClient(
      * answer carries the Provider-assigned CircleID. This client neither pins
      * nor compares it: the caller (the circle-mls core, via
      * `FormationProviderDriver`) pins it and treats a different later value
-     * for the same formation as a conflict. Never sends `CirclePost-Admission-Token`.
+     * for the same formation as a conflict. [admissionToken]: CP-CA-001.
      */
-    public suspend fun provisionCircle(formationId: FormationId, body: Octets, credential: MemberCredential): CircleStatusResult =
-        circleStatus(CirclePostOperation.ProvisionCircle(formationId, body), formationId, credential)
+    public suspend fun provisionCircle(
+        formationId: FormationId,
+        body: Octets,
+        credential: MemberCredential,
+        admissionToken: String? = null,
+    ): CircleStatusResult =
+        circleStatus(CirclePostOperation.ProvisionCircle(formationId, body), formationId, credential, admissionToken)
 
     /** `POST /v1/formations/{formationID}/activation`; 202 while pending, 200 once active or replayed. */
-    public suspend fun confirmActivation(formationId: FormationId, body: Octets, credential: MemberCredential): CircleStatusResult {
-        val result = circleStatus(CirclePostOperation.ConfirmCircleActivation(formationId, body), formationId, credential)
+    public suspend fun confirmActivation(
+        formationId: FormationId,
+        body: Octets,
+        credential: MemberCredential,
+        admissionToken: String? = null,
+    ): CircleStatusResult {
+        val result = circleStatus(CirclePostOperation.ConfirmCircleActivation(formationId, body), formationId, credential, admissionToken)
         if (result.httpStatus == 202 && result.status.state != CircleStatus.State.PENDING) {
             throw CirclePostException.InconsistentResponse("202 for a Circle that is not pending")
         }
@@ -235,8 +268,22 @@ public class CirclePostClient(
     public suspend fun abortFormation(formationId: FormationId, body: Octets, credential: MemberCredential): CircleStatusResult =
         circleStatus(CirclePostOperation.AbortCircleFormation(formationId, body), formationId, credential)
 
-    private suspend fun circleStatus(op: CirclePostOperation, formationId: FormationId, credential: MemberCredential): CircleStatusResult {
-        val response = exchange(op, credential)
+    /**
+     * `POST /v1/admission/tokens` (CP-CA-001 §4): [body] is the canonical
+     * issuance request. The caller checks the answer against its request.
+     */
+    public suspend fun issueAdmissionTokens(body: Octets): AdmissionTokenResponse {
+        val op = CirclePostOperation.IssueAdmissionTokens(body)
+        return decode(AdmissionTokenResponse::fromJson, exchange(op, null), op)
+    }
+
+    private suspend fun circleStatus(
+        op: CirclePostOperation,
+        formationId: FormationId,
+        credential: MemberCredential,
+        admissionToken: String? = null,
+    ): CircleStatusResult {
+        val response = exchange(op, credential, admissionToken)
         val status = decode(CircleStatus::fromJson, response, op)
         if (status.formationId != formationId) throw CirclePostException.InconsistentResponse("CircleStatus for another formation")
         return CircleStatusResult(status, response.status)
