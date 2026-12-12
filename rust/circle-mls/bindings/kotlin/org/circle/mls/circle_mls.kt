@@ -733,6 +733,24 @@ internal object IntegrityCheckingUniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
+    external fun uniffi_circle_mls_checksum_func_admission_blind(
+    ): Int
+    external fun uniffi_circle_mls_checksum_func_admission_finalize(
+    ): Int
+    external fun uniffi_circle_mls_checksum_func_admission_issuance_body(
+    ): Int
+    external fun uniffi_circle_mls_checksum_func_admission_parse_issuance_response(
+    ): Int
+    external fun uniffi_circle_mls_checksum_func_admission_request_digest(
+    ): Int
+    external fun uniffi_circle_mls_checksum_func_admission_token_challenge(
+    ): Int
+    external fun uniffi_circle_mls_checksum_func_admission_token_header(
+    ): Int
+    external fun uniffi_circle_mls_checksum_func_admission_token_key_id(
+    ): Int
+    external fun uniffi_circle_mls_checksum_func_admission_verify_token(
+    ): Int
     external fun uniffi_circle_mls_checksum_func_circlepost_edition(
     ): Int
     external fun uniffi_circle_mls_checksum_method_circlemls_acknowledge_events(
@@ -908,6 +926,24 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_circle_mls_fn_method_circlemls_formation_stop(`ptr`: Long,`formationId`: RustBuffer.ByValue,`reason`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_circle_mls_fn_func_admission_blind(`publicKeySpki`: RustBuffer.ByValue,`originAuthority`: RustBuffer.ByValue,`count`: Int,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circle_mls_fn_func_admission_finalize(`publicKeySpki`: RustBuffer.ByValue,`originAuthority`: RustBuffer.ByValue,`pending`: RustBuffer.ByValue,`blindSignature`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circle_mls_fn_func_admission_issuance_body(`attester`: RustBuffer.ByValue,`issuedAt`: Long,`tokenKeyId`: RustBuffer.ByValue,`blindedMessages`: RustBuffer.ByValue,`evidenceJson`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circle_mls_fn_func_admission_parse_issuance_response(`responseJson`: RustBuffer.ByValue,`tokenKeyId`: RustBuffer.ByValue,`expectedCount`: Int,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circle_mls_fn_func_admission_request_digest(`attester`: RustBuffer.ByValue,`issuedAt`: Long,`tokenKeyId`: RustBuffer.ByValue,`blindedMessages`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circle_mls_fn_func_admission_token_challenge(`originAuthority`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circle_mls_fn_func_admission_token_header(`token`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circle_mls_fn_func_admission_token_key_id(`publicKeySpki`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circle_mls_fn_func_admission_verify_token(`publicKeySpki`: RustBuffer.ByValue,`originAuthority`: RustBuffer.ByValue,`token`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Unit
     external fun uniffi_circle_mls_fn_func_circlepost_edition(uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_circle_mls_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
@@ -1029,6 +1065,33 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
+    if ((lib.uniffi_circle_mls_checksum_func_admission_blind() and 0xFFFF) != 45594) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circle_mls_checksum_func_admission_finalize() and 0xFFFF) != 32211) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circle_mls_checksum_func_admission_issuance_body() and 0xFFFF) != 818) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circle_mls_checksum_func_admission_parse_issuance_response() and 0xFFFF) != 37803) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circle_mls_checksum_func_admission_request_digest() and 0xFFFF) != 6188) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circle_mls_checksum_func_admission_token_challenge() and 0xFFFF) != 14239) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circle_mls_checksum_func_admission_token_header() and 0xFFFF) != 48571) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circle_mls_checksum_func_admission_token_key_id() and 0xFFFF) != 48458) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circle_mls_checksum_func_admission_verify_token() and 0xFFFF) != 10425) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_circle_mls_checksum_func_circlepost_edition() and 0xFFFF) != 54385) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2710,6 +2773,71 @@ public object FfiConverterTypeCircleMls: FfiConverter<CircleMls, Long> {
 
     override fun write(value: CircleMls, buf: ByteBuffer) {
         buf.putLong(lower(value))
+    }
+}
+
+
+
+/**
+ * The state of one token between issuance request and finalization.
+ * `blind_inverse` is secret: it unblinds the issuer's signature and links
+ * the issuance to the token. Erase it once the token is finalized.
+ */
+data class AdmissionPending (
+    /**
+     * SHA-256 of the issuer key's DER SubjectPublicKeyInfo.
+     */
+    var `tokenKeyId`: kotlin.ByteArray
+    , 
+    /**
+     * The client's 32-byte token nonce.
+     */
+    var `nonce`: kotlin.ByteArray
+    , 
+    /**
+     * The RFC 9578 §6.1 `blinded_msg` (256 octets) sent to the issuer.
+     */
+    var `blindedMessage`: kotlin.ByteArray
+    , 
+    /**
+     * The RFC 9474 unblinding factor (inverse of the blind), 256 octets.
+     */
+    var `blindInverse`: kotlin.ByteArray
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeAdmissionPending: FfiConverterRustBuffer<AdmissionPending> {
+    override fun read(buf: ByteBuffer): AdmissionPending {
+        return AdmissionPending(
+            FfiConverterByteArray.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: AdmissionPending) = (
+            FfiConverterByteArray.allocationSize(value.`tokenKeyId`) +
+            FfiConverterByteArray.allocationSize(value.`nonce`) +
+            FfiConverterByteArray.allocationSize(value.`blindedMessage`) +
+            FfiConverterByteArray.allocationSize(value.`blindInverse`)
+    )
+
+    override fun write(value: AdmissionPending, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`tokenKeyId`, buf)
+            FfiConverterByteArray.write(value.`nonce`, buf)
+            FfiConverterByteArray.write(value.`blindedMessage`, buf)
+            FfiConverterByteArray.write(value.`blindInverse`, buf)
     }
 }
 
@@ -4978,6 +5106,34 @@ public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeAdmissionPending: FfiConverterRustBuffer<List<AdmissionPending>> {
+    override fun read(buf: ByteBuffer): List<AdmissionPending> {
+        val len = buf.getInt()
+        return List<AdmissionPending>(len) {
+            FfiConverterTypeAdmissionPending.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<AdmissionPending>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeAdmissionPending.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<AdmissionPending>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeAdmissionPending.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeCircleEvent: FfiConverterRustBuffer<List<CircleEvent>> {
     override fun read(buf: ByteBuffer): List<CircleEvent> {
         val len = buf.getInt()
@@ -5055,6 +5211,168 @@ public object FfiConverterSequenceTypeRosterEntry: FfiConverterRustBuffer<List<R
         }
     }
 }
+        /**
+         * Prepares `count` tokens for one issuance request (RFC 9578 §6.1): a fresh
+         * nonce per token, the `token_input`, and its RFC 9474 `Blind`.
+         */
+    @Throws(CircleMlsException::class) fun `admissionBlind`(`publicKeySpki`: kotlin.ByteArray, `originAuthority`: kotlin.String, `count`: kotlin.UInt): List<AdmissionPending> {
+            return FfiConverterSequenceTypeAdmissionPending.lift(
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circle_mls_fn_func_admission_blind(
+    
+        
+        FfiConverterByteArray.lower(`publicKeySpki`),
+        FfiConverterString.lower(`originAuthority`),
+        FfiConverterUInt.lower(`count`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * RFC 9474 `Finalize` of one blind signature, verified against the issuer
+         * key (CP-CA-001 §4.2), and the RFC 9577 §2.2 `Token` (354 octets).
+         */
+    @Throws(CircleMlsException::class) fun `admissionFinalize`(`publicKeySpki`: kotlin.ByteArray, `originAuthority`: kotlin.String, `pending`: AdmissionPending, `blindSignature`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circle_mls_fn_func_admission_finalize(
+    
+        
+        FfiConverterByteArray.lower(`publicKeySpki`),
+        FfiConverterString.lower(`originAuthority`),
+        FfiConverterTypeAdmissionPending.lower(`pending`),
+        FfiConverterByteArray.lower(`blindSignature`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The canonical JCS body of `POST /v1/admission/tokens`. `evidence_json` is
+         * the attester's evidence object as JSON text.
+         */
+    @Throws(CircleMlsException::class) fun `admissionIssuanceBody`(`attester`: kotlin.String, `issuedAt`: kotlin.ULong, `tokenKeyId`: kotlin.ByteArray, `blindedMessages`: List<kotlin.ByteArray>, `evidenceJson`: kotlin.String): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circle_mls_fn_func_admission_issuance_body(
+    
+        
+        FfiConverterString.lower(`attester`),
+        FfiConverterULong.lower(`issuedAt`),
+        FfiConverterByteArray.lower(`tokenKeyId`),
+        FfiConverterSequenceByteArray.lower(`blindedMessages`),
+        FfiConverterString.lower(`evidenceJson`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Decodes the `blindSignatures` of a CP-CA-001 §4.2 response and checks it
+         * against the request: same `tokenKeyID`, one signature per blinded message.
+         */
+    @Throws(CircleMlsException::class) fun `admissionParseIssuanceResponse`(`responseJson`: kotlin.String, `tokenKeyId`: kotlin.ByteArray, `expectedCount`: kotlin.UInt): List<kotlin.ByteArray> {
+            return FfiConverterSequenceByteArray.lift(
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circle_mls_fn_func_admission_parse_issuance_response(
+    
+        
+        FfiConverterString.lower(`responseJson`),
+        FfiConverterByteArray.lower(`tokenKeyId`),
+        FfiConverterUInt.lower(`expectedCount`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * CP-CA-001 §4.1 `requestDigest` = SHA-256(label ‖ 0x00 ‖ JCS({attester,
+         * issuedAt, tokenKeyID, blindedMessages})), the value attester evidence
+         * binds to.
+         */
+    @Throws(CircleMlsException::class) fun `admissionRequestDigest`(`attester`: kotlin.String, `issuedAt`: kotlin.ULong, `tokenKeyId`: kotlin.ByteArray, `blindedMessages`: List<kotlin.ByteArray>): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circle_mls_fn_func_admission_request_digest(
+    
+        
+        FfiConverterString.lower(`attester`),
+        FfiConverterULong.lower(`issuedAt`),
+        FfiConverterByteArray.lower(`tokenKeyId`),
+        FfiConverterSequenceByteArray.lower(`blindedMessages`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The RFC 9577 §2.1 TokenChallenge of CP-CA-001 §3: type 2, issuer name and
+         * origin info both the authority of the pinned origin, empty redemption
+         * context.
+         */
+    @Throws(CircleMlsException::class) fun `admissionTokenChallenge`(`originAuthority`: kotlin.String): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circle_mls_fn_func_admission_token_challenge(
+    
+        
+        FfiConverterString.lower(`originAuthority`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The `CirclePost-Admission-Token` field value: unpadded base64url, 472
+         * characters for a type 2 token.
+         */
+    @Throws(CircleMlsException::class) fun `admissionTokenHeader`(`token`: kotlin.ByteArray): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circle_mls_fn_func_admission_token_header(
+    
+        
+        FfiConverterByteArray.lower(`token`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * `tokenKeyID` = SHA-256 of the DER SubjectPublicKeyInfo (RFC 9578 §6.5).
+         * Validates the key as [`issuer_key`] does.
+         */
+    @Throws(CircleMlsException::class) fun `admissionTokenKeyId`(`publicKeySpki`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circle_mls_fn_func_admission_token_key_id(
+    
+        
+        FfiConverterByteArray.lower(`publicKeySpki`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Verifies a `Token` against an issuer key and the pinned origin's
+         * challenge: the publicly verifiable part of CP-CA-001 §5 redemption.
+         * Spent-set and window checks are the Delivery Service's.
+         */
+    @Throws(CircleMlsException::class) fun `admissionVerifyToken`(`publicKeySpki`: kotlin.ByteArray, `originAuthority`: kotlin.String, `token`: kotlin.ByteArray)
+        = 
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circle_mls_fn_func_admission_verify_token(
+    
+        
+        FfiConverterByteArray.lower(`publicKeySpki`),
+        FfiConverterString.lower(`originAuthority`),
+        FfiConverterByteArray.lower(`token`),_status)
+}
+    
+    
+
         /**
          * [`CIRCLEPOST_EDITION`] for the bindings, so platform code can check that its own
          * discovery constant equals the core's.

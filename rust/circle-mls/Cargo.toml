@@ -28,6 +28,10 @@ curve25519-dalek = "=4.1.3"
 hpke-rs = { version = "=0.7.0", features = ["rustcrypto"] }
 getrandom = "0.2"
 zeroize = "1"
+# CP-CA-001 client admission: RFC 9474 RSABSSA-SHA384-PSS-Deterministic
+# (Privacy Pass token type 2). Evaluated in SDK-D15 against RFC 9474 A.3
+# and RFC 9578 A.2 vectors (tests/admission.rs).
+blind-rsa-signatures = { version = "=0.19.0", default-features = false }
 
 [[bin]]
 name = "uniffi-bindgen"

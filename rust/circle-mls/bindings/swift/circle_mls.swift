@@ -1543,6 +1543,97 @@ public func FfiConverterTypeCircleMls_lift(_ handle: UInt64) throws -> CircleMls
 
 
 /**
+ * The state of one token between issuance request and finalization.
+ * `blind_inverse` is secret: it unblinds the issuer's signature and links
+ * the issuance to the token. Erase it once the token is finalized.
+ */
+public struct AdmissionPending: Equatable, Hashable {
+    /**
+     * SHA-256 of the issuer key's DER SubjectPublicKeyInfo.
+     */
+    public var tokenKeyId: Data
+    /**
+     * The client's 32-byte token nonce.
+     */
+    public var nonce: Data
+    /**
+     * The RFC 9578 §6.1 `blinded_msg` (256 octets) sent to the issuer.
+     */
+    public var blindedMessage: Data
+    /**
+     * The RFC 9474 unblinding factor (inverse of the blind), 256 octets.
+     */
+    public var blindInverse: Data
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * SHA-256 of the issuer key's DER SubjectPublicKeyInfo.
+         */tokenKeyId: Data, 
+        /**
+         * The client's 32-byte token nonce.
+         */nonce: Data, 
+        /**
+         * The RFC 9578 §6.1 `blinded_msg` (256 octets) sent to the issuer.
+         */blindedMessage: Data, 
+        /**
+         * The RFC 9474 unblinding factor (inverse of the blind), 256 octets.
+         */blindInverse: Data) {
+        self.tokenKeyId = tokenKeyId
+        self.nonce = nonce
+        self.blindedMessage = blindedMessage
+        self.blindInverse = blindInverse
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension AdmissionPending: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAdmissionPending: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AdmissionPending {
+        return
+            try AdmissionPending(
+                tokenKeyId: FfiConverterData.read(from: &buf), 
+                nonce: FfiConverterData.read(from: &buf), 
+                blindedMessage: FfiConverterData.read(from: &buf), 
+                blindInverse: FfiConverterData.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AdmissionPending, into buf: inout [UInt8]) {
+        FfiConverterData.write(value.tokenKeyId, into: &buf)
+        FfiConverterData.write(value.nonce, into: &buf)
+        FfiConverterData.write(value.blindedMessage, into: &buf)
+        FfiConverterData.write(value.blindInverse, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAdmissionPending_lift(_ buf: RustBuffer) throws -> AdmissionPending {
+    return try FfiConverterTypeAdmissionPending.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeAdmissionPending_lower(_ value: AdmissionPending) -> RustBuffer {
+    return FfiConverterTypeAdmissionPending.lower(value)
+}
+
+
+/**
  * The member's CirclePost HTTP authorization key, bound in its acceptance.
  */
 public struct AuthorizationKey: Equatable, Hashable {
@@ -4474,6 +4565,31 @@ fileprivate struct FfiConverterSequenceData: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeAdmissionPending: FfiConverterRustBuffer {
+    typealias SwiftType = [AdmissionPending]
+
+    public static func write(_ value: [AdmissionPending], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeAdmissionPending.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [AdmissionPending] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [AdmissionPending]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeAdmissionPending.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeCircleEvent: FfiConverterRustBuffer {
     typealias SwiftType = [CircleEvent]
 
@@ -4546,6 +4662,132 @@ fileprivate struct FfiConverterSequenceTypeRosterEntry: FfiConverterRustBuffer {
     }
 }
 /**
+ * Prepares `count` tokens for one issuance request (RFC 9578 §6.1): a fresh
+ * nonce per token, the `token_input`, and its RFC 9474 `Blind`.
+ */
+public func admissionBlind(publicKeySpki: Data, originAuthority: String, count: UInt32)throws  -> [AdmissionPending]  {
+    return try  FfiConverterSequenceTypeAdmissionPending.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_func_admission_blind(
+        FfiConverterData.lower(publicKeySpki),
+        FfiConverterString.lower(originAuthority),
+        FfiConverterUInt32.lower(count),uniffiCallStatus
+    )
+})
+}
+/**
+ * RFC 9474 `Finalize` of one blind signature, verified against the issuer
+ * key (CP-CA-001 §4.2), and the RFC 9577 §2.2 `Token` (354 octets).
+ */
+public func admissionFinalize(publicKeySpki: Data, originAuthority: String, pending: AdmissionPending, blindSignature: Data)throws  -> Data  {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_func_admission_finalize(
+        FfiConverterData.lower(publicKeySpki),
+        FfiConverterString.lower(originAuthority),
+        FfiConverterTypeAdmissionPending_lower(pending),
+        FfiConverterData.lower(blindSignature),uniffiCallStatus
+    )
+})
+}
+/**
+ * The canonical JCS body of `POST /v1/admission/tokens`. `evidence_json` is
+ * the attester's evidence object as JSON text.
+ */
+public func admissionIssuanceBody(attester: String, issuedAt: UInt64, tokenKeyId: Data, blindedMessages: [Data], evidenceJson: String)throws  -> Data  {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_func_admission_issuance_body(
+        FfiConverterString.lower(attester),
+        FfiConverterUInt64.lower(issuedAt),
+        FfiConverterData.lower(tokenKeyId),
+        FfiConverterSequenceData.lower(blindedMessages),
+        FfiConverterString.lower(evidenceJson),uniffiCallStatus
+    )
+})
+}
+/**
+ * Decodes the `blindSignatures` of a CP-CA-001 §4.2 response and checks it
+ * against the request: same `tokenKeyID`, one signature per blinded message.
+ */
+public func admissionParseIssuanceResponse(responseJson: String, tokenKeyId: Data, expectedCount: UInt32)throws  -> [Data]  {
+    return try  FfiConverterSequenceData.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_func_admission_parse_issuance_response(
+        FfiConverterString.lower(responseJson),
+        FfiConverterData.lower(tokenKeyId),
+        FfiConverterUInt32.lower(expectedCount),uniffiCallStatus
+    )
+})
+}
+/**
+ * CP-CA-001 §4.1 `requestDigest` = SHA-256(label ‖ 0x00 ‖ JCS({attester,
+ * issuedAt, tokenKeyID, blindedMessages})), the value attester evidence
+ * binds to.
+ */
+public func admissionRequestDigest(attester: String, issuedAt: UInt64, tokenKeyId: Data, blindedMessages: [Data])throws  -> Data  {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_func_admission_request_digest(
+        FfiConverterString.lower(attester),
+        FfiConverterUInt64.lower(issuedAt),
+        FfiConverterData.lower(tokenKeyId),
+        FfiConverterSequenceData.lower(blindedMessages),uniffiCallStatus
+    )
+})
+}
+/**
+ * The RFC 9577 §2.1 TokenChallenge of CP-CA-001 §3: type 2, issuer name and
+ * origin info both the authority of the pinned origin, empty redemption
+ * context.
+ */
+public func admissionTokenChallenge(originAuthority: String)throws  -> Data  {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_func_admission_token_challenge(
+        FfiConverterString.lower(originAuthority),uniffiCallStatus
+    )
+})
+}
+/**
+ * The `CirclePost-Admission-Token` field value: unpadded base64url, 472
+ * characters for a type 2 token.
+ */
+public func admissionTokenHeader(token: Data)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_func_admission_token_header(
+        FfiConverterData.lower(token),uniffiCallStatus
+    )
+})
+}
+/**
+ * `tokenKeyID` = SHA-256 of the DER SubjectPublicKeyInfo (RFC 9578 §6.5).
+ * Validates the key as [`issuer_key`] does.
+ */
+public func admissionTokenKeyId(publicKeySpki: Data)throws  -> Data  {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_func_admission_token_key_id(
+        FfiConverterData.lower(publicKeySpki),uniffiCallStatus
+    )
+})
+}
+/**
+ * Verifies a `Token` against an issuer key and the pinned origin's
+ * challenge: the publicly verifiable part of CP-CA-001 §5 redemption.
+ * Spent-set and window checks are the Delivery Service's.
+ */
+public func admissionVerifyToken(publicKeySpki: Data, originAuthority: String, token: Data)throws   {try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circle_mls_fn_func_admission_verify_token(
+        FfiConverterData.lower(publicKeySpki),
+        FfiConverterString.lower(originAuthority),
+        FfiConverterData.lower(token),uniffiCallStatus
+    )
+}
+}
+/**
  * [`CIRCLEPOST_EDITION`] for the bindings, so platform code can check that its own
  * discovery constant equals the core's.
  */
@@ -4571,6 +4813,33 @@ private let initializationResult: InitializationResult = {
     let scaffolding_contract_version = ffi_circle_mls_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
+    }
+    if (uniffi_circle_mls_checksum_func_admission_blind() != 45594) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_func_admission_finalize() != 32211) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_func_admission_issuance_body() != 818) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_func_admission_parse_issuance_response() != 37803) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_func_admission_request_digest() != 6188) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_func_admission_token_challenge() != 14239) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_func_admission_token_header() != 48571) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_func_admission_token_key_id() != 48458) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circle_mls_checksum_func_admission_verify_token() != 10425) {
+        return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circle_mls_checksum_func_circlepost_edition() != 54385) {
         return InitializationResult.apiChecksumMismatch
