@@ -238,7 +238,7 @@ public class CirclePostClient(
      * `PUT /v1/formations/{formationID}`: provisions the pending Circle with
      * the exact nine-field JCS [body] (CP-FP-001 §6.1; no CircleID). The
      * answer carries the Provider-assigned CircleID. This client neither pins
-     * nor compares it: the caller (the circle-mls core, via
+     * nor compares it: the caller (the circlepost-mls core, via
      * `FormationProviderDriver`) pins it and treats a different later value
      * for the same formation as a conflict. [admissionToken]: CP-CA-001.
      */

@@ -1,0 +1,16 @@
+{
+  "status": "synthetic-design-contract-not-provider-qualification",
+  "responseCacheControl": "no-store",
+  "requestCacheControl": "no-store, no-cache",
+  "challenge": "CirclePost-Signature realm=\"circlepost-v1\"",
+  "registeredScheme": false,
+  "unknownProofCode": "circlepost.authentication_failed",
+  "retiredUnknownProofCode": "circlepost.authentication_failed",
+  "canonicalFetch": "after=0&limit=100",
+  "retentionSeconds": 7776000,
+  "signatureSeconds": 300,
+  "formationHistoricalSeconds": 300,
+  "leaveReceiptSeconds": 86400,
+  "wireOperations": 12,
+  "wireSchemas": 15
+}

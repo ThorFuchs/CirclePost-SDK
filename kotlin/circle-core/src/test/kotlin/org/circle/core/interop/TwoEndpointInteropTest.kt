@@ -1,4 +1,4 @@
-// S12: two Kotlin endpoints (JVM, OkHttp, circle-mls over JNA) against a
+// S12: two Kotlin endpoints (JVM, OkHttp, circlepost-mls over JNA) against a
 // local CirclePost provider over real HTTP/1.1 on the loopback interface: formation
 // activation (provision, both confirmations), Core Append/Fetch both ways, a
 // self-update Commit, a head-changed conflict, an exact Append retry after a

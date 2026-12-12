@@ -1,0 +1,9 @@
+{
+  "messages": [],
+  "nextCursor": "9007199254740993",
+  "headAtRead": "9007199254740993",
+  "retentionFloorAtRead": "9007199254740994",
+  "hasMore": false,
+  "stateAtRead": "closed",
+  "closedAt": 1796040300
+}

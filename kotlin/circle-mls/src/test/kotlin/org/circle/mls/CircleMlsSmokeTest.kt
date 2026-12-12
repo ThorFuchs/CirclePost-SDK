@@ -1,6 +1,6 @@
 // Smoke test of the UniFFI Kotlin bindings on the JVM (JNA): formation,
 // framed log records and ordered receive across the FFI boundary. Port of
-// rust/circle-mls/swift-smoke/Tests/CircleMLSSmokeTests. Local engine evidence
+// rust/circlepost-mls/swift-smoke/Tests/CircleMLSSmokeTests. Local engine evidence
 // only; the protocol behaviour itself is covered by the Rust tests.
 //
 // CirclePost 0.1.0-draft.23 (E04): the formation and the MLS group are keyed by the

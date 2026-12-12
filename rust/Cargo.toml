@@ -1,0 +1,14 @@
+# CirclePost Rust workspace (SDK-D16). One lock file and one target
+# directory (rust/target) for every crate.
+[workspace]
+resolver = "2"
+members = ["circlepost-mls", "circlepost-core"]
+
+# Proc-macro crates and build scripts are host dylibs/executables. With the
+# default release `strip = "debuginfo"`, rustc 1.94 on macOS with Xcode 27
+# produced proc-macro dylibs that dyld refuses to load ("mis-aligned LINKEDIT
+# string pool"), surfacing as E0463 "can't find crate for `thiserror_impl`".
+# Not stripping host build tools avoids that and does not affect the shipped
+# static library.
+[profile.release.build-override]
+strip = false

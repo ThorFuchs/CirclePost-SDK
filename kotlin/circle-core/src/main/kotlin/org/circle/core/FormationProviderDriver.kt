@@ -1,4 +1,4 @@
-// CP-FP-001 §6: carries the provider requests that the circle-mls core
+// CP-FP-001 §6: carries the provider requests that the circlepost-mls core
 // schedules (provision, own activation confirmation, provider abort) over the
 // typed CirclePost client, and hands every answer back to the core unchanged in
 // meaning. All decisions — which request, when, how often, what an answer

@@ -19,14 +19,16 @@ Native SDK for accountless, local-first, end-to-end encrypted Circles on the Cir
 | `Sources/CircleSDK/Encoding` | Canonical base64url, 16-octet identifiers, `m1` message IDs, exact UInt64 decimals, strict bounded JSON parser, RFC 8785 JCS |
 | `Sources/CircleSDK/Model` | Strict response models for all success schemas (Capabilities with edition compatibility and offer pin, CircleStatus, LogHead, AppendReceipt, LogMessage, MessagePage, LeaveReceipt, AuthorizationKeyRotationStatus) and Problem |
 | `Tests/CircleSDKTests` | Tests against byte-exact specification fixtures (see `Fixtures/README.md`) |
-| `rust/circle-mls` | CP-MLS-001 engine facade over OpenMLS 0.9.2 with transactional SQLite state ([SDK-D01](docs/decisions/SDK-D01-mls-engine.md), accepted); see its [README](rust/circle-mls/README.md) |
-| `rust/circle-mls/bindings/swift` | Committed UniFFI 0.33 Swift bindings (generated; CI fails if they drift from the Rust interface) |
-| `rust/circle-mls/swift-smoke` | Swift smoke test of the bindings against the static library |
+| `rust/Cargo.toml` | Cargo workspace of the `circlepost-*` crates ([SDK-D16](docs/decisions/SDK-D16-rust-sdk-architecture.md)); one lock file and one target directory `rust/target` |
+| `rust/circlepost-core` | Sans-I/O CirclePost client core: wire domains, strict JSON and JCS, the embedded wire contract, the 13 operations, RFC 9421 signing, the response contract, typed calls and the effect loop ([SDK-D17](docs/decisions/SDK-D17-s15a-rust-workspace-and-core.md), [README](rust/circlepost-core/README.md)) |
+| `rust/circlepost-mls` | CP-MLS-001 engine facade over OpenMLS 0.9.2 with transactional SQLite state ([SDK-D01](docs/decisions/SDK-D01-mls-engine.md), accepted); see its [README](rust/circlepost-mls/README.md) |
+| `rust/circlepost-mls/bindings/swift` | Committed UniFFI 0.33 Swift bindings (generated; CI fails if they drift from the Rust interface) |
+| `rust/circlepost-mls/swift-smoke` | Swift smoke test of the bindings against the static library |
 | *(moved)* | The Swift local Delivery Service (formerly `provider/`) and the Circle Monitor app (formerly `monitor/`) now live in [CirclePost-Server](https://github.com/ThorFuchs/CirclePost-Server) (CP-E01 §6); [SDK-D08](docs/decisions/SDK-D08-s10-swift-provider.md) and [SDK-D09](docs/decisions/SDK-D09-s11-monitor-app.md) record their origin |
 | `Sources/CircleChatSQLite`, `docs/spec` | The ChatStore on Swift-SQLite; SDK-level specifications such as [CSDK-LP-001 local profiles](docs/spec/CSDK-LP-001-local-profiles.md) |
 | `Sources/CircleChatKit`, `demo/ios` | Demo chat: platform-neutral chat logic (formation over a nearby carrier, archive, chat) and the iOS SwiftUI app with MultipeerConnectivity and QR pairing ([SDK-D11](docs/decisions/SDK-D11-s13-ios-demo-chat.md), [README](demo/ios/README.md)) |
 | `kotlin/` | Kotlin SDK for the JVM and Android (Gradle 9.9.4, Kotlin 2.5.0, JVM 17): `circle-sdk` (CirclePost layer), `circle-mls` (UniFFI Kotlin bindings over JNA), `circle-core` (`CircleSession`, formation driver) ([SDK-D10](docs/decisions/SDK-D10-s12-kotlin-sdk.md), [README](kotlin/README.md)) |
-| `rust/circle-mls/bindings/kotlin` | Committed UniFFI Kotlin bindings, package `org.circle.mls` (generated; CI fails if they drift) |
+| `rust/circlepost-mls/bindings/kotlin` | Committed UniFFI Kotlin bindings, package `org.circle.mls` (generated; CI fails if they drift) |
 | `scripts/` | Wire-contract generator (Swift and Kotlin), bindings generator/check (Swift and Kotlin), Swift smoke runner, macOS XCFramework build, iOS demo chat (`circle-chat-ios.sh`), S04 interop runner against a CirclePost-Cloudflare or CirclePost-Server checkout (`CIRCLE_INTEROP_PROVIDER=node\|swift\|monitor`, `CIRCLE_INTEROP_CLIENT=swift\|kotlin`) |
 
 ## Build and test
@@ -35,19 +37,14 @@ Native SDK for accountless, local-first, end-to-end encrypted Circles on the Cir
 swift test
 ```
 
-On a Mac, the package also has a `CircleMLS` product (Swift API of `rust/circle-mls`) once `scripts/build-xcframework.sh` has built `build/xcframework/CircleMLSFFI.xcframework`. Until then, and on Linux, the package has `CircleSDK` only. An app such as EquiVetica uses it as a local package (`.package(path: "../Circle-SDK")`) until a hosted, checksummed XCFramework release exists.
+On a Mac, the package also has a `CircleMLS` product (Swift API of `rust/circlepost-mls`) once `scripts/build-xcframework.sh` has built `build/xcframework/CircleMLSFFI.xcframework`. Until then, and on Linux, the package has `CircleSDK` only. An app such as EquiVetica uses it as a local package (`.package(path: "../Circle-SDK")`) until a hosted, checksummed XCFramework release exists.
 
 ```bash
-cargo test --manifest-path rust/circle-mls/Cargo.toml
+cargo test --workspace --manifest-path rust/Cargo.toml
 ```
 
 ```bash
-scripts/circle-mls-swift-smoke.sh
-```
-
-```bash
-swift test --package-path provider
-swift test --package-path monitor
+scripts/circlepost-mls-swift-smoke.sh
 ```
 
 On a Mac, `scripts/build-xcframework.sh` builds `build/xcframework/CircleMLSFFI.xcframework` (iOS device, iOS simulator and macOS; arm64 and x86_64) with its zip checksum.
@@ -60,22 +57,23 @@ On a Mac, `scripts/build-xcframework.sh` builds `build/xcframework/CircleMLSFFI.
   - response-contract cases: no-store, content coding, redirects, unknown status or code, media type, Problem status and cursor fields, the 401 challenge and `Retry-After`;
   - discovery compatibility and request-consistency checks on receipts, pages and rotation status;
   - URLSession against a loopback server: redirect not followed, oversize body refused (declared and streamed), cookies neither stored nor sent, `Accept-Encoding: identity`.
+- **`circlepost-core` (S15a): 50/50 tests pass on Linux** (cargo 1.97.0, clippy `-D warnings` clean). They reproduce the specification's RFC 9421 signature vector byte-exactly (same base and same signature), the JCS fixture, every decoded fixture and the edition-F2 wire contract, and port the Swift encoding, response-contract, model and client cases ([SDK-D17](docs/decisions/SDK-D17-s15a-rust-workspace-and-core.md)).
 - **OpenMLS engine-fit spike: 6/6 tests pass.** They cover formation to epoch 1, the readiness exporter, exact AAD, staged commit with crash reload and own echo, a lost commit race, and no retained past-epoch secrets.
-- **`circle-mls` facade: 14/14 tests pass** (`tests/facade.rs`, clippy `-D warnings` clean). They cover:
+- **`circlepost-mls` facade: 14/14 tests pass** (`tests/facade.rs`, clippy `-D warnings` clean). They cover:
   - formation with bound roster, KeyPackage lifetime and Welcome checks, and rollback of failed formation;
   - application records, own echo, delivery and the event queue;
   - the single unresolved attempt and the reconciled-head rule;
   - losing attempts and competing commits resolved by log order, and self-update merged on its own echo;
   - sticky blocks on stale epochs, relabelled positions (AAD), forged metadata and framing;
   - receipt checks, state surviving a reopen with a staged commit, and closure through erase.
-- **Formation primitives (CP-FP-001): 12/12 tests pass** (`rust/circle-mls/tests/formation.rs`, clippy `-D warnings` clean). The Rust core reproduces the frozen F02A and F02B review vectors of `cda-f1` byte-exactly:
+- **Formation primitives (CP-FP-001): 12/12 tests pass** (`rust/circlepost-mls/tests/formation.rs`, clippy `-D warnings` clean). The Rust core reproduces the frozen F02A and F02B review vectors of `cda-f1` byte-exactly:
   - the commitment graph for 2, 3, 5 and 8 members;
   - both QR texts, the pairing transcript, every transfer and envelope digest, the relay and the full fixture digest;
   - RFC 9180 A.1.1;
   - the 12 raw-JSON and 14 envelope negatives.
 
   It also covers strict Ed25519 and X25519 admission ([SDK-D02](docs/decisions/SDK-D02-formation-in-rust-core.md), accepted).
-- **Pairing and binding state machine (CP-FP-001 §3, §5.3.1): 18/18 tests pass** (`rust/circle-mls/tests/pairing.rs`). They cover:
+- **Pairing and binding state machine (CP-FP-001 §3, §5.3.1): 18/18 tests pass** (`rust/circlepost-mls/tests/pairing.rs`). They cover:
   - both roles, durable in the same SQLite database;
   - full runs with 3 and 8 people;
   - exact duplicate replies, conflict halt, reopen, clock regression, expiry and reissue;
@@ -118,7 +116,7 @@ This is local evidence only. It is not CirclePost conformance, not native-device
 | S14 | Local profiles and ChatStore | done for Linux, macOS and the iOS simulator ([SDK-D13](docs/decisions/SDK-D13-s14-profiles-and-chat-store.md), [CSDK-LP-001](docs/spec/CSDK-LP-001-local-profiles.md)): profiles with a per-profile lock and key namespace, `FileAuthorizationKeyStore`, async `ChatStore` with atomic message batches, `CircleChatSQLite` on Swift-SQLite's model layer. Kit tests 14/14 on Linux and macOS; interop 10/10 on Linux (334 requests) with JSON and SQLite devices in the same Circles; iOS app builds with iOS 18 and its two-simulator UI test passes. |
 | S14c | Edition draft.23: CirclePost rename (CP-E01) | done for Linux ([SDK-D14](docs/decisions/SDK-D14-cp-e01-draft23.md)): Rust core, Swift and Kotlin SDK on the CirclePost identifiers, labels and error codes; fixtures and vectors byte-exact from CirclePost-Spec; the Swift Delivery Service and the monitor moved to CirclePost-Server. Interop: Swift client 10/10 against the Node harness (CirclePost-Cloudflare) and against CirclePost-Server, Kotlin client 3/3. Public `CDA*`/`Cda*` types became `CirclePost*`, `ProviderOrigin` became `DeliveryOrigin`; module names are unchanged until the Rust SDK architecture decision. |
 | S14b | Edition draft.22: provider-assigned CircleIDs (CDA-E04) and client admission against Circle-creation abuse (CDA-E03) | in progress. E04 is implemented in the Rust core, the Swift provider and the Swift SDK (`CircleSDK`, `CircleFormation`, `CircleCore`, `CircleChatKit`, `CircleChatSQLite`; Linux: interop 10/10 against both the Node and the Swift provider, 335 requests each). Client admission with enrollment tokens is implemented for Linux ([SDK-D15](docs/decisions/SDK-D15-client-admission.md), PROPOSED): a Rust token core (RFC 9474/9578 type 2), the Swift and Kotlin `AdmissionWallet` per profile and origin, and `FormationProviderDriver` sending a bound token with provision (and activation) plus one retry after `admission_required`. Interop with `CIRCLE_INTEROP_ADMISSION` passes against CirclePost-Server and the Node harness. App Attest, Android Key Attestation and envelope credentials are open. Design (formation routes under `/v1/formations/{formationID}`, MLS group_id = formationID, no permanent ID records; [CSDK-CA-001](docs/spec/CSDK-CA-001-client-admission.md); CirclePost proposal E03 with draft profile CP-CA-001, decision CDA-D15, envelope blueprint CP-02B): Privacy Pass tokens at Circle creation, issued against App Attest, Android Key Attestation or operator enrollment tokens; envelope-credential hook |
-| S15a | Rust workspace, `circlepost-mls` rename, `circlepost-core`: sans-I/O CirclePost layer (wire types, JCS, RFC 9421 signing, response contract) ([SDK-D16](docs/decisions/SDK-D16-rust-sdk-architecture.md)) | in progress |
+| S15a | Rust workspace, `circlepost-mls` rename, `circlepost-core`: sans-I/O CirclePost layer (wire types, JCS, RFC 9421 signing, response contract) ([SDK-D16](docs/decisions/SDK-D16-rust-sdk-architecture.md)) | done for Linux ([SDK-D17](docs/decisions/SDK-D17-s15a-rust-workspace-and-core.md)): workspace `rust/`, `circle-mls` renamed to `circlepost-mls` (library, UniFFI namespace, scripts, Swift and Kotlin wiring), `circlepost-core` with 50 tests against the F2 fixtures. Swift and Kotlin still use their own CirclePost layers until S16/S17. |
 | S15b | Session and formation in `circlepost-core`; direct code pairing (CP-PC-001) | planned |
 | S15c | Rust SDK `circlepost` (tokio, reqwest, keyring) and `circlepost-cli`; interop with the Rust client against both servers | planned |
 | S15d | `circlepost-chat`, `circlepost-localhost`, `tauri-plugin-circlepost`; chat examples (web, Tauri, local); desktop ↔ iPhone in one Circle | planned |

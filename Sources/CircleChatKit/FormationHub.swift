@@ -1,5 +1,5 @@
 // One device's formation side (CP-FP-001 §3, §5) for a chat app: it calls
-// the circle-mls core for every step and hands each protected envelope the
+// the circlepost-mls core for every step and hands each protected envelope the
 // core produces to a carrier, and every envelope a carrier brings back to the
 // core. The core decides everything: admission, order, replay, deadlines.
 //
