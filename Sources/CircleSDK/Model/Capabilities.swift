@@ -70,12 +70,9 @@ public struct PushCapability: Sendable, Equatable {
     public let modes: Set<String>
 }
 
-/// Optional client-admission advertisement (CP-CA-001 §2). Parsed and
-/// validated only: this SDK does not implement client admission, never sends
-/// `CirclePost-Admission-Token` and never calls `POST /v1/admission/tokens`. A
-/// provider that requires admission rejects this SDK's provision (and, with
-/// `required == ["provision","activation"]`, its activation) with
-/// `403 circlepost.admission_required`.
+/// Optional client-admission advertisement (CP-CA-001 §2), part of the pinned
+/// offer (CSDK-CA-001 CA-1). Tokens are obtained and spent by
+/// `CircleFormation.AdmissionWallet`.
 public struct ClientAdmissionCapability: Sendable, Equatable {
     public struct IssuerKey: Sendable, Equatable {
         /// Raw 32-octet SHA-256 of the DER SubjectPublicKeyInfo.
@@ -99,7 +96,7 @@ public struct ClientAdmissionCapability: Sendable, Equatable {
     /// Whether the provider requires an admission token for activation too.
     public var requiredForActivation: Bool { required.contains("activation") }
 
-    init(json: JSONValue) throws {
+    public init(json: JSONValue) throws {
         let r = try WireReader(json, "Capabilities.clientAdmission", allowed: [
             "profile", "required", "attesters", "tokenType", "issuerKeys", "issuance", "newCirclesPerHour",
         ])

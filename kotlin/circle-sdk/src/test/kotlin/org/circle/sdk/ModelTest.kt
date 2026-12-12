@@ -68,7 +68,7 @@ class CapabilitiesTest {
         "attesters" to listOf("apple-app-attest", "enrollment-token"),
         "tokenType" to 2,
         "issuerKeys" to listOf(
-            mapOf("tokenKeyID" to "A".repeat(43), "publicKey" to "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA", "notAfter" to 1_767_225_600L),
+            mapOf("tokenKeyID" to "eMWVLdQyS0-qVYtsosq0XRDp9yktmuRixOt-6Rp8t6s", "publicKey" to "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA", "notAfter" to 1_767_225_600L),
         ),
         "issuance" to mapOf("maxTokensPerRequest" to 8, "tokensPerCredentialPerDay" to 20, "requestsPerMinute" to 600),
         "newCirclesPerHour" to 1000,
@@ -81,7 +81,7 @@ class CapabilitiesTest {
         it["clientAdmission"] = a
     }
 
-    /** CP-CA-001 §2: parsed and validated, then ignored; required and attesters are part of the pinned offer. */
+    /** CP-CA-001 §2: parsed and validated; required and attesters are part of the pinned offer. */
     @Test
     @Suppress("UNCHECKED_CAST")
     fun clientAdmission() {
@@ -95,7 +95,7 @@ class CapabilitiesTest {
         assertEquals(setOf("apple-app-attest", "enrollment-token"), caps.pinnedOffer.admissionAttesters)
         assertDoesNotThrow { Capabilities.fromJson(withAdmission { it["required"] = listOf("provision", "activation") }) }
 
-        val key2 = mapOf("tokenKeyID" to "B".repeat(42) + "A", "publicKey" to "AQAB", "notAfter" to 1_767_225_599L)
+        val key2 = mapOf("tokenKeyID" to "hfkN_qHYAn4UY-XKlxolARCiDfARnSBKdCILxjUW0Vs", "publicKey" to "AQAB", "notAfter" to 1_767_225_599L)
         val cases: List<Pair<String, (MutableMap<String, Any?>) -> Unit>> = listOf(
             "profile" to { it["profile"] = "cda-client-admission-v2" },
             "required order" to { it["required"] = listOf("activation", "provision") },
@@ -106,6 +106,7 @@ class CapabilitiesTest {
             "token type" to { it["tokenType"] = 1 },
             "no issuer key" to { it["issuerKeys"] = emptyList<Any>() },
             "issuer keys unordered" to { it["issuerKeys"] = (it["issuerKeys"] as List<Any?>) + key2 },
+            "issuer key id not SHA-256 of the key" to { it["issuerKeys"] = listOf(mapOf("tokenKeyID" to "A".repeat(43), "publicKey" to "AQAB", "notAfter" to 1)) },
             "issuer key id" to { it["issuerKeys"] = listOf(mapOf("tokenKeyID" to "A", "publicKey" to "AQAB", "notAfter" to 1)) },
             "issuer key padding" to { it["issuerKeys"] = listOf(mapOf("tokenKeyID" to "A".repeat(43), "publicKey" to "AQAB=", "notAfter" to 1)) },
             "issuance zero" to { it["issuance"] = mapOf("maxTokensPerRequest" to 0, "tokensPerCredentialPerDay" to 20, "requestsPerMinute" to 600) },

@@ -16,12 +16,13 @@ final class WireContractTests: XCTestCase {
             .registerPushSubscription(c, subscriptionID: k, body: Data("{}".utf8)), .unregisterPushSubscription(c, subscriptionID: k),
             .registerAuthorizationKeyRotation(c, memberID: m, newKeyID: k, body: Data("{}".utf8)),
             .confirmAuthorizationKeyRotation(c, memberID: m, newKeyID: k), .abortCircleFormation(f, body: Data("{}".utf8)),
+            .issueAdmissionTokens(body: Data("{}".utf8)),
         ]
     }()
 
-    /// Operations of the wire contract this SDK does not implement: the
-    /// optional CP-CA-001 token issuance (client admission is out of scope).
-    static let unimplemented: Set<String> = ["issueAdmissionTokens"]
+    /// Operations of the wire contract this SDK does not implement: none.
+    /// CP-CA-001 token issuance is `issueAdmissionTokens`.
+    static let unimplemented: Set<String> = []
 
     /// The generated table equals the draft.23 wire-contract.json fixture exactly.
     func testGeneratedTableMatchesFixture() throws {

@@ -71,12 +71,14 @@ public sealed class FormationProviderException(message: String) : Exception(mess
  * applied.
  *
  * @param maxWait longest single wait the run performs before returning [FormationProviderRun.Deferred].
+ * @param admission CP-CA-001 tokens for provision (and activation, if required); `null` without client admission.
  */
 public class FormationProviderDriver(
     public val engine: CircleMls,
     public val client: CirclePostClient,
     public val credential: MemberCredential,
     public val maxWait: ULong = 60uL,
+    public val admission: AdmissionWallet? = null,
     private val clock: () -> ULong = { (System.currentTimeMillis() / 1000).toULong() },
     private val sleep: suspend (ULong) -> Unit = { seconds -> delay(seconds.toLong() * 1000) },
 ) {
@@ -129,11 +131,49 @@ public class FormationProviderDriver(
         if (request.memberId != credential.memberId.text || request.keyId != credential.key.keyId.text) {
             throw FormationProviderException.CredentialMismatch()
         }
+        val wallet = admission
+        val binding: AdmissionBinding? = when {
+            wallet == null -> null
+            request.operation == ProviderOperation.PROVISION -> AdmissionBinding.Provision(request.formationId)
+            request.operation == ProviderOperation.ACTIVATE && wallet.requiredForActivation ->
+                AdmissionBinding.Activation(request.formationId, request.memberId)
+            else -> null
+        }
+        // CSDK-CA-001 CA-6/7: the token stays bound to this request across
+        // retries. Without one the request is not sent (the core already
+        // counts it as possibly exposed); the exception reaches the app.
+        var token = if (binding != null) wallet!!.token(binding) else null
+        var retried = false
+        while (true) {
+            val outcome = exchange(request, formationId, token)
+            if (binding == null || wallet == null) return outcome
+            if (outcome is ProviderOutcome.Status && outcome.httpStatus.toInt() in 200..299) {
+                if (token != null) wallet.release(binding)
+            } else if (outcome is ProviderOutcome.Problem && outcome.httpStatus.toInt() == 403 &&
+                outcome.code == "circlepost.admission_required" && token != null
+            ) {
+                // CA-8: a definite refusal, so nothing was reserved: discard
+                // the token and try once with a fresh one. The second 403
+                // goes to the core, which pauses (admissionRejected).
+                wallet.discard(binding)
+                if (!retried) {
+                    retried = true
+                    token = wallet.token(binding)
+                    continue
+                }
+            }
+            // Otherwise not reserved (definite problem) or unknown: the same
+            // token goes with every retry of this request.
+            return outcome
+        }
+    }
+
+    private suspend fun exchange(request: ProviderRequest, formationId: FormationId, token: String?): ProviderOutcome {
         val body = Octets(request.body)
         return try {
             val result: CircleStatusResult = when (request.operation) {
-                ProviderOperation.PROVISION -> client.provisionCircle(formationId, body, credential)
-                ProviderOperation.ACTIVATE -> client.confirmActivation(formationId, body, credential)
+                ProviderOperation.PROVISION -> client.provisionCircle(formationId, body, credential, token)
+                ProviderOperation.ACTIVATE -> client.confirmActivation(formationId, body, credential, token)
                 ProviderOperation.ABORT -> client.abortFormation(formationId, body, credential)
             }
             ProviderOutcome.Status(result.httpStatus.toUShort(), status(result.status))

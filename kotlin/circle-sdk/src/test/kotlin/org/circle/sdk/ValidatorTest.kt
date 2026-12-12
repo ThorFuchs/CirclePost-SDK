@@ -165,6 +165,7 @@ class WireContractTest {
             CirclePostOperation.RegisterPushSubscription(c, k, empty), CirclePostOperation.UnregisterPushSubscription(c, k),
             CirclePostOperation.RegisterAuthorizationKeyRotation(c, m, k, empty),
             CirclePostOperation.ConfirmAuthorizationKeyRotation(c, m, k), CirclePostOperation.AbortCircleFormation(f, empty),
+            CirclePostOperation.IssueAdmissionTokens(empty),
         )
     }
 
@@ -202,7 +203,7 @@ class WireContractTest {
     @Test
     fun operationsMapToContract() {
         // Client admission token issuance is not implemented (CP-CA-001 is optional).
-        assertEquals(WireContract.operations.keys - "issueAdmissionTokens", allOperations.map { it.operationId }.toSet())
+        assertEquals(WireContract.operations.keys, allOperations.map { it.operationId }.toSet())
         for (op in allOperations) {
             assertEquals(op.contract.method, op.method, op.operationId)
             assertEquals(op.contract.requestMedia, op.content.mediaType, op.operationId)
@@ -223,7 +224,7 @@ class WireContractTest {
         for (op in allOperations) {
             val formation = op is CirclePostOperation.ProvisionCircle || op is CirclePostOperation.ConfirmCircleActivation ||
                 op is CirclePostOperation.AbortCircleFormation
-            if (op != CirclePostOperation.GetCapabilities) {
+            if (op != CirclePostOperation.GetCapabilities && op !is CirclePostOperation.IssueAdmissionTokens) {
                 assertEquals(formation, op.contract.path.startsWith("/v1/formations/{formationID}"), op.operationId)
                 assertEquals(!formation, op.contract.path.startsWith("/v1/circles/{circleID}"), op.operationId)
             }

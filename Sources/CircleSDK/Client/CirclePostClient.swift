@@ -61,11 +61,17 @@ public struct CirclePostClient: Sendable {
     public func prepare(_ operation: CirclePostOperation, as credential: MemberCredential?) throws -> SignedRequest {
         try Self.checkRequestBounds(operation)
         if !operation.isProtected {
+            var headers: [(name: String, value: String)] = [("Cache-Control", "no-store, no-cache")]
+            var body: Data?
+            if case let .json(json) = operation.content {
+                headers.append(("Content-Type", "application/json"))
+                body = json
+            }
             return SignedRequest(
                 method: operation.method,
                 targetURI: try operation.target().uri(at: origin),
-                headers: [("Cache-Control", "no-store, no-cache")],
-                body: nil,
+                headers: headers,
+                body: body,
                 signatureBase: ""
             )
         }
@@ -77,10 +83,27 @@ public struct CirclePostClient: Sendable {
     }
 
     /// Sends one operation and returns the contract-validated response.
-    public func exchange(_ operation: CirclePostOperation, as credential: MemberCredential?) async throws -> ValidatedResponse {
-        let request: SignedRequest
+    /// `admissionToken` is a CP-CA-001 token for a provision or activation:
+    /// sent as `CirclePost-Admission-Token`, outside the signature (CP-CA-001 §3).
+    public func exchange(
+        _ operation: CirclePostOperation, as credential: MemberCredential?, admissionToken: String? = nil
+    ) async throws -> ValidatedResponse {
+        var request: SignedRequest
         do {
             request = try prepare(operation, as: credential)
+            if let admissionToken {
+                switch operation {
+                case .provisionCircle, .confirmCircleActivation: break
+                default: throw CirclePostError.invalidRequest("\(operation.operationID) carries no admission token")
+                }
+                guard admissionToken.utf8.count == 472, Base64URL.decodeCanonical(admissionToken, length: 354)?.prefix(2) == Data([0, 2]) else {
+                    throw CirclePostError.invalidRequest("not a type 2 admission token")
+                }
+                request = SignedRequest(
+                    method: request.method, targetURI: request.targetURI,
+                    headers: request.headers + [("CirclePost-Admission-Token", admissionToken)],
+                    body: request.body, signatureBase: request.signatureBase)
+            }
         } catch let error as CirclePostError {
             throw error
         } catch {
@@ -134,17 +157,20 @@ public struct CirclePostClient: Sendable {
     /// (once the caller has pinned one for this formation), a different
     /// CircleID is a sticky conflict (`CirclePostError.circleIDConflict`).
     public func provisionCircle(
-        _ formationID: FormationID, body: Data, as credential: MemberCredential, pinnedCircleID: CircleID? = nil
+        _ formationID: FormationID, body: Data, as credential: MemberCredential, pinnedCircleID: CircleID? = nil,
+        admissionToken: String? = nil
     ) async throws -> CircleStatusResult {
-        try await circleStatus(.provisionCircle(formationID, body: body), formationID, pinnedCircleID, credential)
+        try await circleStatus(.provisionCircle(formationID, body: body), formationID, pinnedCircleID, credential, admissionToken)
     }
 
     /// `POST /v1/formations/{formationID}/activation`. Every activation
     /// response carries the Provider-assigned CircleID (CP-0001 §4.3).
     public func confirmActivation(
-        _ formationID: FormationID, body: Data, as credential: MemberCredential, pinnedCircleID: CircleID? = nil
+        _ formationID: FormationID, body: Data, as credential: MemberCredential, pinnedCircleID: CircleID? = nil,
+        admissionToken: String? = nil
     ) async throws -> CircleStatusResult {
-        let result = try await circleStatus(.confirmCircleActivation(formationID, body: body), formationID, pinnedCircleID, credential)
+        let result = try await circleStatus(
+            .confirmCircleActivation(formationID, body: body), formationID, pinnedCircleID, credential, admissionToken)
         if result.httpStatus == 202, result.status.state != .pending {
             throw CirclePostError.inconsistentResponse("202 for a Circle that is not pending")
         }
@@ -159,15 +185,24 @@ public struct CirclePostClient: Sendable {
     }
 
     private func circleStatus(
-        _ op: CirclePostOperation, _ formationID: FormationID, _ pinnedCircleID: CircleID?, _ credential: MemberCredential
+        _ op: CirclePostOperation, _ formationID: FormationID, _ pinnedCircleID: CircleID?, _ credential: MemberCredential,
+        _ admissionToken: String? = nil
     ) async throws -> CircleStatusResult {
-        let response = try await exchange(op, as: credential)
+        let response = try await exchange(op, as: credential, admissionToken: admissionToken)
         let status = try decode(CircleStatus.self, response, op)
         guard status.formationID == formationID else { throw CirclePostError.inconsistentResponse("CircleStatus for another formation") }
         if let pinnedCircleID, status.circleID != pinnedCircleID {
             throw CirclePostError.circleIDConflict(pinned: pinnedCircleID, received: status.circleID)
         }
         return CircleStatusResult(status: status, httpStatus: response.status)
+    }
+
+    /// `POST /v1/admission/tokens` (CP-CA-001 §4): `body` is the canonical
+    /// issuance request. The response is checked against the request's key
+    /// ID and message count by the caller's token core.
+    public func issueAdmissionTokens(body: Data) async throws -> AdmissionTokenResponse {
+        let op = CirclePostOperation.issueAdmissionTokens(body: body)
+        return try decode(AdmissionTokenResponse.self, try await exchange(op, as: nil), op)
     }
 
     /// Reads the log head. With `pinnedOffer`, the head's retention must equal

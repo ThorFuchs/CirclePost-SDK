@@ -66,7 +66,10 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
         ),
         .testTarget(
             name: "CircleFormationTests",
-            dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")],
+            dependencies: [
+                "CircleCore", "CircleFormation", "CircleMLS", "CircleSDK",
+                .product(name: "Crypto", package: "swift-crypto"), .product(name: "_CryptoExtras", package: "swift-crypto"),
+            ],
             path: "rust/circle-mls/swift-smoke/Tests/CircleFormationTests"
         ),
         .testTarget(

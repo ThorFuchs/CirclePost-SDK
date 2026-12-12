@@ -255,3 +255,23 @@ public struct Problem: CirclePostWireObject, Sendable, Equatable, Error {
 
     public var isCursorExpired: Bool { code == "circlepost.cursor_expired" }
 }
+
+/// CP-CA-001 §4.2 issuance response: one blind signature (256 octets) per
+/// blinded message, in request order.
+public struct AdmissionTokenResponse: CirclePostWireObject, Sendable, Equatable {
+    public let tokenKeyID: Data
+    public let blindSignatures: [Data]
+
+    public init(json: JSONValue) throws {
+        let r = try WireReader(json, "AdmissionTokenResponse", allowed: ["tokenKeyID", "blindSignatures"])
+        guard let id = Base64URL.decodeCanonical(try r.string("tokenKeyID"), length: 32) else { throw r.fail("tokenKeyID") }
+        tokenKeyID = id
+        guard case let .array(items)? = r.members["blindSignatures"], (1...64).contains(items.count) else {
+            throw r.fail("blindSignatures")
+        }
+        blindSignatures = try items.map { item in
+            guard case let .string(s) = item, let b = Base64URL.decodeCanonical(s, length: 256) else { throw r.fail("blindSignatures") }
+            return b
+        }
+    }
+}

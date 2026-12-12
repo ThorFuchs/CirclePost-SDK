@@ -69,12 +69,16 @@ The SDK computes `requestDigest` (CP-CA-001 §4.1) and the attester only produce
 - **CA-15:** A 401 or 403 without the CirclePost challenge (`WWW-Authenticate: CirclePost-Signature realm="circlepost-v1"`) or without a CirclePost Problem body is reported as `envelopeRejected`. It is never interpreted as a CirclePost result and never triggers CirclePost retry logic.
 - **CA-16:** Envelope credentials are kept per local profile, like every other secret (CSDK-LP-001).
 
-## 6. Not claimed
+## 6. Implementation status
 
-No implementation exists yet. Planned in S14b:
-- Rust token core with RFC 9474 vectors;
-- Swift and Kotlin attesters;
-- issuance and redemption in the Swift development provider and in the CirclePost Node harness;
-- interop on Linux with enrollment tokens;
-- App Attest on a physical iPhone;
-- Key Attestation on an Android device or emulator, with the emulator's limits recorded.
+Implemented on Linux, recorded in [SDK-D15](../decisions/SDK-D15-client-admission.md) (PROPOSED). This changes nothing in the text above.
+- Rust token core with the RFC 9474 and RFC 9578 vectors.
+- Swift and Kotlin `AdmissionWallet`, `EnrollmentTokenAttester` and the driver rules CA-5 to CA-8 (CA-2, CA-3, CA-11, CA-12).
+- Issuance and redemption in CirclePost-Server and in the Node harness of CirclePost-Cloudflare (provision only there).
+- Interop on Linux with enrollment tokens.
+
+Not claimed (open in S14b):
+- App Attest on a physical iPhone (CA-9).
+- Key Attestation on an Android device or emulator, with the emulator's limits recorded (CA-10).
+- Envelope credentials (CA-13 to CA-16).
+- The `admissionUnavailable` report in apps (CircleChatKit does not pass a wallet yet).

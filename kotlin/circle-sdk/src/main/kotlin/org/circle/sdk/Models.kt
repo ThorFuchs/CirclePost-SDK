@@ -331,11 +331,8 @@ public data class CapabilityLimits(
 public data class PushCapability(val platforms: Set<String>, val modes: Set<String>)
 
 /**
- * Optional client admission advertisement (CP-CA-001 §2), validated and
- * otherwise ignored: this SDK does not obtain admission tokens and never sends
- * `CirclePost-Admission-Token`. A provider that requires admission therefore refuses
- * this SDK's first provision (and, with `activation` in [required], its first
- * activation) with `403 circlepost.admission_required`.
+ * Optional client admission advertisement (CP-CA-001 §2). Tokens are obtained
+ * and spent by `org.circle.core.AdmissionWallet` (CSDK-CA-001, PROPOSED).
  */
 public data class ClientAdmissionCapability(
     /** Exactly `["provision"]` or `["provision","activation"]`. */
@@ -354,7 +351,13 @@ public data class ClientAdmissionCapability(
         /** Unpadded base64url DER SubjectPublicKeyInfo, as advertised. */
         val publicKey: String,
         val notAfter: Long,
-    )
+    ) {
+        /** The DER SubjectPublicKeyInfo (RSASSA-PSS 2048), not interpreted here. */
+        val publicKeyDer: Octets get() = Base64Url.decodeCanonical(publicKey)!!
+    }
+
+    /** Whether the provider wants a token for each Member's activation too. */
+    val requiredForActivation: Boolean get() = "activation" in required
 
     public companion object {
         public const val PROFILE: String = "circlepost-client-admission-v1"
@@ -363,7 +366,7 @@ public data class ClientAdmissionCapability(
         private val attesterNames = setOf("apple-app-attest", "android-key-attestation", "enrollment-token")
         private val publicKeyPattern = Regex("[A-Za-z0-9_-]{1,1024}")
 
-        internal fun fromJson(json: JsonValue): ClientAdmissionCapability {
+        public fun fromJson(json: JsonValue): ClientAdmissionCapability {
             val r = WireReader(
                 json, "Capabilities.clientAdmission",
                 setOf("profile", "required", "attesters", "tokenType", "issuerKeys", "issuance", "newCirclesPerHour"),
@@ -385,6 +388,9 @@ public data class ClientAdmissionCapability(
                 val id = Base64Url.decodeCanonical(k.string("tokenKeyID"), 32) ?: throw k.fail("tokenKeyID")
                 val publicKey = k.string("publicKey")
                 if (!publicKeyPattern.matches(publicKey)) throw k.fail("publicKey")
+                val der = Base64Url.decodeCanonical(publicKey) ?: throw k.fail("publicKey")
+                // tokenKeyID = SHA-256(DER SPKI) (CP-CA-001 §2, RFC 9578 §6.5).
+                if (der.isEmpty() || der.sha256() != id) throw k.fail("tokenKeyID")
                 IssuerKey(id, publicKey, k.integer("notAfter", MAX_UNIX_SECOND))
             }
             // Ordered by notAfter; distinct key identifiers.
@@ -400,6 +406,22 @@ public data class ClientAdmissionCapability(
                 positive(issuance, "maxTokensPerRequest"), positive(issuance, "tokensPerCredentialPerDay"),
                 positive(issuance, "requestsPerMinute"), positive(r, "newCirclesPerHour"),
             )
+        }
+    }
+}
+
+/** `POST /v1/admission/tokens` success (CP-CA-001 §4). */
+public data class AdmissionTokenResponse(val tokenKeyId: Octets, val blindSignatures: List<Octets>) {
+    public companion object {
+        public fun fromJson(json: JsonValue): AdmissionTokenResponse {
+            val r = WireReader(json, "AdmissionTokenResponse", setOf("tokenKeyID", "blindSignatures"))
+            val id = Base64Url.decodeCanonical(r.string("tokenKeyID"), 32) ?: throw r.fail("tokenKeyID")
+            val items = (r.members["blindSignatures"] as? JsonValue.Arr)?.items
+            if (items == null || items.size !in 1..64) throw r.fail("blindSignatures")
+            return AdmissionTokenResponse(id, items.map { item ->
+                Base64Url.decodeCanonical((item as? JsonValue.Str)?.value ?: throw r.fail("blindSignatures"), 256)
+                    ?: throw r.fail("blindSignatures")
+            })
         }
     }
 }

@@ -22,6 +22,10 @@ public struct DeliveryOrigin: Hashable, Sendable, CustomStringConvertible {
     }
 
     public var description: String { text }
+
+    /// `host[:port]`, the origin without its scheme: the Privacy Pass
+    /// issuer and origin name of CP-CA-001 §3.
+    public var authority: String { String(text.dropFirst("https://".count)) }
 }
 
 /// An origin-form request target in the canonical CirclePost grammar (CP-AP-001 §13):

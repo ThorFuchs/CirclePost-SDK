@@ -51,7 +51,7 @@ val interopTest by tasks.registering(Test::class) {
     classpath = sourceSets.test.get().runtimeClasspath
     useJUnitPlatform { includeTags("interop") }
     systemProperty("jna.library.path", circleMlsLibDir)
-    for (name in listOf("CIRCLEPOST_S04_PORT", "CIRCLEPOST_S04_ORIGIN", "CIRCLEPOST_S04_CONTROL")) {
+    for (name in listOf("CIRCLEPOST_S04_PORT", "CIRCLEPOST_S04_ORIGIN", "CIRCLEPOST_S04_CONTROL", "CIRCLEPOST_S04_ENROLLMENT")) {
         providers.environmentVariable(name).orNull?.let { environment(name, it) }
     }
     outputs.upToDateWhen { false }
