@@ -123,14 +123,14 @@ final class ChatStoreContractTests: XCTestCase {
         let dir = try temporaryDirectory()
         let path = dir.appendingPathComponent("chat.sqlite").path
         let old = try await SQLiteDatabase.open(SQLiteConfiguration(path: path), migrations: Array(SQLiteChatStore.migrations.prefix(2)))
-        let before = CircleRecord(formationID: "F0", circleID: "C0", memberID: "M0", creator: true, providerOrigin: "https://p.example",
+        let before = CircleRecord(formationID: "F0", circleID: "C0", memberID: "M0", creator: true, deliveryOrigin: "https://p.example",
                                   labels: ["M0": "Anna"], createdAt: 1_600_000_000)
         try await SQLiteChatStore(database: old).save(before)
         await old.close()
         let store = try await SQLiteChatStore.open(path: path)
         let kept = try await store.record(formationID: "F0")
         XCTAssertEqual(kept, before)
-        let fresh = CircleRecord(formationID: "F1", memberID: "M1", creator: false, providerOrigin: "https://p.example",
+        let fresh = CircleRecord(formationID: "F1", memberID: "M1", creator: false, deliveryOrigin: "https://p.example",
                                  labels: [:], createdAt: 1_600_000_100)
         try await store.save(fresh)
         let reread = try await store.record(formationID: "F1")
@@ -162,12 +162,12 @@ final class ChatStoreContractTests: XCTestCase {
     ) async throws {
         var store = try await open()
         // Before the provider assigned a CircleID (draft.22, E04) the record has none.
-        var record = CircleRecord(formationID: "F1", memberID: "M1", creator: true, providerOrigin: "https://p.example",
+        var record = CircleRecord(formationID: "F1", memberID: "M1", creator: true, deliveryOrigin: "https://p.example",
                                   labels: ["M1": "Anna", "M2": "Bän"], createdAt: 1_700_000_000)
         try await store.save(record)
         let unpinned = try await store.record(formationID: "F1")
         XCTAssertNil(unpinned?.circleID)
-        try await store.save(CircleRecord(formationID: "F2", circleID: "C2", memberID: "M9", creator: false, providerOrigin: "",
+        try await store.save(CircleRecord(formationID: "F2", circleID: "C2", memberID: "M9", creator: false, deliveryOrigin: "",
                                           labels: [:], createdAt: 1_700_000_100))
         record.circleID = "C1"  // pinned
         record.activated = true

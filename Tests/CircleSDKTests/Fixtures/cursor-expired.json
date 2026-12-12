@@ -1,8 +1,8 @@
 {
-  "type": "https://cda.example/problems/cursor-expired",
+  "type": "https://circlepost.example/problems/cursor-expired",
   "title": "Requested Circle log history is no longer retained",
   "status": 410,
-  "code": "cda.cursor_expired",
+  "code": "circlepost.cursor_expired",
   "requestID": "req-example",
   "requestedCursor": "12",
   "retentionFloor": "21",

@@ -1,4 +1,4 @@
-// CDA HTTP layer: wire encoding, RFC 9421 signing, contract validation and the
+// CirclePost HTTP layer: wire encoding, RFC 9421 signing, contract validation and the
 // typed client. Pure JVM (no native code), usable on Android.
 plugins {
     kotlin("jvm")

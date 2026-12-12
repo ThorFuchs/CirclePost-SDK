@@ -2,7 +2,7 @@ import Foundation
 @testable import CircleSDK
 
 /// Records sent requests and answers from a queue of canned results.
-final class MockTransport: CDATransport, @unchecked Sendable {
+final class MockTransport: CirclePostTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var queue: [Result<HTTPResponse, TransportError>]
     private var sentRequests: [(SignedRequest, Int)] = []
@@ -23,7 +23,7 @@ final class MockTransport: CDATransport, @unchecked Sendable {
 }
 
 extension HTTPResponse {
-    /// A CDA-conforming JSON response with Cache-Control: no-store.
+    /// A CirclePost-conforming JSON response with Cache-Control: no-store.
     static func json(_ status: Int, _ body: Data, media: String = "application/json", extra: [String: String] = [:]) -> HTTPResponse {
         var headers = ["Cache-Control": "no-store", "Content-Type": media]
         headers.merge(extra) { _, new in new }

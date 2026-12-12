@@ -36,18 +36,18 @@ public actor ChatDevice {
     public let hub: FormationHub
     public let store: any ChatStore
     public let keys: any AuthorizationKeyStore
-    private let makeClient: @Sendable (String) throws -> CDAClient
+    private let makeClient: @Sendable (String) throws -> CirclePostClient
     private let clock: @Sendable () -> UInt64
     private var chats: [String: CircleChat] = [:]
 
     /// Opens the engine in `directory/engine` and uses `store` for the app's
     /// records and messages; without one, the JSON ChatArchive in
-    /// `directory/chat`. `makeClient` builds the CDA client for a Circle's
+    /// `directory/chat`. `makeClient` builds the CirclePost client for a Circle's
     /// provider origin (the app decides the transport, e.g. loopback in
     /// development).
     public init(
         directory: URL, keys: any AuthorizationKeyStore, store: (any ChatStore)? = nil,
-        makeClient: @escaping @Sendable (String) throws -> CDAClient,
+        makeClient: @escaping @Sendable (String) throws -> CirclePostClient,
         clock: @escaping @Sendable () -> UInt64 = { UInt64(Date().timeIntervalSince1970) }
     ) throws {
         engine = try CircleStorage.openEngine(in: directory.appendingPathComponent("engine"))
@@ -68,12 +68,12 @@ public actor ChatDevice {
     // MARK: Formation
 
     /// The creator starts a Circle for the intended roster.
-    public func createCircle(ownLabel: String, otherLabels: [String], providerOrigin: String) async throws -> CircleRecord {
+    public func createCircle(ownLabel: String, otherLabels: [String], deliveryOrigin: String) async throws -> CircleRecord {
         let key = CircleSDK.AuthorizationKey.generate()
-        let status = try await hub.create(providerOrigin: providerOrigin, ownLabel: ownLabel, otherLabels: otherLabels, key: key)
+        let status = try await hub.create(deliveryOrigin: deliveryOrigin, ownLabel: ownLabel, otherLabels: otherLabels, key: key)
         try keys.save(key, formationID: try FormationID(status.formationId), slot: .active)
         var record = CircleRecord(formationID: status.formationId, circleID: status.circleId, memberID: status.memberId,
-                                  creator: true, providerOrigin: providerOrigin, labels: [:], createdAt: clock())
+                                  creator: true, deliveryOrigin: deliveryOrigin, labels: [:], createdAt: clock())
         record.labels = Self.labels(status)
         try await store.save(record)
         return record
@@ -85,7 +85,7 @@ public actor ChatDevice {
         let scan = try await hub.scanInvitation(qrText: qrText, key: key)
         try keys.save(key, formationID: try FormationID(scan.status.formationId), slot: .active)
         let record = CircleRecord(formationID: scan.status.formationId, circleID: scan.status.circleId, memberID: scan.status.memberId,
-                                  creator: false, providerOrigin: scan.status.providerOrigin ?? "", labels: Self.labels(scan.status),
+                                  creator: false, deliveryOrigin: scan.status.deliveryOrigin ?? "", labels: Self.labels(scan.status),
                                   createdAt: clock())
         try await store.save(record)
         return (record, scan.responseQr)
@@ -98,7 +98,7 @@ public actor ChatDevice {
             let before = record
             let labels = Self.labels(status)
             if !labels.isEmpty { record.labels = labels }
-            if let origin = status.providerOrigin, !origin.isEmpty { record.providerOrigin = origin }
+            if let origin = status.deliveryOrigin, !origin.isEmpty { record.deliveryOrigin = origin }
             // The core's pin is authoritative and never changes once set.
             if let circleID = status.circleId { record.circleID = circleID }
             record.stopped = status.stopped
@@ -114,7 +114,7 @@ public actor ChatDevice {
         _ = try await status(formationID)
     }
 
-    /// Runs the core's provider requests once (CDA-FP-001 §6), waiting at most
+    /// Runs the core's provider requests once (CP-FP-001 §6), waiting at most
     /// `maxWait` seconds for a scheduled request.
     public func activate(_ formationID: String, maxWait: UInt64 = 10) async throws -> ActivationProgress {
         guard let record = try await store.record(formationID: formationID) else { throw ChatDeviceError.unknownFormation(formationID) }
@@ -122,7 +122,7 @@ public actor ChatDevice {
         if current.stage == .activated { return .activated }
         if let stopped = current.stopped { return .stopped(stopped) }
         guard current.stage == .readinessComplete else { return .waiting(reason: "readiness", notBefore: nil) }
-        let driver = FormationProviderDriver(engine: engine, client: try makeClient(record.providerOrigin),
+        let driver = FormationProviderDriver(engine: engine, client: try makeClient(record.deliveryOrigin),
                                              credential: try credential(record), maxWait: maxWait, clock: clock)
         let run = try await driver.run(formationID: formationID)
         let after = try await status(formationID)
@@ -159,7 +159,7 @@ public actor ChatDevice {
         if let chat = chats[formationID] { return chat }
         guard let record = try await store.record(formationID: formationID), record.activated, let circleID = record.circleID
         else { throw ChatDeviceError.unknownFormation(formationID) }
-        let member = CircleMember(engine: engine, client: try makeClient(record.providerOrigin), memberID: try MemberID(record.memberID),
+        let member = CircleMember(engine: engine, client: try makeClient(record.deliveryOrigin), memberID: try MemberID(record.memberID),
                                   formationID: try FormationID(record.formationID), circleID: try CircleID(circleID),
                                   keys: keys, clock: clock)
         if let chat = chats[formationID] { return chat }  // another call finished first

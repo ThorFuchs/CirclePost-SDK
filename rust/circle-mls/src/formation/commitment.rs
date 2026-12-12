@@ -1,4 +1,4 @@
-//! Domain-separated commitments (CDA-FP-001 §4.2):
+//! Domain-separated commitments (CP-FP-001 §4.2):
 //! H(label, object) = BASE64URL(SHA-256(ASCII(label) || 0x00 || JCS_UTF8(object))).
 
 use serde_json::Value;
@@ -8,21 +8,21 @@ use super::jcs::canonical;
 use crate::error::{CircleMlsError, Result};
 use crate::profile::encode_b64url;
 
-pub const INTENDED_MANIFEST: &str = "CIR/async/1/intended-manifest";
-pub const INVITATION: &str = "CIR/async/1/invitation";
-pub const ACCEPTANCE: &str = "CIR/async/1/acceptance";
-pub const BOUND_ROSTER: &str = "CIR/async/1/bound-roster";
-pub const FINALIZATION_START: &str = "CIR/async/1/finalization-start";
-pub const OFFER: &str = "CIR/async/1/offer";
-pub const ROUTING_ROSTER: &str = "CDA/1/routing-roster";
-pub const FORMATION_CONTEXT: &str = "CIR/async/1/formation-context";
-pub const ROSTER_COMMITMENT: &str = "CDA/1/roster-commitment";
-pub const QR_INIT: &str = "CIR/async/1/qr-init";
-pub const PAIR_CREDENTIALS: &str = "CIR/async/1/pair-credentials";
-pub const PAIR_QR: &str = "CIR/async/1/pair-qr";
-pub const TRANSFER: &str = "CIR/async/1/transfer";
-pub const PAIR_TRANSCRIPT: &str = "CIR/async/1/pair-transcript";
-pub const HPKE_INFO: &str = "CIR/async/1/hpke-info";
+pub const INTENDED_MANIFEST: &str = "CirclePost/formation/1/intended-manifest";
+pub const INVITATION: &str = "CirclePost/formation/1/invitation";
+pub const ACCEPTANCE: &str = "CirclePost/formation/1/acceptance";
+pub const BOUND_ROSTER: &str = "CirclePost/formation/1/bound-roster";
+pub const FINALIZATION_START: &str = "CirclePost/formation/1/finalization-start";
+pub const OFFER: &str = "CirclePost/formation/1/offer";
+pub const ROUTING_ROSTER: &str = "CirclePost/1/routing-roster";
+pub const FORMATION_CONTEXT: &str = "CirclePost/formation/1/formation-context";
+pub const ROSTER_COMMITMENT: &str = "CirclePost/1/roster-commitment";
+pub const QR_INIT: &str = "CirclePost/formation/1/qr-init";
+pub const PAIR_CREDENTIALS: &str = "CirclePost/formation/1/pair-credentials";
+pub const PAIR_QR: &str = "CirclePost/formation/1/pair-qr";
+pub const TRANSFER: &str = "CirclePost/formation/1/transfer";
+pub const PAIR_TRANSCRIPT: &str = "CirclePost/formation/1/pair-transcript";
+pub const HPKE_INFO: &str = "CirclePost/formation/1/hpke-info";
 
 /// The six signed F02A record types plus the transfer wrapper (§2.2, §5.1).
 pub const SIGNED_TYPES: [&str; 7] = ["invite", "accept", "attest", "start", "offer", "ready", "transfer"];
@@ -47,12 +47,12 @@ pub fn commit(label: &str, value: &Value) -> Result<String> {
 }
 
 /// The Ed25519 signing input of a signed record body:
-/// ASCII("CIR/async/1/sign/" + body.type) || 0x00 || JCS_UTF8(body).
+/// ASCII("CirclePost/formation/1/sign/" + body.type) || 0x00 || JCS_UTF8(body).
 pub fn signing_input(body: &Value) -> Result<Vec<u8>> {
     let kind = body
         .get("type")
         .and_then(Value::as_str)
         .filter(|t| SIGNED_TYPES.contains(t))
         .ok_or_else(|| CircleMlsError::InvalidInput("unknown signed record type".into()))?;
-    preimage(&format!("CIR/async/1/sign/{kind}"), body)
+    preimage(&format!("CirclePost/formation/1/sign/{kind}"), body)
 }

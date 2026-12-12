@@ -1,21 +1,21 @@
 package org.circle.sdk
 
 /**
- * The CDA edition this SDK implements: F1 with errata E01–E04 (E04:
+ * The CirclePost edition this SDK implements: F1 with errata E01–E04 (E04:
  * provider-assigned CircleIDs, formation routes under `/v1/formations`).
  * Discovery requires exact equality; there is no fallback.
  */
-public object CdaEdition {
-    public const val CURRENT: String = "0.1.0-draft.22"
-    public const val FORMATION_PROFILE: String = "cda-formation-async-v1"
+public object CirclePostEdition {
+    public const val CURRENT: String = "0.1.0-draft.23"
+    public const val FORMATION_PROFILE: String = "circlepost-formation-async-v1"
 }
 
 /** Strict response decoding: bounded duplicate-free JSON first (Appendix G), then exact schema mapping. */
-public object CdaResponse {
+public object CirclePostResponse {
     public fun <T> decode(decoder: (JsonValue) -> T, bytes: ByteArray): T = decoder(StrictJson.parse(bytes))
 }
 
-/** Maximum exact UTC Unix second representable in CDA (Appendix G). */
+/** Maximum exact UTC Unix second representable in CirclePost (Appendix G). */
 internal const val MAX_UNIX_SECOND: Long = 253_402_300_799
 
 public enum class CircleState(public val rawValue: String) {
@@ -28,13 +28,13 @@ internal class WireReader(json: JsonValue, val type: String, allowed: Set<String
     val members: Map<String, JsonValue>
 
     init {
-        val obj = json as? JsonValue.Obj ?: throw CdaEncodingException.InvalidJson("$type: not an object")
+        val obj = json as? JsonValue.Obj ?: throw CirclePostEncodingException.InvalidJson("$type: not an object")
         val unknown = obj.members.keys - allowed
-        if (unknown.isNotEmpty()) throw CdaEncodingException.InvalidJson("$type: unknown members ${unknown.sorted()}")
+        if (unknown.isNotEmpty()) throw CirclePostEncodingException.InvalidJson("$type: unknown members ${unknown.sorted()}")
         members = obj.members
     }
 
-    fun fail(key: String) = CdaEncodingException.InvalidJson("$type.$key")
+    fun fail(key: String) = CirclePostEncodingException.InvalidJson("$type.$key")
 
     fun has(key: String) = members.containsKey(key)
 
@@ -72,8 +72,8 @@ internal class WireReader(json: JsonValue, val type: String, allowed: Set<String
 }
 
 /**
- * RFC 3339 UTC timestamps in the exact 20-character CDA form
- * `YYYY-MM-DDTHH:MM:SSZ` (CDA-0001 G.1): proleptic Gregorian calendar, no
+ * RFC 3339 UTC timestamps in the exact 20-character CirclePost form
+ * `YYYY-MM-DDTHH:MM:SSZ` (CP-0001 G.1): proleptic Gregorian calendar, no
  * leap second, offsets, fractions or lowercase designators.
  */
 public object UtcTimestamp {
@@ -224,7 +224,7 @@ public data class LeaveReceipt(
     }
 }
 
-/** RFC 9457 problem details with CDA extension members. */
+/** RFC 9457 problem details with CirclePost extension members. */
 public data class Problem(
     val type: String,
     val title: String,
@@ -236,10 +236,10 @@ public data class Problem(
     val retentionFloor: ULong?,
     val head: ULong?,
 ) {
-    val isCursorExpired: Boolean get() = code == "cda.cursor_expired"
+    val isCursorExpired: Boolean get() = code == "circlepost.cursor_expired"
 
     public companion object {
-        private val codePattern = Regex("cda\\.[a-z][a-z0-9_]*")
+        private val codePattern = Regex("circlepost\\.[a-z][a-z0-9_]*")
         private val requestIdPattern = Regex("[A-Za-z0-9_-]{1,64}")
 
         private fun length(s: String) = s.codePointCount(0, s.length)
@@ -268,13 +268,13 @@ public data class Problem(
             val head = r.optionalDecimal("head")
             // Only cursor_expired carries the cursor fields, and then all three.
             val cursorFields = listOfNotNull(requestedCursor, retentionFloor, head).size
-            if (cursorFields != (if (code == "cda.cursor_expired") 3 else 0)) throw r.fail("cursor fields")
+            if (cursorFields != (if (code == "circlepost.cursor_expired") 3 else 0)) throw r.fail("cursor fields")
             return Problem(type, title, status.toInt(), code, detail, requestId, requestedCursor, retentionFloor, head)
         }
     }
 }
 
-/** The eleven fixed bounds and six configured values of a provider offer (CDA-RL-001 §1). */
+/** The eleven fixed bounds and six configured values of a provider offer (CP-RL-001 §1). */
 public data class CapabilityLimits(
     val maxRetainedMessages: Long,
     val maxRetainedPayloadBytes: Long,
@@ -327,15 +327,15 @@ public data class CapabilityLimits(
     }
 }
 
-/** Optional Push advertisement (CDA-PM-001, CDA-PT-001). */
+/** Optional Push advertisement (CP-PM-001, CP-PT-001). */
 public data class PushCapability(val platforms: Set<String>, val modes: Set<String>)
 
 /**
- * Optional client admission advertisement (CDA-CA-001 §2), validated and
+ * Optional client admission advertisement (CP-CA-001 §2), validated and
  * otherwise ignored: this SDK does not obtain admission tokens and never sends
- * `CDA-Admission-Token`. A provider that requires admission therefore refuses
+ * `CirclePost-Admission-Token`. A provider that requires admission therefore refuses
  * this SDK's first provision (and, with `activation` in [required], its first
- * activation) with `403 cda.admission_required`.
+ * activation) with `403 circlepost.admission_required`.
  */
 public data class ClientAdmissionCapability(
     /** Exactly `["provision"]` or `["provision","activation"]`. */
@@ -357,7 +357,7 @@ public data class ClientAdmissionCapability(
     )
 
     public companion object {
-        public const val PROFILE: String = "cda-client-admission-v1"
+        public const val PROFILE: String = "circlepost-client-admission-v1"
         public const val FEATURE: String = "client-admission"
         private val requiredValues = listOf(listOf("provision"), listOf("provision", "activation"))
         private val attesterNames = setOf("apple-app-attest", "android-key-attestation", "enrollment-token")
@@ -405,10 +405,10 @@ public data class ClientAdmissionCapability(
 }
 
 /**
- * Offer pinned for a Circle before first provision (CDA-0001 G.3). Every later
+ * Offer pinned for a Circle before first provision (CP-0001 G.3). Every later
  * discovery for that Circle must match exactly; a mismatch is incompatible.
  * The client admission `required` and `attesters` are part of the pinned offer
- * (CDA-CA-001 §2); `null` when the provider does not advertise admission.
+ * (CP-CA-001 §2); `null` when the provider does not advertise admission.
  */
 public data class PinnedOffer(
     val maxRetainedMessages: Long,
@@ -422,7 +422,7 @@ public data class PinnedOffer(
 )
 
 /**
- * Strictly validated discovery document (OpenAPI `Capabilities`, CDA-0001 G.3).
+ * Strictly validated discovery document (OpenAPI `Capabilities`, CP-0001 G.3).
  * Decoding succeeds only for a provider compatible with this SDK's edition.
  */
 public data class Capabilities(
@@ -461,8 +461,8 @@ public data class Capabilities(
                     "supportedOptionalFeatures", "formationProfiles", "namespaceCapacity", "clientAdmission",
                 ),
             )
-            if (r.string("protocol") != "CDA") throw r.fail("protocol")
-            if (r.string("version") != CdaEdition.CURRENT) throw r.fail("version")
+            if (r.string("protocol") != "CirclePost") throw r.fail("protocol")
+            if (r.string("version") != CirclePostEdition.CURRENT) throw r.fail("version")
             val limits = CapabilityLimits.fromJson(r.members["limits"] ?: JsonValue.Null)
 
             val retention = r.obj(
@@ -496,7 +496,7 @@ public data class Capabilities(
             if (core.toSet() != WireContract.requiredCoreFeatures.toSet()) throw r.fail("supportedCoreFeatures")
             val optional = featureList("supportedOptionalFeatures", 32).toSet()
             if (optional.any { it in core }) throw r.fail("supportedOptionalFeatures")
-            if (featureList("formationProfiles", 1) != listOf(CdaEdition.FORMATION_PROFILE)) throw r.fail("formationProfiles")
+            if (featureList("formationProfiles", 1) != listOf(CirclePostEdition.FORMATION_PROFILE)) throw r.fail("formationProfiles")
 
             var push: PushCapability? = null
             if (r.has("push")) {
@@ -515,8 +515,8 @@ public data class Capabilities(
                     }
                     val platforms = set("platforms", setOf("apns", "fcm"))
                     val modes = set("modes", setOf("generic-alert", "background-wakeup"))
-                    if (p.string("tokenProtectionProfile") != "cda-push-token-v1") throw p.fail("tokenProtectionProfile")
-                    if (p.string("targetProfile") != "cda-native-target-v1") throw p.fail("targetProfile")
+                    if (p.string("tokenProtectionProfile") != "circlepost-push-token-v1") throw p.fail("tokenProtectionProfile")
+                    if (p.string("targetProfile") != "circlepost-native-target-v1") throw p.fail("targetProfile")
                     push = PushCapability(platforms, modes)
                 } else if (p.members.size != 1) {
                     throw p.fail("supported")
@@ -530,7 +530,7 @@ public data class Capabilities(
             val live = ns.integer("maxLiveCircles")
             if (live < 1) throw ns.fail("maxLiveCircles")
 
-            // The object is present if and only if the optional feature is advertised (CDA-CA-001 §2).
+            // The object is present if and only if the optional feature is advertised (CP-CA-001 §2).
             val admission = if (r.has("clientAdmission")) ClientAdmissionCapability.fromJson(r.members.getValue("clientAdmission")) else null
             if ((admission != null) != (ClientAdmissionCapability.FEATURE in optional)) throw r.fail("clientAdmission")
             return Capabilities(limits, optional, push, live, admission)
@@ -540,11 +540,11 @@ public data class Capabilities(
 
 /**
  * Provider view of a Circle's formation state (OpenAPI `CircleStatus`,
- * CDA-FP-001 §6.4). Returned by provision, activation and formation abort.
+ * CP-FP-001 §6.4). Returned by provision, activation and formation abort.
  */
 public data class CircleStatus(
     /**
-     * The Provider-generated CircleID (CDA-FP-001 §6.1). The client pins it
+     * The Provider-generated CircleID (CP-FP-001 §6.1). The client pins it
      * from its first validated status for [formationId]; a different value
      * later for the same formation is a sticky conflict (decided by the core).
      */
@@ -596,7 +596,7 @@ public data class CircleStatus(
     }
 }
 
-/** OpenAPI `AuthorizationKeyRotationStatus` (CDA-KL-001). */
+/** OpenAPI `AuthorizationKeyRotationStatus` (CP-KL-001). */
 public data class AuthorizationKeyRotationStatus(
     val memberId: MemberId,
     val oldKeyId: KeyId,

@@ -1,4 +1,4 @@
-//! Finalization (CDA-FP-001 §3.2, §4, §5.2, §5.4): the single FStart, one
+//! Finalization (CP-FP-001 §3.2, §4, §5.2, §5.4): the single FStart, one
 //! KeyPackage offer per noncreator, the locked selection and the one initial
 //! group, the transcript T with C and R from actual engine state, and the
 //! complete readiness set (G03).
@@ -208,7 +208,7 @@ fn descriptor(m: &Value, members: &[Member], f: u64, e: u64) -> Value {
     json!({
         "formationProfile": PROFILE,
         "formationID": m["formationID"],
-        "providerOrigin": m["providerOrigin"],
+        "deliveryOrigin": m["deliveryOrigin"],
         "creatorMemberID": m["creatorMemberID"],
         "issuedAt": f,
         "expiresAt": e,
@@ -664,7 +664,7 @@ impl FormationState {
         self.finalization.as_ref().is_some_and(|f| f.r.is_some() && f.readiness.len() == members(&f.bound_roster).len())
     }
 
-    /// The ten-field CDA provision body (D flattened plus C and R), creator only.
+    /// The ten-field CirclePost provision body (D flattened plus C and R), creator only.
     pub(crate) fn provision_body(&self) -> Result<Option<Vec<u8>>> {
         let f = self.fin()?;
         if self.role != Role::Creator {

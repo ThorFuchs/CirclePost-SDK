@@ -9,7 +9,7 @@ import Foundation
 
 /// One Circle (or formation attempt) on this device, keyed by its FormationID
 /// for its whole life. The CircleID is assigned by the Provider at the first
-/// provision (CDA-FP-001 §6.1, erratum E04): `nil` until the core has pinned
+/// provision (CP-FP-001 §6.1, erratum E04): `nil` until the core has pinned
 /// it, then the pinned value. Messages exist only for an activated, and so
 /// pinned, Circle and are kept under that CircleID.
 public struct CircleRecord: Codable, Equatable, Sendable, Identifiable {
@@ -18,7 +18,7 @@ public struct CircleRecord: Codable, Equatable, Sendable, Identifiable {
     public var circleID: String?
     public var memberID: String
     public var creator: Bool
-    public var providerOrigin: String
+    public var deliveryOrigin: String
     /// Display labels by MemberID, from the bound roster (initiator-attested).
     public var labels: [String: String]
     public var createdAt: UInt64
@@ -32,13 +32,13 @@ public struct CircleRecord: Codable, Equatable, Sendable, Identifiable {
     }
     public var ownLabel: String? { labels[memberID] }
 
-    public init(formationID: String, circleID: String? = nil, memberID: String, creator: Bool, providerOrigin: String,
+    public init(formationID: String, circleID: String? = nil, memberID: String, creator: Bool, deliveryOrigin: String,
                 labels: [String: String], createdAt: UInt64) {
         self.formationID = formationID
         self.circleID = circleID
         self.memberID = memberID
         self.creator = creator
-        self.providerOrigin = providerOrigin
+        self.deliveryOrigin = deliveryOrigin
         self.labels = labels
         self.createdAt = createdAt
     }

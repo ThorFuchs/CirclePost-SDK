@@ -1,6 +1,6 @@
 # Circle Chat for iOS (demo, S13)
 
-Circle Chat is a small iOS demo chat on top of the Circle SDK. Two to eight people form a Circle by scanning each other's QR codes, then chat through a CDA provider. It is for local development only, with no conformance claim. Decision and evidence: [SDK-D11](../../docs/decisions/SDK-D11-s13-ios-demo-chat.md).
+Circle Chat is a small iOS demo chat on top of the Circle SDK. Two to eight people form a Circle by scanning each other's QR codes, then chat through a CirclePost provider. It is for local development only, with no conformance claim. Decision and evidence: [SDK-D11](../../docs/decisions/SDK-D11-s13-ios-demo-chat.md).
 
 | Part | Where |
 |---|---|
@@ -30,7 +30,7 @@ Then form a Circle and chat:
 6. Once every person is paired, person A taps **Circle starten**.
 7. Both apps confirm the Circle with the provider. Once it is active, the chat opens from the list.
 
-The simulator has no camera. In debug builds, the QR text can instead be copied on one device and pasted on the other. The simulators share the Mac's pasteboard. This is a development shortcut, not the direct scan that CDA-FP-001 requires.
+The simulator has no camera. In debug builds, the QR text can instead be copied on one device and pasted on the other. The simulators share the Mac's pasteboard. This is a development shortcut, not the direct scan that CP-FP-001 requires.
 
 The whole flow also runs automated on two simulators, with its own Node provider on port 8787:
 

@@ -1,4 +1,4 @@
-//! CDA-MLS-001 (circle-mls-v1) constants, group configuration, canonical
+//! CP-MLS-001 (circlepost-mls-v1) constants, group configuration, canonical
 //! encodings and the exact log authenticated_data.
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -7,32 +7,32 @@ use openmls::prelude::*;
 
 use crate::error::{CircleMlsError, Result};
 
-/// The exact CDA edition this engine implements: formation under
+/// The exact CirclePost edition this engine implements: formation under
 /// `/v1/formations/{formationID}`, provider-assigned CircleIDs, MLS
 /// group_id = FormationID (erratum E04). Editions compare by exact equality,
-/// with no fallback (CDA-0001 §3.3).
-pub const CDA_EDITION: &str = "0.1.0-draft.22";
+/// with no fallback (CP-0001 §3.3).
+pub const CIRCLEPOST_EDITION: &str = "0.1.0-draft.23";
 
-/// [`CDA_EDITION`] for the bindings, so platform code can check that its own
+/// [`CIRCLEPOST_EDITION`] for the bindings, so platform code can check that its own
 /// discovery constant equals the core's.
 #[uniffi::export]
-pub fn cda_edition() -> String {
-    CDA_EDITION.to_string()
+pub fn circlepost_edition() -> String {
+    CIRCLEPOST_EDITION.to_string()
 }
 
 /// The only admitted suite: MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519.
 pub const SUITE: Ciphersuite = Ciphersuite::MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519;
-/// Readiness exporter label (CDA-FP-001 §5.4.1).
-pub const READINESS_LABEL: &str = "CIR/async/1/readiness";
-/// Complete serialized record bound (CDA-RL-001, CDA-MLS-001 §3).
+/// Readiness exporter label (CP-FP-001 §5.4.1).
+pub const READINESS_LABEL: &str = "CirclePost/formation/1/readiness";
+/// Complete serialized record bound (CP-RL-001, CP-MLS-001 §3).
 pub const MAX_RECORD_BYTES: usize = 65_536;
-/// KeyPackage lifetime bound (CDA-MLS-001 §2).
+/// KeyPackage lifetime bound (CP-MLS-001 §2).
 pub const MAX_KEY_PACKAGE_LIFETIME: u64 = 86_400;
 /// Generated records per sender lane per epoch, abandoned ones included (§6).
 pub const MAX_RECORDS_PER_LANE: u64 = 4_096;
 /// Forward generation steps from the last verified own echo (§9).
 pub const MAX_FORWARD_STEPS: u64 = 1_024;
-/// Assignable CDA sequences end one below the reserved floor value.
+/// Assignable CirclePost sequences end one below the reserved floor value.
 pub const MAX_SEQUENCE: u64 = u64::MAX - 1;
 
 fn ratchet() -> SenderRatchetConfiguration {
@@ -74,13 +74,13 @@ pub fn encode_b64url(bytes: &[u8]) -> String {
     URL_SAFE_NO_PAD.encode(bytes)
 }
 
-/// A 16-octet CDA identifier (CircleID, FormationID, MemberID) as raw bytes.
+/// A 16-octet CirclePost identifier (CircleID, FormationID, MemberID) as raw bytes.
 pub fn identifier(text: &str) -> Result<[u8; 16]> {
     let v = decode_b64url(text, 16)?;
     Ok(v.try_into().expect("length checked"))
 }
 
-/// Validates an `m1.<UTC Unix second>.<22 base64url>` MessageID (CDA-RT-001).
+/// Validates an `m1.<UTC Unix second>.<22 base64url>` MessageID (CP-RT-001).
 pub fn check_message_id(text: &str) -> Result<()> {
     let parts: Vec<&str> = text.split('.').collect();
     let bad = || CircleMlsError::InvalidInput(format!("invalid MessageID: {text}"));
@@ -119,8 +119,8 @@ pub fn check_origin(origin: &str) -> Result<()> {
     Ok(())
 }
 
-/// The exact MLS authenticated_data of a log record (CDA-MLS-001 §3):
-/// compact JCS array `["CDA/1/MLS-log",origin,circleID,memberID,messageID,atHead]`,
+/// The exact MLS authenticated_data of a log record (CP-MLS-001 §3):
+/// compact JCS array `["CirclePost/1/MLS-log",origin,circleID,memberID,messageID,atHead]`,
 /// where circleID is the pinned provider-assigned CircleID (not the group_id).
 /// Every component is validated ASCII without characters that JCS escapes,
 /// so the canonical form is plain quoting.
@@ -133,7 +133,7 @@ pub fn log_aad(origin: &str, circle_id: &str, member_id: &str, message_id: &str,
         return Err(CircleMlsError::InvalidInput("atHead leaves no assignable sequence".into()));
     }
     let text = format!(
-        "[\"CDA/1/MLS-log\",\"{origin}\",\"{circle_id}\",\"{member_id}\",\"{message_id}\",\"{at_head}\"]"
+        "[\"CirclePost/1/MLS-log\",\"{origin}\",\"{circle_id}\",\"{member_id}\",\"{message_id}\",\"{at_head}\"]"
     );
     Ok(text.into_bytes())
 }

@@ -1,20 +1,20 @@
 # Specification fixtures
 
-Byte-exact copies from ThorFuchs/Circle-Delivery-API `protocol/fixtures/` (and `wire-contract.json` from `protocol/conformance/`), edition 0.1.0-draft.22 (F1 plus errata E01–E04), source commit `9b873a1ade342c33f9f45ea2d9a2a3226135b2bc`. Do not edit here; update upstream and re-copy. SHA-256:
+Byte-exact copies from ThorFuchs/CirclePost-Spec `test-vectors/fixtures/` (and `wire-contract.json` from `conformance/`), edition 0.1.0-draft.23 (CirclePost, erratum CP-E01), source commit `41b70abc44c789606f658dee58a8a2e88dd57202`. Do not edit here; update upstream and re-copy. SHA-256:
 
 ```
 ba554da7206e7b78054db527b14b66735878231e54b101cdc7cc27cf8ce3b412  append-receipt.json
-f6477a84b99cadd6ffbbe8cdbcea9c07ea7219c52e640232e7048a7d0d38889a  capabilities-core.json
-137aae2a54bd978fb23d6fdb48befb86f23107f74ac0115006d9429d5308906d  capabilities-push.json
-3b61d57e46f9e4ce50178d5e99c7d1990592deb019adc6c78d3e431e7544b65e  circle-provision.jcs.json
-146c1c97f88156783e457403e849584f00946e7cdf6673d694cbec53520b8190  circle-provision.json
-0d44e6471c5b582b6e48570bd6dde66b39bbcdc9ed287216943275844a2ef22a  cursor-expired.json
-ebb0430e20903d90b3d33f73aeafabea301c00a9de5f876adf064167b44e4de9  http-signature-request.json
+d81155a34844c1315991af00dc1a57ddac1d5540289508650ea7e6f3e7967864  capabilities-core.json
+a409efa4d48f49f23ce335660e27d4985c9802e4f0fc43263a87961872c038f5  capabilities-push.json
+d7af9386451142ed61b41863196a9f7fe6a5b3a4616de9d13dc68d8a8e05f29f  circle-provision.jcs.json
+0caf7697dd688c00e756a6b765fcbdbc67b2d87c4784db425bb1c577b4c758fa  circle-provision.json
+1814c0db4ad4be6b4439219b3d6b6e9b748fa61cde220b8c8a84861f38425d8a  cursor-expired.json
+6cdb4c9fc849eafc8e94c5ae68ac6ac5e9776943bce7a158f3a16ddea1a3c7b1  http-signature-request.json
 32ec117c999e11288dfcb0476c8a03430d78a7c29102bbaef4fe361d8501c2cb  leave-receipt-first.json
 b81524994f6535cb202adf95aaa18339f19bdfb6b4d1bc28e123ba0200e77d65  log-head-closed.json
 1b9c47d61d4bda33a091352bd149b9aa0ea6d780245b25ce2583843f2dbbf431  message-page-closed.json
 f978189fd5387fe5daed5b989641ad7bf47e4d3a72a6c718ab99b52e12644e3a  message-page.json
-92516367e164b33e6f303415cc3e4db2e9f42be97938e34f2f280d5f67752d74  wire-contract.json
+ed5fa647e95739d7aab523a49805f464be9bea68eeb63a182ed026440e6f6a45  wire-contract.json
 ```
 
-`Sources/CircleSDK/HTTP/WireContract.swift` is generated from `wire-contract.json` by `scripts/generate-wire-contract.py`; `WireContractTests` fails if the two diverge. The wire contract lists 13 operations; the optional CDA-CA-001 `issueAdmissionTokens` is not implemented by this SDK (`WireContractTests.unimplemented`).
+`Sources/CircleSDK/HTTP/WireContract.swift` is generated from `wire-contract.json` by `scripts/generate-wire-contract.py`; `WireContractTests` fails if the two diverge. The wire contract lists 13 operations; the optional CP-CA-001 `issueAdmissionTokens` is not implemented by this SDK (`WireContractTests.unimplemented`).

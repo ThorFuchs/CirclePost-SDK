@@ -1,5 +1,5 @@
-// Core/Pull for one active Circle (CDA-0001 §6, CDA-AP-001 §9, CDA-MLS-001):
-// the circle-mls core prepares and integrates records, CdaClient moves them.
+// Core/Pull for one active Circle (CP-0001 §6, CP-AP-001 §9, CP-MLS-001):
+// the circle-mls core prepares and integrates records, CirclePostClient moves them.
 // Pull is authoritative: the own record counts as sent only once its exact
 // echo is integrated from the log. The session never retargets a prepared
 // record and never resubmits it with different bytes, MessageID or atHead.
@@ -13,8 +13,8 @@ import org.circle.mls.PreparedRecord
 import org.circle.mls.ReceiveOutcome
 import org.circle.sdk.AuthorizationKey
 import org.circle.sdk.AuthorizationKeyRotationStatus
-import org.circle.sdk.CdaClient
-import org.circle.sdk.CdaException
+import org.circle.sdk.CirclePostClient
+import org.circle.sdk.CirclePostException
 import org.circle.sdk.CircleId
 import org.circle.sdk.CircleState
 import org.circle.sdk.LeaveReceipt
@@ -29,7 +29,7 @@ public sealed class SendOutcome {
     public data class Accepted(val messageId: String, val sequence: ULong) : SendOutcome()
 
     /**
-     * Another record took the slot (`cda.head_changed`, resolved by Pull).
+     * Another record took the slot (`circlepost.head_changed`, resolved by Pull).
      * The record is void; prepare a new one for the same intent if wanted.
      */
     public data class NotAccepted(val messageId: String) : SendOutcome()
@@ -49,13 +49,13 @@ public data class PullResult(
     val cursor: ULong,
     /** The provider's head at the last read. */
     val headAtRead: ULong,
-    /** Set when processing stopped at a sticky block (CDA-MLS-001 §5), a retention gap included. */
+    /** Set when processing stopped at a sticky block (CP-MLS-001 §5), a retention gap included. */
     val blocked: String?,
-    /** Set once the log reported closure (CDA-CL-001); the head is then the final head. */
+    /** Set once the log reported closure (CP-CL-001); the head is then the final head. */
     val closedAt: Long? = null,
 )
 
-/** Outcome of a Leave attempt (CDA-CL-001). */
+/** Outcome of a Leave attempt (CP-CL-001). */
 public sealed class LeaveOutcome {
     /** The provider closed the Circle (or replayed the original receipt). The engine is closed at `finalHead`. */
     public data class Left(val receipt: LeaveReceipt) : LeaveOutcome()
@@ -81,7 +81,7 @@ public sealed class CircleSessionException(message: String) : Exception(message)
     /** The engine is blocked; no further records are processed or sent. */
     public class Blocked(public val reason: String) : CircleSessionException("blocked: $reason")
 
-    /** The Circle is closed (CDA-CL-001): no record can be stored any more. */
+    /** The Circle is closed (CP-CL-001): no record can be stored any more. */
     public class Closed(public val finalHead: ULong?) : CircleSessionException("closed at $finalHead")
 
     /** A leave intent is durable: sends and key rotation stay suspended. */
@@ -89,7 +89,7 @@ public sealed class CircleSessionException(message: String) : Exception(message)
 
     /**
      * The pending rotation to this key expired before confirmation
-     * (CDA-KL-001, 3600 s). The old key stays active; the retained key is
+     * (CP-KL-001, 3600 s). The old key stays active; the retained key is
      * spent and must not be used again: rotate to a fresh key.
      */
     public class RotationExpired(public val newKeyId: String) : CircleSessionException("rotation to $newKeyId expired")
@@ -100,13 +100,13 @@ public sealed class CircleSessionException(message: String) : Exception(message)
  * SQLite and MLS work: call these functions from a background dispatcher.
  *
  * [circleId] is the Provider-assigned CircleID the core has pinned for this
- * membership (CDA-FP-001 §6.4), never the FormationID; the core refuses
+ * membership (CP-FP-001 §6.4), never the FormationID; the core refuses
  * every ordinary operation for an unpinned or not yet activated membership.
  * Use [forFormation] to open the session from a formation.
  */
 public class CircleSession(
     public val engine: CircleMls,
-    public val client: CdaClient,
+    public val client: CirclePostClient,
     public val credential: MemberCredential,
     public val circleId: CircleId,
     private val clock: () -> ULong = { (System.currentTimeMillis() / 1000).toULong() },
@@ -120,7 +120,7 @@ public class CircleSession(
          */
         public fun forFormation(
             engine: CircleMls,
-            client: CdaClient,
+            client: CirclePostClient,
             credential: MemberCredential,
             formationId: String,
             clock: () -> ULong = { (System.currentTimeMillis() / 1000).toULong() },
@@ -140,9 +140,9 @@ public class CircleSession(
     /**
      * Fetches every entry after the local cursor up to the head observed by
      * the provider and hands them to the engine strictly in order. A closed
-     * log closes the engine at the final head; `cda.cursor_expired` with a
+     * log closes the engine at the final head; `circlepost.cursor_expired` with a
      * floor beyond the next sequence is a retention gap and blocks the engine
-     * at its durable cursor (CDA-MLS-001: no skip).
+     * at its durable cursor (CP-MLS-001: no skip).
      */
     public suspend fun pull(): PullResult {
         var integrated = 0
@@ -159,9 +159,9 @@ public class CircleSession(
             }
             val page: MessagePage = try {
                 client.fetch(circleId, status.cursor, credential = credential)
-            } catch (e: CdaException.ProblemResponse) {
+            } catch (e: CirclePostException.ProblemResponse) {
                 val floor = e.problem.retentionFloor
-                if (e.problem.code != "cda.cursor_expired" || floor == null || floor <= status.cursor + 1uL) throw e
+                if (e.problem.code != "circlepost.cursor_expired" || floor == null || floor <= status.cursor + 1uL) throw e
                 engine.markGap(circle, floor)
                 continue
             }
@@ -242,10 +242,10 @@ public class CircleSession(
             val result = client.append(circleId, record.atHead, messageId, Octets(record.bytes), credential)
             engine.recordReceipt(circle, record.messageId, result.receipt.sequence, result.receipt.payloadSha256.toByteArray())
             sequence = result.receipt.sequence
-        } catch (e: CdaException.ProblemResponse) {
+        } catch (e: CirclePostException.ProblemResponse) {
             val p = e.problem
             return when {
-                p.status == 409 && p.code == "cda.head_changed" -> {
+                p.status == 409 && p.code == "circlepost.head_changed" -> {
                     // The slot is taken. Pull integrates the winner, which
                     // resolves the own record as not accepted.
                     pullOrThrow()
@@ -255,9 +255,9 @@ public class CircleSession(
                         SendOutcome.NotAccepted(record.messageId)
                     }
                 }
-                p.status == 503 || (p.status == 429 && p.code == "cda.rate_limited") ->
+                p.status == 503 || (p.status == 429 && p.code == "circlepost.rate_limited") ->
                     SendOutcome.Pending(record.messageId, p.code, e.retryAfterSeconds)
-                p.status == 410 && p.code == "cda.circle_closed" -> {
+                p.status == 410 && p.code == "circlepost.circle_closed" -> {
                     // Closed before this record was stored: Pull drains to the
                     // final head; the record can never be accepted.
                     pullOrThrow()
@@ -265,7 +265,7 @@ public class CircleSession(
                 }
                 else -> throw CircleSessionException.Refused(p.status, p.code)
             }
-        } catch (e: CdaException) {
+        } catch (e: CirclePostException) {
             if (!e.outcomeUnknown) throw e
             return SendOutcome.Pending(record.messageId, e.toString(), null)
         }
@@ -277,7 +277,7 @@ public class CircleSession(
         return SendOutcome.Accepted(record.messageId, sequence)
     }
 
-    // Leave and closure (CDA-CL-001)
+    // Leave and closure (CP-CL-001)
 
     /**
      * Leaves the Circle, closing it for every Member. The leave intent is made
@@ -299,12 +299,12 @@ public class CircleSession(
         }
         val receipt = try {
             client.leave(circleId, credential)
-        } catch (e: CdaException.ProblemResponse) {
-            if (e.problem.status == 503 || e.problem.code == "cda.rate_limited") {
+        } catch (e: CirclePostException.ProblemResponse) {
+            if (e.problem.status == 503 || e.problem.code == "circlepost.rate_limited") {
                 return LeaveOutcome.Pending(e.problem.code, e.retryAfterSeconds)
             }
             throw e
-        } catch (e: CdaException) {
+        } catch (e: CirclePostException) {
             if (!e.outcomeUnknown) throw e
             return LeaveOutcome.Pending(e.toString(), null)
         }
@@ -321,7 +321,7 @@ public class CircleSession(
         engine.erase(circle, abandon)
     }
 
-    // Authorization key rotation (CDA-KL-001)
+    // Authorization key rotation (CP-KL-001)
 
     /**
      * Rotates this Member's authorization key in two phases. [retain] must
@@ -342,26 +342,26 @@ public class CircleSession(
         val next = MemberCredential(credential.memberId, newKey)
         try {
             val pending = client.registerKeyRotation(circleId, newKey.keyId, body, credential)
-            if (pending.oldKeyId != credential.key.keyId) throw CdaException.InconsistentResponse("rotation of another key")
-        } catch (e: CdaException.ProblemResponse) {
+            if (pending.oldKeyId != credential.key.keyId) throw CirclePostException.InconsistentResponse("rotation of another key")
+        } catch (e: CirclePostException.ProblemResponse) {
             // An earlier attempt may already have confirmed: the old key is
             // then retired, and confirming with the new key replays the
-            // confirmed status (CDA-KL-001 confirmed retry). A conflict for a
+            // confirmed status (CP-KL-001 confirmed retry). A conflict for a
             // retained key means it is already known to the provider: the
             // confirmation tells whether it is confirmed or expired.
             val code = e.problem.code
-            if (code != "cda.authorization_key_inactive" && code != "cda.authorization_key_rotation_conflict") throw e
+            if (code != "circlepost.authorization_key_inactive" && code != "circlepost.authorization_key_rotation_conflict") throw e
         }
         val confirmed = try {
             client.confirmKeyRotation(circleId, next)
-        } catch (e: CdaException.ProblemResponse) {
-            if (e.problem.code == "cda.authorization_key_rotation_expired") {
+        } catch (e: CirclePostException.ProblemResponse) {
+            if (e.problem.code == "circlepost.authorization_key_rotation_expired") {
                 throw CircleSessionException.RotationExpired(newKey.keyId.text)
             }
             throw e
         }
         if (confirmed.state != AuthorizationKeyRotationStatus.State.CONFIRMED) {
-            throw CdaException.InconsistentResponse("rotation not confirmed: ${confirmed.state}")
+            throw CirclePostException.InconsistentResponse("rotation not confirmed: ${confirmed.state}")
         }
         return next
     }

@@ -1,5 +1,5 @@
 // S12: two Kotlin endpoints (JVM, OkHttp, circle-mls over JNA) against a
-// local CDA provider over real HTTP/1.1 on the loopback interface: formation
+// local CirclePost provider over real HTTP/1.1 on the loopback interface: formation
 // activation (provision, both confirmations), Core Append/Fetch both ways, a
 // self-update Commit, a head-changed conflict, an exact Append retry after a
 // lost reply, closure by Leave and an authorization key rotation. Port of the
@@ -17,7 +17,7 @@ import org.circle.mls.FormationStage
 import org.circle.mls.Phase
 import org.circle.mls.ProviderObservation
 import org.circle.sdk.AuthorizationKey
-import org.circle.sdk.CdaException
+import org.circle.sdk.CirclePostException
 import org.circle.sdk.CircleId
 import org.circle.sdk.CircleState
 import org.circle.sdk.MemberCredential
@@ -45,12 +45,12 @@ class TwoEndpointInteropTest {
         val members = harness.formed(listOf("Anna", "Eva"), dir)
         val (a, b) = members
 
-        // Discovery: the provider serves the draft.22 capabilities document.
+        // Discovery: the provider serves the draft.23 capabilities document.
         val caps = client.capabilities()
         assertEquals(100L, caps.maxLiveCircles)
         assertNull(caps.clientAdmission)
 
-        // Activation (CDA-FP-001 §6): creator provisions and confirms (202
+        // Activation (CP-FP-001 §6): creator provisions and confirms (202
         // pending), the invitee confirms (200 active), the creator confirms
         // again and observes active.
         val first = harness.driver(a, 0uL).run(a.formationId)
@@ -117,18 +117,18 @@ class TwoEndpointInteropTest {
             assertNull(status.blocked)
         }
 
-        // Authorization key rotation (CDA-KL-001): the old key is refused afterwards.
+        // Authorization key rotation (CP-KL-001): the old key is refused afterwards.
         var retained: AuthorizationKey? = null
         val rotated = sb.rotateAuthorizationKey { retained = it }
         assertEquals(retained?.keyId, rotated.key.keyId)
-        val oldKey = assertThrows<CdaException.ProblemResponse> { runBlocking { client.head(circle, b.credential) } }
+        val oldKey = assertThrows<CirclePostException.ProblemResponse> { runBlocking { client.head(circle, b.credential) } }
         assertEquals(403, oldKey.problem.status)
         val sbRotated = sb.with(rotated)
         assertEquals(7uL, (sbRotated.send("neuer Schlüssel".toByteArray()) as SendOutcome.Accepted).sequence)
         sa.pull()
         assertEquals("neuer Schlüssel", plaintexts(sa).last())
 
-        // Leave closes the Circle for everyone (CDA-CL-001).
+        // Leave closes the Circle for everyone (CP-CL-001).
         val left = sa.leave() as LeaveOutcome.Left
         assertEquals(7uL, left.receipt.finalHead)
         assertEquals(Phase.CLOSED, a.engine.status(circle.text).phase)
@@ -147,8 +147,8 @@ class TwoEndpointInteropTest {
         val (a, b) = members
         // Before provisioning no CircleID exists; no Circle authenticates anybody.
         val unknown = CircleId.random()
-        val before = assertThrows<CdaException.ProblemResponse> { runBlocking { client.head(unknown, a.credential) } }
-        assertEquals("cda.authentication_failed", before.problem.code)
+        val before = assertThrows<CirclePostException.ProblemResponse> { runBlocking { client.head(unknown, a.credential) } }
+        assertEquals("circlepost.authentication_failed", before.problem.code)
         assertThrows<CircleSessionException.CircleIdNotAssigned> { harness.session(a) }
         harness.driver(a, 0uL).run(a.formationId)
         // The creator pinned the CircleID from its provision answer; the
@@ -156,13 +156,13 @@ class TwoEndpointInteropTest {
         val circle = requireNotNull(harness.driver(a, 0uL).pinnedCircleId(a.formationId))
         assertNull(b.engine.formationStatus(b.formationId).circleId)
         // The FormationID is no ordinary address.
-        val byFormation = assertThrows<CdaException.ProblemResponse> {
+        val byFormation = assertThrows<CirclePostException.ProblemResponse> {
             runBlocking { client.head(CircleId.parse(a.formationId), a.credential) }
         }
         assertEquals(401, byFormation.problem.status)
         // A credential that is not on the roster is refused after provisioning.
         val foreign = MemberCredential(MemberId.parse("CQkJCQkJCQkJCQkJCQkJCQ"), AuthorizationKey.generate())
-        val refused = assertThrows<CdaException.ProblemResponse> { runBlocking { client.head(circle, foreign) } }
+        val refused = assertThrows<CirclePostException.ProblemResponse> { runBlocking { client.head(circle, foreign) } }
         assertEquals(401, refused.problem.status)
     }
 

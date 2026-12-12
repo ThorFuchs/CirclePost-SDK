@@ -50,17 +50,17 @@ final class EncodingTests: XCTestCase {
     }
 
     func testProviderOrigin() throws {
-        XCTAssertNoThrow(try ProviderOrigin("https://provider.example"))
-        XCTAssertNoThrow(try ProviderOrigin("https://provider.example:8443"))
-        for bad in ["http://provider.example", "https://Provider.example", "https://provider.example/", "https://provider.example:443", "https://provider.example:08443", "https://user@provider.example", "https://"] {
-            XCTAssertThrowsError(try ProviderOrigin(bad), bad)
+        XCTAssertNoThrow(try DeliveryOrigin("https://delivery.example"))
+        XCTAssertNoThrow(try DeliveryOrigin("https://delivery.example:8443"))
+        for bad in ["http://delivery.example", "https://Delivery.example", "https://delivery.example/", "https://delivery.example:443", "https://delivery.example:08443", "https://user@delivery.example", "https://"] {
+            XCTAssertThrowsError(try DeliveryOrigin(bad), bad)
         }
     }
 
     func testOperationTargets() throws {
         let c = try CircleID("TRjm85alm3_OKH87tozdHg"), m = try MemberID("mHqOP0UDsBs9coPXk4yuyA"), k = try KeyID("0bnwbok6fz9vBeKOnjKjXQ")
         let f = try FormationID("v9ka8LHbOyB33Xld05-LcQ")
-        let cases: [(CDAOperation, String, String)] = [
+        let cases: [(CirclePostOperation, String, String)] = [
             (.getCapabilities, "GET", "/v1/capabilities"),
             // draft.22 (E04): formation routes are addressed by the FormationID.
             (.provisionCircle(f, body: Data("{}".utf8)), "PUT", "/v1/formations/\(f)"),
@@ -78,7 +78,7 @@ final class EncodingTests: XCTestCase {
             XCTAssertEqual(op.method, method)
             XCTAssertEqual(try op.target().originForm, target)
         }
-        XCTAssertThrowsError(try CDAOperation.fetchMessages(c, after: 0, limit: 0).target())
+        XCTAssertThrowsError(try CirclePostOperation.fetchMessages(c, after: 0, limit: 0).target())
     }
 }
 
@@ -111,38 +111,38 @@ final class JSONTests: XCTestCase {
 
 final class ResponseTests: XCTestCase {
     func testDecodesFixtures() throws {
-        let page = try CDAResponse.decode(MessagePage.self, from: fixture("message-page.json"))
+        let page = try CirclePostResponse.decode(MessagePage.self, from: fixture("message-page.json"))
         XCTAssertEqual(page.messages.map(\.sequence), [41, 42])
         XCTAssertEqual(page.messages[0].payload, Data([1, 2, 3, 4]))
         XCTAssertEqual(page.headAtRead, 47)
         XCTAssertTrue(page.hasMore)
 
-        let closed = try CDAResponse.decode(MessagePage.self, from: fixture("message-page-closed.json"))
+        let closed = try CirclePostResponse.decode(MessagePage.self, from: fixture("message-page-closed.json"))
         XCTAssertEqual(closed.stateAtRead, .closed)
         XCTAssertNotNil(closed.closedAt)
 
-        let receipt = try CDAResponse.decode(AppendReceipt.self, from: fixture("append-receipt.json"))
+        let receipt = try CirclePostResponse.decode(AppendReceipt.self, from: fixture("append-receipt.json"))
         XCTAssertEqual(receipt.sequence, 42)
         XCTAssertEqual(receipt.payloadDigest.sha256.count, 32)
 
-        let head = try CDAResponse.decode(LogHead.self, from: fixture("log-head-closed.json"))
+        let head = try CirclePostResponse.decode(LogHead.self, from: fixture("log-head-closed.json"))
         XCTAssertEqual(head.head, 9_007_199_254_740_993, "beyond 2^53 kept exact as decimal string")
         XCTAssertEqual(head.state, .closed)
 
-        let leave = try CDAResponse.decode(LeaveReceipt.self, from: fixture("leave-receipt-first.json"))
+        let leave = try CirclePostResponse.decode(LeaveReceipt.self, from: fixture("leave-receipt-first.json"))
         XCTAssertEqual(leave.receiptExpiresAt, leave.departedAt + 86_400)
 
-        let problem = try CDAResponse.decode(Problem.self, from: fixture("cursor-expired.json"))
-        XCTAssertEqual(problem.code, "cda.cursor_expired")
+        let problem = try CirclePostResponse.decode(Problem.self, from: fixture("cursor-expired.json"))
+        XCTAssertEqual(problem.code, "circlepost.cursor_expired")
         XCTAssertEqual(problem.retentionFloor, 21)
     }
 
     func testRejectsUnknownMembersAndInconsistentState() {
-        XCTAssertThrowsError(try CDAResponse.decode(LogHead.self, from: Data(
+        XCTAssertThrowsError(try CirclePostResponse.decode(LogHead.self, from: Data(
             #"{"state":"active","head":"1","retentionFloor":"1","minimumRetentionSeconds":7776000,"extra":1}"#.utf8)))
-        XCTAssertThrowsError(try CDAResponse.decode(LogHead.self, from: Data(
+        XCTAssertThrowsError(try CirclePostResponse.decode(LogHead.self, from: Data(
             #"{"state":"active","head":"1","retentionFloor":"1","minimumRetentionSeconds":7776000,"closedAt":5}"#.utf8)))
-        XCTAssertThrowsError(try CDAResponse.decode(LogHead.self, from: Data(
+        XCTAssertThrowsError(try CirclePostResponse.decode(LogHead.self, from: Data(
             #"{"state":"active","head":1,"retentionFloor":"1","minimumRetentionSeconds":7776000}"#.utf8)))
     }
 

@@ -5,10 +5,10 @@ import CircleMLS
 import Foundation
 import XCTest
 
-private let origin = "https://provider.example"
-/// The client-chosen formation scope (MLS group_id, CDA-MLS-001 §2).
+private let origin = "https://delivery.example"
+/// The client-chosen formation scope (MLS group_id, CP-MLS-001 §2).
 private let formation = "v9ka8LHbOyB33Xld05-LcQ"
-/// Stands in for the Provider-assigned CircleID (CDA-FP-001 §6.1).
+/// Stands in for the Provider-assigned CircleID (CP-FP-001 §6.1).
 private let circle = "AAECAwQFBgcICQoLDA0ODw"
 
 private func memberID(_ i: UInt8) -> String {
@@ -96,7 +96,7 @@ final class CircleMLSSmokeTests: XCTestCase {
     /// Erratum E04 across the FFI: the edition, ordinary operations only
     /// under the pinned CircleID, and the sticky pin.
     func testCircleIDPinningAcrossFFI() throws {
-        XCTAssertEqual(cdaEdition(), "0.1.0-draft.22")
+        XCTAssertEqual(circlepostEdition(), "0.1.0-draft.23")
         let a = try CircleMls.openInMemory()
         let b = try CircleMls.openInMemory()
         let ka = try a.beginFormation(formationId: formation, memberId: memberID(1), origin: origin)
@@ -150,10 +150,10 @@ final class CircleMLSSmokeTests: XCTestCase {
             .peerCommit(senderMemberId: memberID(1), epoch: 2, notAcceptedMessageId: nil))
     }
 
-    /// CDA-FP-001 direct pairing across the FFI: QR texts and opaque
+    /// CP-FP-001 direct pairing across the FFI: QR texts and opaque
     /// envelopes are the only things the app carries between devices.
     func testAsynchronousPairingAcrossFFI() throws {
-        // RFC 8032 test-vector public keys stand in for CDA HTTP keys.
+        // RFC 8032 test-vector public keys stand in for CirclePost HTTP keys.
         let creatorKey = AuthorizationKey(
             keyId: memberID(7),
             publicKey: Data(hex: "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"))
@@ -164,11 +164,11 @@ final class CircleMLSSmokeTests: XCTestCase {
         let b = try CircleMls.openInMemory()
         let t: UInt64 = 1_796_040_000
         let created = try a.formationCreate(
-            providerOrigin: origin, ownLabel: "Anna", otherLabels: ["Eva"], authorizationKey: creatorKey, now: t)
+            deliveryOrigin: origin, ownLabel: "Anna", otherLabels: ["Eva"], authorizationKey: creatorKey, now: t)
         XCTAssertEqual(created.stage, .pairing)
         let slot = try XCTUnwrap(created.slots.first { !$0.own })
         let q1 = try a.formationPairingQr(formationId: created.formationId, slotId: slot.slotId, now: t)
-        XCTAssertTrue(q1.hasPrefix("CIR1:"))
+        XCTAssertTrue(q1.hasPrefix("CP1:"))
         let scan = try b.formationScanInvitation(qrText: q1, authorizationKey: inviteeKey, now: t)
         let challenge = try a.formationScanResponse(formationId: created.formationId, qrText: scan.responseQr, now: t)
         let response = try b.formationReceive(envelope: XCTUnwrap(challenge.outbound.first), now: t + 1)
@@ -200,7 +200,7 @@ final class CircleMLSSmokeTests: XCTestCase {
         let a = try CircleMls.openInMemory()
         let b = try CircleMls.openInMemory()
         let created = try a.formationCreate(
-            providerOrigin: origin, ownLabel: "Anna", otherLabels: ["Eva"], authorizationKey: creatorKey, now: h)
+            deliveryOrigin: origin, ownLabel: "Anna", otherLabels: ["Eva"], authorizationKey: creatorKey, now: h)
         let slot = try XCTUnwrap(created.slots.first { !$0.own })
         let q1 = try a.formationPairingQr(formationId: created.formationId, slotId: slot.slotId, now: h)
         let scan = try b.formationScanInvitation(qrText: q1, authorizationKey: inviteeKey, now: h)

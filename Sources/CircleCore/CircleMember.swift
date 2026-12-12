@@ -1,14 +1,14 @@
-// One Member of one Circle as an app sees it: the engine, the CDA client and
+// One Member of one Circle as an app sees it: the engine, the CirclePost client and
 // the authorization keys in an AuthorizationKeyStore, tied together so that
 // the key lifecycle cannot be gotten wrong:
 // - the session always signs with the stored active key;
 // - a rotation's new key is stored in the pending slot before Phase 1, and
-//   promoted to active only once confirmed (CDA-KL-001);
+//   promoted to active only once confirmed (CP-KL-001);
 // - after a crash, `recover()` finishes a rotation from the pending slot;
 // - an expired rotation drops its spent key;
 // - erasing the Circle also deletes its keys.
 //
-// Two identifiers (CDA edition 0.1.0-draft.22, erratum E04): the keys are
+// Two identifiers (CirclePost edition 0.1.0-draft.23, erratum E04): the keys are
 // stored under the membership's FormationID, chosen before formation, while
 // every provider operation addresses the Circle by the CircleID the Provider
 // assigned and the core pinned. A CircleMember exists only for a pinned
@@ -24,7 +24,7 @@ public enum CircleMemberError: Error, Equatable {
 
 public struct CircleMember: Sendable {
     public let engine: CircleMls
-    public let client: CDAClient
+    public let client: CirclePostClient
     public let memberID: MemberID
     /// The client-chosen formation scope; the key store's key.
     public let formationID: FormationID
@@ -35,7 +35,7 @@ public struct CircleMember: Sendable {
 
     public init(
         engine: CircleMls,
-        client: CDAClient,
+        client: CirclePostClient,
         memberID: MemberID,
         formationID: FormationID,
         circleID: CircleID,
@@ -114,7 +114,7 @@ public struct CircleMember: Sendable {
         try keys.delete(formationID: formationID, slot: .pending)
     }
 
-    /// Leaves the Circle (CDA-CL-001); see `CircleSession.leave()`.
+    /// Leaves the Circle (CP-CL-001); see `CircleSession.leave()`.
     public func leave() async throws -> LeaveOutcome {
         try await session().leave()
     }

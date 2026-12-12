@@ -1,4 +1,4 @@
-// Showing and reading the pairing QR codes (CDA-FP-001 §3.4). The trust root
+// Showing and reading the pairing QR codes (CP-FP-001 §3.4). The trust root
 // is the direct, mutual scan between the two people's devices. The
 // simulator has no camera: there, and only in development builds, the QR
 // text can be copied and pasted through the Mac's shared pasteboard. That is
@@ -46,7 +46,7 @@ struct QRCodeView: View {
     }
 }
 
-/// Reads one `CIR1:` QR code with the camera; in development builds without
+/// Reads one `CP1:` QR code with the camera; in development builds without
 /// a camera scanner, offers to paste the text instead.
 struct QRScanner: View {
     let onText: (String) -> Void
@@ -64,7 +64,7 @@ struct QRScanner: View {
                 #if DEBUG
                 Text("Keine Kamera verfügbar. Nur zur Entwicklung: QR-Text des anderen Geräts einfügen. Das ersetzt nicht das direkte Scannen.")
                     .font(.footnote).foregroundStyle(.orange)
-                TextField("CIR1:…", text: $pasted, axis: .vertical)
+                TextField("CP1:…", text: $pasted, axis: .vertical)
                     .accessibilityIdentifier("qr-text")
                     .textFieldStyle(.roundedBorder)
                     .font(.system(.footnote, design: .monospaced))
@@ -75,7 +75,7 @@ struct QRScanner: View {
                     Button("Übernehmen") { onText(pasted.trimmingCharacters(in: .whitespacesAndNewlines)) }
                         .accessibilityIdentifier("qr-apply")
                         .buttonStyle(.borderedProminent)
-                        .disabled(!pasted.hasPrefix("CIR1:"))
+                        .disabled(!pasted.hasPrefix("CP1:"))
                 }
                 #else
                 Text("Dieses Gerät kann keine QR-Codes scannen.").foregroundStyle(.secondary)
@@ -108,7 +108,7 @@ private struct CameraScanner: UIViewControllerRepresentable {
 
         func dataScanner(_ scanner: DataScannerViewController, didAdd items: [RecognizedItem], allItems: [RecognizedItem]) {
             for case let .barcode(code) in items {
-                guard !done, let text = code.payloadStringValue, text.hasPrefix("CIR1:") else { continue }
+                guard !done, let text = code.payloadStringValue, text.hasPrefix("CP1:") else { continue }
                 done = true
                 scanner.stopScanning()
                 onText(text)

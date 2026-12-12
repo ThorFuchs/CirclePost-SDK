@@ -86,7 +86,7 @@ struct NewCircleView: View {
                         Button("Person hinzufügen") { others.append("") }
                     }
                 } header: { Text("Weitere Personen (1 bis 7)") } footer: {
-                    Text("Du paarst danach jede Person direkt: Ihr scannt gegenseitig eure QR-Codes. Anbieter: \(model.providerOrigin)")
+                    Text("Du paarst danach jede Person direkt: Ihr scannt gegenseitig eure QR-Codes. Anbieter: \(model.deliveryOrigin)")
                 }
             }
             .navigationTitle("Neuer Circle")
@@ -114,7 +114,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("HTTPS-Origin", text: $model.providerOrigin)
+                    TextField("HTTPS-Origin", text: $model.deliveryOrigin)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                     Stepper("Loopback-Port \(model.loopbackPort)", value: $model.loopbackPort, in: 1...65535)
                 } header: { Text("Anbieter (lokale Entwicklung)") } footer: {

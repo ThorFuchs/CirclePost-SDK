@@ -1,4 +1,4 @@
-// S08: the app-facing CircleMember over real loopback HTTP against the CDA
+// S08: the app-facing CircleMember over real loopback HTTP against the CirclePost
 // local reference provider harness. The authorization keys live in an
 // AuthorizationKeyStore, the engine in its own SQLite file; the app process
 // "dies" at the two dangerous points of a rotation (after Phase 1, and after
@@ -54,8 +54,8 @@ final class AppIntegrationInteropTests: XCTestCase {
         do {
             _ = try await harness.client.head(circle, as: a.credential)
             XCTFail("the formation key still works")
-        } catch let CDAError.problem(problem, _) {
-            XCTAssertEqual(problem.code, "cda.authorization_key_inactive")
+        } catch let CirclePostError.problem(problem, _) {
+            XCTAssertEqual(problem.code, "circlepost.authorization_key_inactive")
         }
 
         // Crash 1: after Phase 1. The provider restarts too.

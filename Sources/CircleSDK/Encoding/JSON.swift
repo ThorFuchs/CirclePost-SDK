@@ -1,6 +1,6 @@
 import Foundation
 
-/// The bounded CDA JSON value domain (CDA-0001 Appendix G): strict UTF-8,
+/// The bounded CirclePost JSON value domain (CP-0001 Appendix G): strict UTF-8,
 /// no duplicate member names after unescaping, numbers are canonical
 /// nonnegative integers up to 2^53-1, at most 16 nesting levels and at most
 /// 128 members or items per container.
@@ -45,7 +45,7 @@ public enum StrictJSON {
             return value
         }
 
-        func fail(_ reason: String) -> CDAEncodingError { .invalidJSON("\(reason) at \(index)") }
+        func fail(_ reason: String) -> CirclePostEncodingError { .invalidJSON("\(reason) at \(index)") }
 
         mutating func skipWhitespace() {
             while index < bytes.count, [0x20, 0x09, 0x0A, 0x0D].contains(bytes[index]) { index += 1 }
@@ -184,7 +184,7 @@ public enum StrictJSON {
 // MARK: - RFC 8785 JSON Canonicalization Scheme
 
 public enum JCS {
-    /// Canonical UTF-8 bytes per RFC 8785 for the CDA JSON domain (integers only).
+    /// Canonical UTF-8 bytes per RFC 8785 for the CirclePost JSON domain (integers only).
     public static func canonicalize(_ value: JSONValue) -> Data {
         var out = ""
         write(value, into: &out)

@@ -11,20 +11,20 @@
   },
   "request": {
     "method": "POST",
-    "targetURI": "https://provider.example/v1/circles/circle-example/messages",
+    "targetURI": "https://delivery.example/v1/circles/circle-example/messages",
     "contentBytesHex": "01020304",
     "headers": {
-      "CDA-Member-ID": "member-a",
+      "CirclePost-Member-ID": "member-a",
       "Content-Type": "application/octet-stream",
       "Content-Digest": "sha-256=:n2SnR+G5fxMfq7a0Rylsm28CAeefs8U1bmx36JtqgGo=:",
-      "CDA-Message-ID": "message-000000000001",
-      "Signature-Input": "cda=(\"@method\" \"@target-uri\" \"cda-member-id\" \"content-digest\";sf \"content-type\" \"cda-message-id\");created=1796040000;expires=1796040300;keyid=\"AAECAwQFBgcICQoLDA0ODw\";nonce=\"EBESExQVFhcYGRobHB0eHw\";tag=\"cda-v1\"",
-      "Signature": "cda=:SgGhxoyfQM1sweabjvgFNTM47L0HZM18a4g5/8xsvjSyvETXsQK9B72ykp9Nn67TpgJMlGWyzIjq2K6iQfhhDQ==:"
+      "CirclePost-Message-ID": "message-000000000001",
+      "Signature-Input": "sig=(\"@method\" \"@target-uri\" \"circlepost-member-id\" \"content-digest\";sf \"content-type\" \"circlepost-message-id\");created=1796040000;expires=1796040300;keyid=\"AAECAwQFBgcICQoLDA0ODw\";nonce=\"EBESExQVFhcYGRobHB0eHw\";tag=\"circlepost-v1\"",
+      "Signature": "sig=:DAxAdikv9B4MpUIp0s0BqSsNWiXN6hKS6v7RhJf7y932LaNT2Msvdh6PPWVBji8UHfaVPDhgyu5XoID/+09tAA==:"
     }
   },
-  "signatureParamsValue": "(\"@method\" \"@target-uri\" \"cda-member-id\" \"content-digest\";sf \"content-type\" \"cda-message-id\");created=1796040000;expires=1796040300;keyid=\"AAECAwQFBgcICQoLDA0ODw\";nonce=\"EBESExQVFhcYGRobHB0eHw\";tag=\"cda-v1\"",
-  "signatureBase": "\"@method\": POST\n\"@target-uri\": https://provider.example/v1/circles/circle-example/messages\n\"cda-member-id\": member-a\n\"content-digest\";sf: sha-256=:n2SnR+G5fxMfq7a0Rylsm28CAeefs8U1bmx36JtqgGo=:\n\"content-type\": application/octet-stream\n\"cda-message-id\": message-000000000001\n\"@signature-params\": (\"@method\" \"@target-uri\" \"cda-member-id\" \"content-digest\";sf \"content-type\" \"cda-message-id\");created=1796040000;expires=1796040300;keyid=\"AAECAwQFBgcICQoLDA0ODw\";nonce=\"EBESExQVFhcYGRobHB0eHw\";tag=\"cda-v1\"",
-  "signatureValueBase64": "SgGhxoyfQM1sweabjvgFNTM47L0HZM18a4g5/8xsvjSyvETXsQK9B72ykp9Nn67TpgJMlGWyzIjq2K6iQfhhDQ==",
+  "signatureParamsValue": "(\"@method\" \"@target-uri\" \"circlepost-member-id\" \"content-digest\";sf \"content-type\" \"circlepost-message-id\");created=1796040000;expires=1796040300;keyid=\"AAECAwQFBgcICQoLDA0ODw\";nonce=\"EBESExQVFhcYGRobHB0eHw\";tag=\"circlepost-v1\"",
+  "signatureBase": "\"@method\": POST\n\"@target-uri\": https://delivery.example/v1/circles/circle-example/messages\n\"circlepost-member-id\": member-a\n\"content-digest\";sf: sha-256=:n2SnR+G5fxMfq7a0Rylsm28CAeefs8U1bmx36JtqgGo=:\n\"content-type\": application/octet-stream\n\"circlepost-message-id\": message-000000000001\n\"@signature-params\": (\"@method\" \"@target-uri\" \"circlepost-member-id\" \"content-digest\";sf \"content-type\" \"circlepost-message-id\");created=1796040000;expires=1796040300;keyid=\"AAECAwQFBgcICQoLDA0ODw\";nonce=\"EBESExQVFhcYGRobHB0eHw\";tag=\"circlepost-v1\"",
+  "signatureValueBase64": "DAxAdikv9B4MpUIp0s0BqSsNWiXN6hKS6v7RhJf7y932LaNT2Msvdh6PPWVBji8UHfaVPDhgyu5XoID/+09tAA==",
   "signatureValueLengthOctets": 64,
   "expected": {
     "signatureValid": true,

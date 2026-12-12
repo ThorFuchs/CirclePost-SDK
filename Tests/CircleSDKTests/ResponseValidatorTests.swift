@@ -4,29 +4,29 @@ import XCTest
 
 final class ResponseValidatorTests: XCTestCase {
     let circle = try! CircleID("AAECAwQFBgcICQoLDA0ODw")
-    var head: CDAOperation { .getCircleHead(circle) }
-    var fetch: CDAOperation { .fetchMessages(circle, after: 12, limit: nil) }
-    var append: CDAOperation {
+    var head: CirclePostOperation { .getCircleHead(circle) }
+    var fetch: CirclePostOperation { .fetchMessages(circle, after: 12, limit: nil) }
+    var append: CirclePostOperation {
         .appendMessage(circle, atHead: 41, messageID: try! MessageID("m1.1796040000.AAAAAAAAAAAAAAAAAAAAAA"), payload: Data([1]))
     }
 
-    func assertUntrusted(_ response: HTTPResponse, _ op: CDAOperation, _ message: String, file: StaticString = #filePath, line: UInt = #line) {
+    func assertUntrusted(_ response: HTTPResponse, _ op: CirclePostOperation, _ message: String, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertThrowsError(try ResponseValidator.validate(response, for: op), message, file: file, line: line) { error in
-            guard case .untrustedResponse = error as? CDAError else {
+            guard case .untrustedResponse = error as? CirclePostError else {
                 return XCTFail("\(message): expected untrusted, got \(error)", file: file, line: line)
             }
-            XCTAssertTrue((error as! CDAError).outcomeUnknown, file: file, line: line)
+            XCTAssertTrue((error as! CirclePostError).outcomeUnknown, file: file, line: line)
         }
     }
 
-    func problem(_ response: HTTPResponse, _ op: CDAOperation) throws -> (Problem, UInt64?) {
+    func problem(_ response: HTTPResponse, _ op: CirclePostOperation) throws -> (Problem, UInt64?) {
         do {
             _ = try ResponseValidator.validate(response, for: op)
-        } catch let CDAError.problem(p, retryAfter) {
+        } catch let CirclePostError.problem(p, retryAfter) {
             return (p, retryAfter)
         }
         XCTFail("expected problem")
-        throw CDAError.untrustedResponse("none")
+        throw CirclePostError.untrustedResponse("none")
     }
 
     func testSuccess() throws {
@@ -40,7 +40,7 @@ final class ResponseValidatorTests: XCTestCase {
     }
 
     func testBodylessSuccess() throws {
-        let unregister = CDAOperation.unregisterPushSubscription(circle, subscriptionID: circle)
+        let unregister = CirclePostOperation.unregisterPushSubscription(circle, subscriptionID: circle)
         let ok = HTTPResponse(status: 204, headers: ["Cache-Control": "no-store"], body: Data())
         XCTAssertNil(try ResponseValidator.validate(ok, for: unregister).body)
         assertUntrusted(HTTPResponse(status: 204, headers: ["Cache-Control": "no-store"], body: Data("x".utf8)), unregister, "body on 204")
@@ -66,18 +66,18 @@ final class ResponseValidatorTests: XCTestCase {
     }
 
     func testProblemContract() throws {
-        let (p, retry) = try problem(.problem(404, code: "cda.resource_not_found"), head)
-        XCTAssertEqual(p.code, "cda.resource_not_found")
+        let (p, retry) = try problem(.problem(404, code: "circlepost.resource_not_found"), head)
+        XCTAssertEqual(p.code, "circlepost.resource_not_found")
         XCTAssertNil(retry)
-        assertUntrusted(.problem(404, code: "cda.circle_closed"), head, "code not allowed for status")
-        assertUntrusted(.problem(409, code: "cda.head_changed"), head, "status not allowed for Head")
-        assertUntrusted(.json(404, #"{"type":"about:blank","title":"t","status":400,"code":"cda.resource_not_found"}"#,
+        assertUntrusted(.problem(404, code: "circlepost.circle_closed"), head, "code not allowed for status")
+        assertUntrusted(.problem(409, code: "circlepost.head_changed"), head, "status not allowed for Head")
+        assertUntrusted(.json(404, #"{"type":"about:blank","title":"t","status":400,"code":"circlepost.resource_not_found"}"#,
                               media: "application/problem+json"), head, "status mismatch")
-        assertUntrusted(.problem(404, code: "cda.resource_not_found", fields: #","unknown":1"#), head, "unknown member")
-        assertUntrusted(.problem(404, code: "cda.resource_not_found", fields: #","head":"4""#), head, "cursor field on other code")
-        assertUntrusted(.json(404, #"{"type":"about:blank","title":"t","status":404,"code":"cda.resource_not_found"}"#),
+        assertUntrusted(.problem(404, code: "circlepost.resource_not_found", fields: #","unknown":1"#), head, "unknown member")
+        assertUntrusted(.problem(404, code: "circlepost.resource_not_found", fields: #","head":"4""#), head, "cursor field on other code")
+        assertUntrusted(.json(404, #"{"type":"about:blank","title":"t","status":404,"code":"circlepost.resource_not_found"}"#),
                         head, "problem with application/json")
-        XCTAssertEqual(try problem(.problem(409, code: "cda.head_changed"), append).0.code, "cda.head_changed")
+        XCTAssertEqual(try problem(.problem(409, code: "circlepost.head_changed"), append).0.code, "circlepost.head_changed")
     }
 
     func testCursorExpired() throws {
@@ -88,31 +88,31 @@ final class ResponseValidatorTests: XCTestCase {
         XCTAssertEqual(p.retentionFloor, 21)
         XCTAssertEqual(p.head, 47)
         assertUntrusted(.json(410, body, media: "application/problem+json"), append, "cursor_expired not allowed for Append")
-        assertUntrusted(.problem(410, code: "cda.cursor_expired", fields: #","requestedCursor":"12""#), fetch, "partial cursor fields")
+        assertUntrusted(.problem(410, code: "circlepost.cursor_expired", fields: #","requestedCursor":"12""#), fetch, "partial cursor fields")
     }
 
     func testChallenge() throws {
-        let challenge = ["WWW-Authenticate": #"CDA-Signature realm="cda-v1""#]
-        XCTAssertEqual(try problem(.problem(401, code: "cda.authentication_failed", extra: challenge), head).0.status, 401)
-        XCTAssertNoThrow(try problem(.problem(401, code: "cda.nonce_replayed", extra: ["WWW-Authenticate": #"cda-signature realm="cda-v1""#]), head))
-        assertUntrusted(.problem(401, code: "cda.authentication_failed"), head, "401 without challenge")
-        assertUntrusted(.problem(401, code: "cda.authentication_failed", extra: ["WWW-Authenticate": "Bearer"]), head, "bearer")
-        assertUntrusted(.problem(401, code: "cda.authentication_failed", extra: ["WWW-Authenticate": #"CDA-Signature realm="other""#]), head, "realm")
-        assertUntrusted(.problem(401, code: "cda.authentication_failed",
-                                 extra: ["WWW-Authenticate": #"CDA-Signature realm="cda-v1", Basic"#]), head, "two challenges")
-        assertUntrusted(.problem(403, code: "cda.member_not_authorized", extra: challenge), head, "challenge on 403")
+        let challenge = ["WWW-Authenticate": #"CirclePost-Signature realm="circlepost-v1""#]
+        XCTAssertEqual(try problem(.problem(401, code: "circlepost.authentication_failed", extra: challenge), head).0.status, 401)
+        XCTAssertNoThrow(try problem(.problem(401, code: "circlepost.nonce_replayed", extra: ["WWW-Authenticate": #"circlepost-signature realm="circlepost-v1""#]), head))
+        assertUntrusted(.problem(401, code: "circlepost.authentication_failed"), head, "401 without challenge")
+        assertUntrusted(.problem(401, code: "circlepost.authentication_failed", extra: ["WWW-Authenticate": "Bearer"]), head, "bearer")
+        assertUntrusted(.problem(401, code: "circlepost.authentication_failed", extra: ["WWW-Authenticate": #"CirclePost-Signature realm="other""#]), head, "realm")
+        assertUntrusted(.problem(401, code: "circlepost.authentication_failed",
+                                 extra: ["WWW-Authenticate": #"CirclePost-Signature realm="circlepost-v1", Basic"#]), head, "two challenges")
+        assertUntrusted(.problem(403, code: "circlepost.member_not_authorized", extra: challenge), head, "challenge on 403")
     }
 
     func testRetryAfter() throws {
-        XCTAssertEqual(try problem(.problem(429, code: "cda.rate_limited", extra: ["Retry-After": "17"]), head).1, 17)
-        XCTAssertEqual(try problem(.problem(429, code: "cda.circle_capacity", extra: ["Retry-After": "3600"]), append).1, 3600)
+        XCTAssertEqual(try problem(.problem(429, code: "circlepost.rate_limited", extra: ["Retry-After": "17"]), head).1, 17)
+        XCTAssertEqual(try problem(.problem(429, code: "circlepost.circle_capacity", extra: ["Retry-After": "3600"]), append).1, 3600)
         for bad in ["0", "07", "1.5", "Wed, 09 Dec 2026 10:00:00 GMT", " 5"] {
-            assertUntrusted(.problem(429, code: "cda.rate_limited", extra: ["Retry-After": bad]), head, "Retry-After \(bad)")
+            assertUntrusted(.problem(429, code: "circlepost.rate_limited", extra: ["Retry-After": bad]), head, "Retry-After \(bad)")
         }
-        assertUntrusted(.problem(429, code: "cda.rate_limited"), head, "429 without Retry-After")
-        XCTAssertNil(try problem(.problem(503, code: "cda.provider_unavailable"), head).1)
-        XCTAssertEqual(try problem(.problem(503, code: "cda.provider_unavailable", extra: ["Retry-After": "30"]), head).1, 30)
-        assertUntrusted(.problem(503, code: "cda.provider_unavailable", extra: ["Retry-After": "0"]), head, "503 zero")
+        assertUntrusted(.problem(429, code: "circlepost.rate_limited"), head, "429 without Retry-After")
+        XCTAssertNil(try problem(.problem(503, code: "circlepost.delivery_service_unavailable"), head).1)
+        XCTAssertEqual(try problem(.problem(503, code: "circlepost.delivery_service_unavailable", extra: ["Retry-After": "30"]), head).1, 30)
+        assertUntrusted(.problem(503, code: "circlepost.delivery_service_unavailable", extra: ["Retry-After": "0"]), head, "503 zero")
     }
 
     func testResponseLimits() {

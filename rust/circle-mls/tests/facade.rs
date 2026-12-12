@@ -1,13 +1,13 @@
-//! Behaviour of the circle-mls facade against CDA-MLS-001. Local engine
-//! evidence only: not CDA conformance, interop or native-device evidence.
+//! Behaviour of the circle-mls facade against CP-MLS-001. Local engine
+//! evidence only: not CirclePost conformance, interop or native-device evidence.
 
 use circle_mls::profile::{encode_b64url, log_aad};
 use circle_mls::*;
 
-const ORIGIN: &str = "https://provider.example";
+const ORIGIN: &str = "https://delivery.example";
 /// The provider-assigned CircleID the members pin (log AAD, addressing).
 const CIRCLE: &str = "AAECAwQFBgcICQoLDA0ODw";
-/// The client-chosen FormationID: the MLS group_id (CDA-MLS-001 §2).
+/// The client-chosen FormationID: the MLS group_id (CP-MLS-001 §2).
 const FORMATION: &str = "v9ka8LHbOyB33Xld05-LcQ";
 
 fn member_id(i: u8) -> String {
@@ -108,10 +108,10 @@ fn aad_matches_specification_fixture() {
     let aad = log_aad(ORIGIN, CIRCLE, "EBESExQVFhcYGRobHB0eHw", "m1.1796040300.UFFSU1RVVldYWVpbXF1eXw", 9_007_199_254_740_993).unwrap();
     assert_eq!(
         String::from_utf8(aad).unwrap(),
-        r#"["CDA/1/MLS-log","https://provider.example","AAECAwQFBgcICQoLDA0ODw","EBESExQVFhcYGRobHB0eHw","m1.1796040300.UFFSU1RVVldYWVpbXF1eXw","9007199254740993"]"#
+        r#"["CirclePost/1/MLS-log","https://delivery.example","AAECAwQFBgcICQoLDA0ODw","EBESExQVFhcYGRobHB0eHw","m1.1796040300.UFFSU1RVVldYWVpbXF1eXw","9007199254740993"]"#
     );
-    assert!(log_aad("https://Provider.example", CIRCLE, CIRCLE, &msg_id(1), 0).is_err(), "uppercase host");
-    assert!(log_aad("https://provider.example:443", CIRCLE, CIRCLE, &msg_id(1), 0).is_err(), "default port");
+    assert!(log_aad("https://Delivery.example", CIRCLE, CIRCLE, &msg_id(1), 0).is_err(), "uppercase host");
+    assert!(log_aad("https://delivery.example:443", CIRCLE, CIRCLE, &msg_id(1), 0).is_err(), "default port");
     assert!(log_aad(ORIGIN, CIRCLE, CIRCLE, "m1.01.AAAAAAAAAAAAAAAAAAAAAA", 0).is_err(), "noncanonical seconds");
     assert!(log_aad(ORIGIN, CIRCLE, CIRCLE, &msg_id(1), u64::MAX - 1).is_err(), "no assignable sequence");
 }
@@ -478,7 +478,7 @@ fn retention_gap_blocks_sticky_at_the_durable_cursor() {
 fn group_id_is_the_formation_id_and_the_aad_binds_the_pinned_circle_id() {
     let (mut net, results) = Net::form(2);
     // The verified GroupContext carries the raw FormationID as group_id, and
-    // not the CircleID (CDA-E04, CDA-MLS-001 §2).
+    // not the CircleID (CDA-E04, CP-MLS-001 §2).
     let formation = circle_mls::profile::identifier(FORMATION).unwrap();
     let circle = circle_mls::profile::identifier(CIRCLE).unwrap();
     let context = &results[0].group_context;
@@ -546,12 +546,20 @@ fn databases_of_an_earlier_edition_are_refused() {
         let conn = rusqlite::Connection::open(&path).unwrap();
         conn.execute_batch("CREATE TABLE circle (circle_id TEXT PRIMARY KEY) STRICT;").unwrap();
     }
-    assert!(matches!(CircleMls::open(path.to_str().unwrap()), Err(CircleMlsError::Storage(m)) if m.contains("draft.22")));
+    assert!(matches!(CircleMls::open(path.to_str().unwrap()), Err(CircleMlsError::Storage(m)) if m.contains("draft.23")));
+    // A draft.22 database (schema version 2) is refused as well.
+    let d22 = dir.join("d22.sqlite");
+    let _ = std::fs::remove_file(&d22);
+    {
+        let conn = rusqlite::Connection::open(&d22).unwrap();
+        conn.execute_batch("CREATE TABLE circle (circle_id TEXT PRIMARY KEY) STRICT; PRAGMA user_version = 2;").unwrap();
+    }
+    assert!(matches!(CircleMls::open(d22.to_str().unwrap()), Err(CircleMlsError::Storage(m)) if m.contains("version 2")));
     // A fresh database opens, and reopens.
     let fresh = dir.join("new.sqlite");
     let _ = std::fs::remove_file(&fresh);
     drop(CircleMls::open(fresh.to_str().unwrap()).unwrap());
     drop(CircleMls::open(fresh.to_str().unwrap()).unwrap());
-    assert_eq!(circle_mls::profile::cda_edition(), "0.1.0-draft.22");
+    assert_eq!(circle_mls::profile::circlepost_edition(), "0.1.0-draft.23");
     std::fs::remove_dir_all(&dir).ok();
 }

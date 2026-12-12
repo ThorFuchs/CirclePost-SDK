@@ -1,10 +1,10 @@
-//! CDA-FP-001 provider lifecycle, advisory stop and custody (S03d) through
+//! CP-FP-001 provider lifecycle, advisory stop and custody (S03d) through
 //! the public API: exact provision and activation requests, the decision
 //! table for validated answers, bounded scheduling, local activation only on
 //! a matching `200 active`, advisory stops between bound members, and erasure
 //! of formation keys and unfinished MLS state.
 //!
-//! `FakeProvider` follows CDA-FP-001 §6 (edition 0.1.0-draft.22) closely
+//! `FakeProvider` follows CP-FP-001 §6 (edition 0.1.0-draft.23) closely
 //! enough to drive the client: formation routes are keyed by FormationID, the
 //! provider generates the CircleID at the first provision and returns it in
 //! every CircleStatus, it recomputes R from D and C, counts distinct
@@ -72,7 +72,7 @@ impl FakeProvider {
         match r.operation {
             ProviderOperation::Provision => {
                 if let Some(c) = self.circles.get(&r.formation_id) {
-                    return if c.body == r.body { ProviderOutcome::Status { http_status: 200, status: Self::status(c) } } else { problem(409, "cda.circle_conflict") };
+                    return if c.body == r.body { ProviderOutcome::Status { http_status: 200, status: Self::status(c) } } else { problem(409, "circlepost.circle_conflict") };
                 }
                 assert_eq!(body.as_object().unwrap().len(), 9, "seven-field D plus C and R");
                 assert!(body.get("circleID").is_none(), "a client never proposes a CircleID");
@@ -81,7 +81,7 @@ impl FakeProvider {
                 let (f, e) = (body["issuedAt"].as_u64().unwrap(), body["expiresAt"].as_u64().unwrap());
                 assert_eq!(e - f, 86_400);
                 if now >= e {
-                    return problem(410, "cda.formation_expired");
+                    return problem(410, "circlepost.formation_expired");
                 }
                 let mut d = body.clone();
                 let c_ = d.as_object_mut().unwrap().remove("formationContextCommitment").unwrap();
@@ -96,16 +96,16 @@ impl FakeProvider {
                 ProviderOutcome::Status { http_status: 201, status: s }
             }
             ProviderOperation::Activate | ProviderOperation::Abort => {
-                let Some(c) = self.circles.get_mut(&r.formation_id) else { return problem(401, "cda.authentication_failed") };
+                let Some(c) = self.circles.get_mut(&r.formation_id) else { return problem(401, "circlepost.authentication_failed") };
                 assert_eq!(body.as_object().unwrap().len(), 2);
                 if body["formationID"] != c.descriptor["formationID"] || body["rosterCommitment"] != c.descriptor["rosterCommitment"] {
-                    return problem(409, "cda.roster_commitment_conflict");
+                    return problem(409, "circlepost.roster_commitment_conflict");
                 }
                 let roster: Vec<&str> = c.descriptor["roster"].as_array().unwrap().iter().map(|m| m["memberID"].as_str().unwrap()).collect();
                 assert!(roster.contains(&r.member_id.as_str()));
                 match (r.operation, c.state, c.outcome) {
-                    (_, "closed", "aborted") => problem(410, "cda.formation_aborted"),
-                    (ProviderOperation::Abort, "active", _) => problem(409, "cda.formation_already_active"),
+                    (_, "closed", "aborted") => problem(410, "circlepost.formation_aborted"),
+                    (ProviderOperation::Abort, "active", _) => problem(409, "circlepost.formation_already_active"),
                     (ProviderOperation::Abort, "pending", _) => {
                         c.state = "closed";
                         c.outcome = "aborted";
@@ -244,7 +244,7 @@ fn scheduling_is_bounded_with_backoff_retry_after_and_explicit_resume() {
         let ProviderStep::Send { request } = db.formation_provider_step(fid.clone(), now).unwrap() else { panic!("attempt {k}") };
         let retry_after = if k == 3 { Some(90) } else { None };
         let st = db
-            .formation_provider_outcome(fid.clone(), request.dispatch, ProviderOutcome::Problem { http_status: 503, code: "cda.provider_unavailable".into(), retry_after }, now)
+            .formation_provider_outcome(fid.clone(), request.dispatch, ProviderOutcome::Problem { http_status: 503, code: "circlepost.delivery_service_unavailable".into(), retry_after }, now)
             .unwrap();
         let next = st.provider.unwrap().next_attempt_at;
         delays.push(next - now);
@@ -273,20 +273,20 @@ fn pauses_and_halts_follow_the_decision_table() {
     // 429 without Retry-After pauses; a resume continues.
     let (net, f) = formed(2);
     let (db, fid) = &net.devices[0];
-    let mut provider = FakeProvider { script: vec![ProviderOutcome::Problem { http_status: 429, code: "cda.rate_limited".into(), retry_after: None }], ..Default::default() };
+    let mut provider = FakeProvider { script: vec![ProviderOutcome::Problem { http_status: 429, code: "circlepost.rate_limited".into(), retry_after: None }], ..Default::default() };
     assert!(matches!(drive(&net, 0, &mut provider, f + 100), ProviderStep::Idle { reason } if reason.contains("429")));
     db.formation_provider_resume(fid.clone(), f + 200).unwrap();
     assert!(matches!(drive(&net, 0, &mut provider, f + 200), ProviderStep::Wait { .. }));
     assert_eq!(provider_of(&net, 0).observation, ProviderObservation::Pending);
     // A generic 401 to the creator pauses (no early rendezvous for it).
-    provider.script.push(problem(401, "cda.authentication_failed"));
+    provider.script.push(problem(401, "circlepost.authentication_failed"));
     let step = drive(&net, 0, &mut provider, f + 300);
     assert!(matches!(step, ProviderStep::Idle { ref reason } if reason.contains("401")), "{step:?}");
     assert_eq!(provider_of(&net, 0).observation, ProviderObservation::Pending, "a 401 never changes the observation");
 
     // 409 roster_commitment_conflict: sticky safety halt; keys go, MLS stays.
     let (net, f) = formed(2);
-    let mut provider = FakeProvider { script: vec![problem(409, "cda.roster_commitment_conflict")], ..Default::default() };
+    let mut provider = FakeProvider { script: vec![problem(409, "circlepost.roster_commitment_conflict")], ..Default::default() };
     assert!(matches!(drive(&net, 1, &mut provider, f + 100), ProviderStep::Idle { reason } if reason.contains("stopped")));
     let s = net.status(1);
     assert!(s.stopped.unwrap().contains("conflict"));
@@ -325,7 +325,7 @@ fn expiry_and_late_reconciliation() {
     // A first provision answered 410 formation_expired: remote history
     // unknown, terminal; the unfinished MLS state is discarded.
     let (net, f) = formed(2);
-    let mut provider = FakeProvider { script: vec![problem(410, "cda.formation_expired")], ..Default::default() };
+    let mut provider = FakeProvider { script: vec![problem(410, "circlepost.formation_expired")], ..Default::default() };
     drive(&net, 0, &mut provider, f + 100);
     let s = net.status(0);
     assert_eq!(s.provider.unwrap().observation, ProviderObservation::ExpiredHistoryUnknown);

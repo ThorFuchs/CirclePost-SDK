@@ -1,10 +1,10 @@
-// S05: time-dependent lifecycle against the CDA local reference provider
+// S05: time-dependent lifecycle against the CirclePost local reference provider
 // harness, using its loopback test clock (POST /clock on the control
 // listener; the clients follow the same offset): a retention gap is detected
-// by Pull as `cda.cursor_expired` and blocks the lagging endpoint at its
-// durable cursor (CDA-MLS-001: no skip), while the reconciled endpoint keeps
+// by Pull as `circlepost.cursor_expired` and blocks the lagging endpoint at its
+// durable cursor (CP-MLS-001: no skip), while the reconciled endpoint keeps
 // sending; after closure plus the retention period the provider answers a
-// generic 404 (CDA-CL-001). Needs a harness of its own: its clock only moves
+// generic 404 (CP-CL-001). Needs a harness of its own: its clock only moves
 // forward. Local interop evidence only; no conformance claim.
 import CircleCore
 import CircleMLS
@@ -67,9 +67,9 @@ final class ClockInteropTests: XCTestCase {
             do {
                 _ = try await client.head(circle, as: m.credential)
                 XCTFail("closed Circle still served after retention")
-            } catch let CDAError.problem(problem, _) {
+            } catch let CirclePostError.problem(problem, _) {
                 XCTAssertEqual(problem.status, 404)
-                XCTAssertEqual(problem.code, "cda.resource_not_found")
+                XCTAssertEqual(problem.code, "circlepost.resource_not_found")
             }
         }
     }

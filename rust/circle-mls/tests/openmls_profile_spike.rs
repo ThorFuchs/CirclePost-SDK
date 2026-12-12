@@ -1,6 +1,6 @@
-//! Engine-fit spike: OpenMLS 0.9.2 against the CDA-MLS-001 (circle-mls-v1)
+//! Engine-fit spike: OpenMLS 0.9.2 against the CP-MLS-001 (circlepost-mls-v1)
 //! operations the Circle SDK needs. This is engine-capability evidence only:
-//! it is not CDA conformance, interop, or native-device qualification.
+//! it is not CirclePost conformance, interop, or native-device qualification.
 
 use openmls::prelude::{tls_codec::*, *};
 use openmls_basic_credential::SignatureKeyPair;
@@ -63,7 +63,7 @@ struct Circle {
     members: Vec<(Endpoint, MlsGroup)>,
 }
 
-/// Formation per CDA-MLS-001 §2: raw 16-byte group_id, BasicCredential = raw
+/// Formation per CP-MLS-001 §2: raw 16-byte group_id, BasicCredential = raw
 /// MemberID, creator epoch 0, one Add Commit carrying all noncreator
 /// KeyPackages with populated UpdatePath, Welcome with ratchet_tree.
 fn form(n: usize) -> Circle {
@@ -145,8 +145,8 @@ fn formation_epoch1_roster_and_authenticator() {
 fn readiness_exporter_is_group_common_and_does_not_consume_ratchet() {
     let mut c = form(2);
     let ctx = br#"{"memberID":"AQEBAQEBAQEBAQEBAQEBAQ"}"#;
-    let a = c.members[0].1.export_secret(c.members[0].0.provider.crypto(), "CIR/async/1/readiness", ctx, 32).unwrap();
-    let b = c.members[1].1.export_secret(c.members[1].0.provider.crypto(), "CIR/async/1/readiness", ctx, 32).unwrap();
+    let a = c.members[0].1.export_secret(c.members[0].0.provider.crypto(), "CirclePost/formation/1/readiness", ctx, 32).unwrap();
+    let b = c.members[1].1.export_secret(c.members[1].0.provider.crypto(), "CirclePost/formation/1/readiness", ctx, 32).unwrap();
     assert_eq!(a, b);
     assert_eq!(a.len(), 32);
     // Regular messaging still works at generation 0 after export.
@@ -160,7 +160,7 @@ fn readiness_exporter_is_group_common_and_does_not_consume_ratchet() {
 #[test]
 fn private_message_with_exact_authenticated_data() {
     let mut c = form(3);
-    let aad = br#"["CDA/1/MLS-log","https://provider.example","QkJCQkJCQkJCQkJCQkJCQg","AQEBAQEBAQEBAQEBAQEBAQ","m1.example","7"]"#.to_vec();
+    let aad = br#"["CirclePost/1/MLS-log","https://delivery.example","QkJCQkJCQkJCQkJCQkJCQg","AQEBAQEBAQEBAQEBAQEBAQ","m1.example","7"]"#.to_vec();
     let bytes = {
         let (e, g) = &mut c.members[0];
         g.set_aad(aad.clone());

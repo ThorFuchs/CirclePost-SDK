@@ -1,4 +1,4 @@
-//! The two closed QR roots of CDA-FP-001 §3.4. A QR text is ASCII "CIR1:"
+//! The two closed QR roots of CP-FP-001 §3.4. A QR text is ASCII "CP1:"
 //! followed by canonical unpadded base64url of the exact JCS UTF-8 object.
 //! QR records are public bootstrap data, never membership credentials.
 
@@ -11,7 +11,7 @@ use super::{decode_b64url_range, invalid, Closed, PROFILE};
 use crate::error::Result;
 use crate::profile::encode_b64url;
 
-pub const PREFIX: &str = "CIR1:";
+pub const PREFIX: &str = "CP1:";
 /// Maximum QR text length in bytes.
 pub const MAX_TEXT_BYTES: usize = 2048;
 
@@ -95,18 +95,18 @@ pub fn decode(text: &str) -> Result<(QrKind, Value)> {
     if text.len() > MAX_TEXT_BYTES {
         return Err(invalid("QR text exceeds 2048 bytes"));
     }
-    let payload = text.strip_prefix(PREFIX).ok_or_else(|| invalid("not a CIR1 QR text"))?;
+    let payload = text.strip_prefix(PREFIX).ok_or_else(|| invalid("not a CP1 QR text"))?;
     let bytes = decode_b64url_range(payload, 2, MAX_TEXT_BYTES)?;
     let value = parse_exact(&bytes, MAX_TEXT_BYTES)?;
     Ok((check(&value)?, value))
 }
 
-/// H("CIR/async/1/qr-init", Q1): the Q2 link to Q1.
+/// H("CirclePost/formation/1/qr-init", Q1): the Q2 link to Q1.
 pub fn q1_commitment(q1: &Value) -> Result<String> {
     commit(QR_INIT, q1)
 }
 
-/// credentialCommitment = H("CIR/async/1/pair-credentials", bundle) over
+/// credentialCommitment = H("CirclePost/formation/1/pair-credentials", bundle) over
 /// {memberID, authorizationKey, mlsSignatureKey, formationSigningKey, recipientKey}.
 pub fn credential_commitment(
     member_id: &str,
@@ -127,7 +127,7 @@ pub fn credential_commitment(
     )
 }
 
-/// Q = H("CIR/async/1/pair-qr", {q1, q2}) once both observations are pinned.
+/// Q = H("CirclePost/formation/1/pair-qr", {q1, q2}) once both observations are pinned.
 pub fn pair_commitment(q1: &Value, q2: &Value) -> Result<String> {
     commit(super::commitment::PAIR_QR, &json!({ "q1": q1, "q2": q2 }))
 }

@@ -18,7 +18,7 @@ var targets: [Target] = [
     ),
 ]
 
-// CircleMLS: the CDA-MLS-001 engine (rust/circle-mls) via its committed UniFFI
+// CircleMLS: the CP-MLS-001 engine (rust/circle-mls) via its committed UniFFI
 // Swift bindings and the CircleMLSFFI.xcframework that
 // scripts/build-xcframework.sh builds on a Mac. The XCFramework is not
 // committed: until it has been built (and on Linux), the package has no
@@ -41,7 +41,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
             exclude: ["circle_mlsFFI.h", "circle_mlsFFI.modulemap"],
             sources: ["circle_mls.swift"]
         ),
-        // Carries the core's CDA-FP-001 provider requests over CDAClient.
+        // Carries the core's CP-FP-001 provider requests over CirclePostClient.
         .target(name: "CircleFormation", dependencies: ["CircleSDK", "CircleMLS"]),
         // Core/Pull session for an active Circle: Append, Fetch, ordered receive.
         .target(name: "CircleCore", dependencies: ["CircleSDK", "CircleMLS"]),

@@ -2,13 +2,13 @@ import Foundation
 
 /// Strict response decoding: bounded duplicate-free JSON first (Appendix G),
 /// then exact schema mapping with unknown members rejected.
-public enum CDAResponse {
-    public static func decode<T: CDAWireObject>(_ type: T.Type, from data: Data) throws -> T {
+public enum CirclePostResponse {
+    public static func decode<T: CirclePostWireObject>(_ type: T.Type, from data: Data) throws -> T {
         try T(json: StrictJSON.parse(data))
     }
 }
 
-public protocol CDAWireObject {
+public protocol CirclePostWireObject {
     init(json: JSONValue) throws
 }
 
@@ -22,14 +22,14 @@ struct WireReader {
     let type: String
 
     init(_ json: JSONValue, _ type: String, allowed: Set<String>) throws {
-        guard case let .object(members) = json else { throw CDAEncodingError.invalidJSON("\(type): not an object") }
+        guard case let .object(members) = json else { throw CirclePostEncodingError.invalidJSON("\(type): not an object") }
         let unknown = Set(members.keys).subtracting(allowed)
-        guard unknown.isEmpty else { throw CDAEncodingError.invalidJSON("\(type): unknown members \(unknown.sorted())") }
+        guard unknown.isEmpty else { throw CirclePostEncodingError.invalidJSON("\(type): unknown members \(unknown.sorted())") }
         self.members = members
         self.type = type
     }
 
-    func fail(_ key: String) -> CDAEncodingError { .invalidJSON("\(type).\(key)") }
+    func fail(_ key: String) -> CirclePostEncodingError { .invalidJSON("\(type).\(key)") }
 
     func string(_ key: String) throws -> String {
         guard case let .string(s)? = members[key] else { throw fail(key) }
@@ -72,8 +72,8 @@ struct WireReader {
     }
 }
 
-/// RFC 3339 UTC timestamps in the exact 20-character CDA form
-/// `YYYY-MM-DDTHH:MM:SSZ` (CDA-0001 G.1): proleptic Gregorian calendar, no
+/// RFC 3339 UTC timestamps in the exact 20-character CirclePost form
+/// `YYYY-MM-DDTHH:MM:SSZ` (CP-0001 G.1): proleptic Gregorian calendar, no
 /// leap second, offsets, fractions or lowercase designators.
 public enum UTCTimestamp {
     /// Unix seconds for a valid timestamp, or `nil`.
@@ -97,10 +97,10 @@ public enum UTCTimestamp {
     }
 }
 
-/// Maximum exact UTC Unix second representable in CDA (Appendix G).
+/// Maximum exact UTC Unix second representable in CirclePost (Appendix G).
 let maxUnixSecond: UInt64 = 253_402_300_799
 
-public struct LogHead: CDAWireObject, Sendable, Equatable {
+public struct LogHead: CirclePostWireObject, Sendable, Equatable {
     public let state: CircleState
     public let head: UInt64
     public let retentionFloor: UInt64
@@ -123,7 +123,7 @@ public struct PayloadDigest: Sendable, Equatable {
     public let sha256: Data
 }
 
-public struct AppendReceipt: CDAWireObject, Sendable, Equatable {
+public struct AppendReceipt: CirclePostWireObject, Sendable, Equatable {
     public let messageID: MessageID
     public let sequence: UInt64
     public let payloadDigest: PayloadDigest
@@ -142,7 +142,7 @@ public struct AppendReceipt: CDAWireObject, Sendable, Equatable {
     }
 }
 
-public struct LogMessage: CDAWireObject, Sendable, Equatable {
+public struct LogMessage: CirclePostWireObject, Sendable, Equatable {
     public let messageID: MessageID
     public let senderMemberID: MemberID
     public let sequence: UInt64
@@ -163,7 +163,7 @@ public struct LogMessage: CDAWireObject, Sendable, Equatable {
     }
 }
 
-public struct MessagePage: CDAWireObject, Sendable, Equatable {
+public struct MessagePage: CirclePostWireObject, Sendable, Equatable {
     public let messages: [LogMessage]
     public let nextCursor: UInt64
     public let headAtRead: UInt64
@@ -191,7 +191,7 @@ public struct MessagePage: CDAWireObject, Sendable, Equatable {
     }
 }
 
-public struct LeaveReceipt: CDAWireObject, Sendable, Equatable {
+public struct LeaveReceipt: CirclePostWireObject, Sendable, Equatable {
     public let circleID: CircleID
     public let memberID: MemberID
     public let closedAt: UInt64
@@ -212,8 +212,8 @@ public struct LeaveReceipt: CDAWireObject, Sendable, Equatable {
     }
 }
 
-/// RFC 9457 problem details with CDA extension members.
-public struct Problem: CDAWireObject, Sendable, Equatable, Error {
+/// RFC 9457 problem details with CirclePost extension members.
+public struct Problem: CirclePostWireObject, Sendable, Equatable, Error {
     public let type: String
     public let title: String
     public let status: Int
@@ -235,7 +235,7 @@ public struct Problem: CDAWireObject, Sendable, Equatable, Error {
         guard s >= 400 else { throw r.fail("status") }
         status = Int(s)
         code = try r.string("code")
-        guard code.wholeMatch(of: /cda\.[a-z][a-z0-9_]*/) != nil, code.count <= 64 else { throw r.fail("code") }
+        guard code.wholeMatch(of: /circlepost\.[a-z][a-z0-9_]*/) != nil, code.count <= 64 else { throw r.fail("code") }
         detail = try r.optionalString("detail")
         if let detail, length(detail) > 1024 { throw r.fail("detail") }
         if let instance = try r.optionalString("instance"), length(instance) > 256 { throw r.fail("instance") }
@@ -246,12 +246,12 @@ public struct Problem: CDAWireObject, Sendable, Equatable, Error {
         head = try r.optionalDecimal("head")
         // Only cursor_expired carries the cursor fields, and then all three.
         let cursorFields = [requestedCursor, retentionFloor, head].filter { $0 != nil }.count
-        if code == "cda.cursor_expired" {
+        if code == "circlepost.cursor_expired" {
             guard cursorFields == 3 else { throw r.fail("cursor fields") }
         } else {
             guard cursorFields == 0 else { throw r.fail("cursor fields") }
         }
     }
 
-    public var isCursorExpired: Bool { code == "cda.cursor_expired" }
+    public var isCursorExpired: Bool { code == "circlepost.cursor_expired" }
 }

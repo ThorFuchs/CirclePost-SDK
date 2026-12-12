@@ -2,7 +2,7 @@
 //
 // The database holds live MLS secrets, cursors and pending records. It must
 // never come back from a backup or move to another device: a restored MLS
-// state would reuse key material and contradict the log (CDA-MLS-001; restore
+// state would reuse key material and contradict the log (CP-MLS-001; restore
 // is not qualified). So its directory is excluded from backups, and on iOS
 // it gets a file protection class under which the app can still run Pull in
 // the background after the first unlock.

@@ -3,7 +3,7 @@ import XCTest
 @testable import CircleSDK
 
 /// End-to-end URLSession behaviour against a loopback HTTP server. Plain HTTP
-/// is used only here; `ProviderOrigin` admits https origins exclusively.
+/// is used only here; `DeliveryOrigin` admits https origins exclusively.
 final class URLSessionTransportTests: XCTestCase {
     let transport = URLSessionTransport(timeout: 10)
 
@@ -19,8 +19,8 @@ final class URLSessionTransportTests: XCTestCase {
         }
         let payload = Data("payload".utf8)
         let headers: [(name: String, value: String)] = [
-            ("CDA-Member-ID", "EBESExQVFhcYGRobHB0eHw"), ("Content-Type", "application/octet-stream"),
-            ("CDA-Message-ID", "m1.1796040000.AAAAAAAAAAAAAAAAAAAAAA"), ("Cache-Control", "no-store, no-cache"),
+            ("CirclePost-Member-ID", "EBESExQVFhcYGRobHB0eHw"), ("Content-Type", "application/octet-stream"),
+            ("CirclePost-Message-ID", "m1.1796040000.AAAAAAAAAAAAAAAAAAAAAA"), ("Cache-Control", "no-store, no-cache"),
         ]
         let response = try await transport.send(
             request(server, path: "/v1/circles/AAECAwQFBgcICQoLDA0ODw/messages?atHead=41", method: "POST", headers: headers, body: payload),
@@ -34,7 +34,7 @@ final class URLSessionTransportTests: XCTestCase {
         XCTAssertEqual(seen.requestLine, "POST /v1/circles/AAECAwQFBgcICQoLDA0ODw/messages?atHead=41 HTTP/1.1")
         XCTAssertEqual(seen.header("Cache-Control"), "no-store, no-cache")
         XCTAssertEqual(seen.header("Accept-Encoding"), "identity")
-        XCTAssertEqual(seen.header("CDA-Message-ID"), "m1.1796040000.AAAAAAAAAAAAAAAAAAAAAA")
+        XCTAssertEqual(seen.header("CirclePost-Message-ID"), "m1.1796040000.AAAAAAAAAAAAAAAAAAAAAA")
         XCTAssertEqual(seen.header("Content-Type"), "application/octet-stream")
         XCTAssertNil(seen.header("Cookie"))
         XCTAssertNil(seen.header("Authorization"))
@@ -51,7 +51,7 @@ final class URLSessionTransportTests: XCTestCase {
         XCTAssertEqual(response.status, 307)
         XCTAssertEqual(server.requests.count, 1, "redirect target must never be requested")
         XCTAssertThrowsError(try ResponseValidator.validate(response, for: .getCapabilities)) { error in
-            XCTAssertEqual(error as? CDAError, .untrustedResponse("getCapabilities 307: redirect refused"))
+            XCTAssertEqual(error as? CirclePostError, .untrustedResponse("getCapabilities 307: redirect refused"))
         }
     }
 
@@ -111,11 +111,11 @@ final class URLSessionTransportTests: XCTestCase {
         let port = try XCTUnwrap(UInt16(server.baseURL.split(separator: ":").last ?? ""))
         let loopback = try XCTUnwrap(URLSessionTransport(loopbackPort: port))
         let signed = SignedRequest(
-            method: "GET", targetURI: "https://provider.example:8443/v1/circles/AAECAwQFBgcICQoLDA0ODw/messages?after=7",
+            method: "GET", targetURI: "https://delivery.example:8443/v1/circles/AAECAwQFBgcICQoLDA0ODw/messages?after=7",
             headers: [("Cache-Control", "no-store, no-cache")], body: nil, signatureBase: "")
         _ = try await loopback.send(signed, responseLimit: 16_384)
         XCTAssertEqual(server.requests.first?.requestLine, "GET /v1/circles/AAECAwQFBgcICQoLDA0ODw/messages?after=7 HTTP/1.1")
-        XCTAssertNil(URLSessionTransport(loopbackPort: port, host: "provider.example"), "loopback hosts only")
+        XCTAssertNil(URLSessionTransport(loopbackPort: port, host: "delivery.example"), "loopback hosts only")
         XCTAssertNil(URLSessionTransport(loopbackPort: 0))
         // The ordinary transport never rewrites.
         XCTAssertEqual(try URLSessionTransport.urlRequest(for: signed).url?.absoluteString, signed.targetURI)

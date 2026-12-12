@@ -15,7 +15,7 @@ fun hex(text: String): ByteArray = ByteArray(text.length / 2) { text.substring(i
 fun String.octets(): Octets = Octets.utf8(this)
 
 /** Records sent requests and answers from a queue of canned results. */
-class MockTransport(results: List<Result<HttpResponse>>) : CdaTransport {
+class MockTransport(results: List<Result<HttpResponse>>) : CirclePostTransport {
     private val queue = ConcurrentLinkedQueue(results)
     val sent = mutableListOf<Pair<SignedRequest, Int>>()
 
@@ -26,7 +26,7 @@ class MockTransport(results: List<Result<HttpResponse>>) : CdaTransport {
     }
 }
 
-/** A CDA-conforming JSON response with Cache-Control: no-store. */
+/** A CirclePost-conforming JSON response with Cache-Control: no-store. */
 fun json(status: Int, body: ByteArray, media: String = "application/json", extra: Map<String, String> = emptyMap()): HttpResponse {
     val headers = linkedMapOf("Cache-Control" to "no-store", "Content-Type" to media)
     headers.putAll(extra)

@@ -11,7 +11,7 @@ import java.util.Base64
 class SigningTest {
     private fun JsonValue?.str(): String = (this as JsonValue.Str).value
 
-    /** CDA protocol/fixtures/http-signature-request.json (RFC 8032 test seed #1). */
+    /** CirclePost-Spec test-vectors/fixtures/http-signature-request.json (RFC 8032 test seed #1). */
     @Test
     fun reproducesSpecificationSignatureVector() {
         val vector = StrictJson.parse(fixture("http-signature-request.json"))
@@ -22,12 +22,12 @@ class SigningTest {
         val key = AuthorizationKey.fromRaw(KeyId.parse(scope["keyID"].str()), hex(vector["testPrivateSeedHex"].str()))
         assertEquals(vector["publicKeyRawBase64url"].str(), key.publicKeyBase64Url)
 
-        val signed = RequestSigner("cda").sign(
+        val signed = RequestSigner("sig").sign(
             method = request["method"].str(),
             targetUri = request["targetURI"].str(),
-            memberId = headers["CDA-Member-ID"].str(),
+            memberId = headers["CirclePost-Member-ID"].str(),
             content = RequestContent.OctetStream(Octets(hex(request["contentBytesHex"].str()))),
-            messageId = headers["CDA-Message-ID"].str(),
+            messageId = headers["CirclePost-Message-ID"].str(),
             key = key,
             created = 1_796_040_000,
             expires = 1_796_040_300,
@@ -35,7 +35,7 @@ class SigningTest {
         )
 
         assertEquals(vector["signatureBase"].str(), signed.signatureBase)
-        for (name in listOf("CDA-Member-ID", "Content-Type", "Content-Digest", "CDA-Message-ID", "Signature-Input")) {
+        for (name in listOf("CirclePost-Member-ID", "Content-Type", "Content-Digest", "CirclePost-Message-ID", "Signature-Input")) {
             assertEquals(headers[name].str(), signed.header(name), name)
         }
         assertEquals("no-store, no-cache", signed.header("Cache-Control"))
@@ -52,17 +52,17 @@ class SigningTest {
         val circle = CircleId.parse("TRjm85alm3_OKH87tozdHg")
         val member = MemberId.parse("mHqOP0UDsBs9coPXk4yuyA")
         val signed = RequestSigner().sign(
-            CdaOperation.GetCircleHead(circle), ProviderOrigin("https://provider.example"),
+            CirclePostOperation.GetCircleHead(circle), DeliveryOrigin("https://delivery.example"),
             member, AuthorizationKey.generate(), now = 1_796_040_000,
         )
         assertEquals("GET", signed.method)
-        assertEquals("https://provider.example/v1/circles/TRjm85alm3_OKH87tozdHg/head", signed.targetUri)
+        assertEquals("https://delivery.example/v1/circles/TRjm85alm3_OKH87tozdHg/head", signed.targetUri)
         assertNull(signed.body)
         assertNull(signed.header("Content-Digest"))
         assertNull(signed.header("Content-Type"))
         val input = signed.header("Signature-Input")!!
-        assertTrue(input.startsWith("cda=(\"@method\" \"@target-uri\" \"cda-member-id\");created=1796040000;expires=1796040300;keyid=\""))
-        assertTrue(input.endsWith(";tag=\"cda-v1\""))
+        assertTrue(input.startsWith("sig=(\"@method\" \"@target-uri\" \"circlepost-member-id\");created=1796040000;expires=1796040300;keyid=\""))
+        assertTrue(input.endsWith(";tag=\"circlepost-v1\""))
         assertFalse(input.contains("alg="))
     }
 
@@ -72,13 +72,13 @@ class SigningTest {
         val member = MemberId.parse("mHqOP0UDsBs9coPXk4yuyA")
         val id = MessageId(1_796_040_000)
         val signed = RequestSigner().sign(
-            CdaOperation.AppendMessage(circle, 41uL, id, Octets.of(1, 2, 3, 4)),
-            ProviderOrigin("https://provider.example"), member, AuthorizationKey.generate(), now = 1_796_040_000,
+            CirclePostOperation.AppendMessage(circle, 41uL, id, Octets.of(1, 2, 3, 4)),
+            DeliveryOrigin("https://delivery.example"), member, AuthorizationKey.generate(), now = 1_796_040_000,
         )
-        assertEquals("https://provider.example/v1/circles/TRjm85alm3_OKH87tozdHg/messages?atHead=41", signed.targetUri)
+        assertEquals("https://delivery.example/v1/circles/TRjm85alm3_OKH87tozdHg/messages?atHead=41", signed.targetUri)
         assertEquals("sha-256=:n2SnR+G5fxMfq7a0Rylsm28CAeefs8U1bmx36JtqgGo=:", signed.header("Content-Digest"))
-        assertEquals(id.text, signed.header("CDA-Message-ID"))
-        assertTrue(signed.signatureBase.contains("\"cda-message-id\": ${id.text}\n\"@signature-params\": "))
+        assertEquals(id.text, signed.header("CirclePost-Message-ID"))
+        assertTrue(signed.signatureBase.contains("\"circlepost-message-id\": ${id.text}\n\"@signature-params\": "))
         // No security field value may contain a comma (CDA-D14 duplicate detection).
         for ((name, value) in signed.headers) if (name != "Cache-Control") assertFalse(value.contains(","), name)
     }

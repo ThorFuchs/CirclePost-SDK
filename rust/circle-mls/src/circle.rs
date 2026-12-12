@@ -1,4 +1,4 @@
-//! The CDA-MLS-001 facade. Every public operation runs in one IMMEDIATE SQLite
+//! The CP-MLS-001 facade. Every public operation runs in one IMMEDIATE SQLite
 //! transaction: load the Circle row and engine snapshot, operate, then write
 //! engine snapshot, cursor, outbox and events together, or roll back.
 
@@ -106,7 +106,7 @@ fn check_roster(roster: &[RosterEntry], self_id: &str, self_key: &[u8]) -> Resul
     Ok(())
 }
 
-/// Formation postconditions (CDA-MLS-001 §2): epoch 1, group_id, suite,
+/// Formation postconditions (CP-MLS-001 §2): epoch 1, group_id, suite,
 /// exact pinned roster, empty GroupContext extensions.
 fn verify_formed(group: &MlsGroup, row: &CircleRow, roster: &[RosterEntry]) -> Result<FormationResult> {
     if group.group_id().as_slice() != identifier(&row.formation_id)? {
@@ -193,7 +193,7 @@ impl CircleMls {
             return Err(not_permitted("sending requires an active, unclosed Circle"));
         }
         if store::formation_awaiting_activation(tx, &l.row.formation_id)? {
-            return Err(not_permitted("formation not yet activated: no application records before CDA activation"));
+            return Err(not_permitted("formation not yet activated: no application records before CirclePost activation"));
         }
         if let Some(b) = &l.row.blocked {
             return Err(not_permitted(format!("blocked: {b}")));
@@ -613,7 +613,7 @@ impl CircleMls {
         Ok(CircleMls { conn: Mutex::new(conn) })
     }
 
-    // MARK: Formation (CDA-MLS-001 §2, CDA-FP-001)
+    // MARK: Formation (CP-MLS-001 §2, CP-FP-001)
 
     /// Starts this endpoint's membership of a Circle attempt: generates a fresh
     /// MLS signature key pair, never reused across Circles or attempts.
@@ -650,16 +650,16 @@ impl CircleMls {
         self.with_tx(|tx| Self::join_group_tx(tx, formation_id, roster, welcome))
     }
 
-    /// Purpose-bound readiness exporter (CDA-FP-001 §5.4.1). Does not consume
+    /// Purpose-bound readiness exporter (CP-FP-001 §5.4.1). Does not consume
     /// message generations and changes no durable state.
     pub fn readiness_exporter(&self, formation_id: &str, context: Vec<u8>) -> Result<Vec<u8>> {
         self.with_tx(|tx| Self::readiness_exporter_tx(tx, formation_id, context))
     }
 
     /// Pins the provider-assigned CircleID of this membership, taken from the
-    /// first validated CircleStatus for its FormationID (CDA-FP-001 §6.4).
+    /// first validated CircleStatus for its FormationID (CP-FP-001 §6.4).
     /// From here on the membership is addressed by that CircleID and every
-    /// log record binds it in its authenticated_data (CDA-MLS-001 §3).
+    /// log record binds it in its authenticated_data (CP-MLS-001 §3).
     /// Repeating the same CircleID is a no-op. A different CircleID for an
     /// already pinned membership is a sticky safety conflict: the Circle is
     /// blocked and stays pinned to the first value. A CircleID already pinned
@@ -672,7 +672,7 @@ impl CircleMls {
         self.with_tx(|tx| Self::pin_circle_id_tx(tx, formation_id, circle_id))
     }
 
-    // MARK: Sending (CDA-MLS-001 §3, §4, §6, §9)
+    // MARK: Sending (CP-MLS-001 §3, §4, §6, §9)
 
     /// Prepares one application record for exactly `at_head`. The bytes,
     /// burned generation and outbox entry are durable before this returns;
@@ -817,7 +817,7 @@ impl CircleMls {
         })
     }
 
-    // MARK: Receiving (CDA-MLS-001 §5)
+    // MARK: Receiving (CP-MLS-001 §5)
 
     /// Processes the next contiguous log entry (`cursor + 1`). On success the
     /// engine state, cursor, outbox resolution and app events commit together.
@@ -891,7 +891,7 @@ impl CircleMls {
         })
     }
 
-    /// Verified closure (CDA-CL-001): sticky no-send; entries through
+    /// Verified closure (CP-CL-001): sticky no-send; entries through
     /// `final_head` may still be processed.
     pub fn mark_closed(&self, circle_id: &str, final_head: u64) -> Result<()> {
         self.with_tx(|tx| {
@@ -912,7 +912,7 @@ impl CircleMls {
     }
 
     /// Persists the leave intent before the first Leave transmission
-    /// (CDA-CL-001). Sticky and idempotent: from here on no record can be
+    /// (CP-CL-001). Sticky and idempotent: from here on no record can be
     /// prepared; a pending record may still be resolved by the log.
     pub fn begin_leave(&self, circle_id: &str) -> Result<()> {
         self.with_tx(|tx| {
@@ -926,7 +926,7 @@ impl CircleMls {
         })
     }
 
-    /// A verified retention gap (CDA-MLS-001: `cda.cursor_expired` with a
+    /// A verified retention gap (CP-MLS-001: `circlepost.cursor_expired` with a
     /// floor beyond `cursor + 1`). Blocks at the durable cursor, sticky: there
     /// is no skip; recovery is abandonment or a new Circle.
     pub fn mark_gap(&self, circle_id: &str, retention_floor: u64) -> Result<()> {

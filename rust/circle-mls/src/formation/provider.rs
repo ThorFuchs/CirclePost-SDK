@@ -1,4 +1,4 @@
-//! CDA provider lifecycle of one formation attempt (CDA-FP-001 §5.5, §6.1–6.4,
+//! CirclePost provider lifecycle of one formation attempt (CP-FP-001 §5.5, §6.1–6.4,
 //! §6.2.1): exposure flags, the provider observation, the bounded and
 //! serialized request scheduler, and the decision table for every validated
 //! response or transport outcome.
@@ -18,7 +18,7 @@
 //! The provider assigns the CircleID at the first admitted provision
 //! (CDA-E04). The attempt pins it from the first validated CircleStatus for
 //! its FormationID; a later status with a different CircleID is a sticky
-//! safety conflict, handled like `409 cda.circle_conflict` (§6.2, §6.4).
+//! safety conflict, handled like `409 circlepost.circle_conflict` (§6.2, §6.4).
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -43,7 +43,7 @@ fn not_permitted(reason: impl Into<String>) -> CircleMlsError {
 }
 
 /// The three formation operations at the provider, all under
-/// `/v1/formations/{formationID}` (CDA-FP-001 §6.1–6.3).
+/// `/v1/formations/{formationID}` (CP-FP-001 §6.1–6.3).
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Op {
     Provision,
@@ -298,25 +298,25 @@ impl FormationState {
         let invitee = self.role == Role::Invitee;
         let p = self.provider();
         match (http, code) {
-            (503, "cda.provider_unavailable") | (429, "cda.rate_limited") => match retry_after {
+            (503, "circlepost.delivery_service_unavailable") | (429, "circlepost.rate_limited") => match retry_after {
                 Some(seconds) => p.next_not_before = p.next_not_before.max(now.saturating_add(seconds)),
                 None if http == 429 => p.paused = Some("429 without a valid Retry-After".into()),
                 None => {}
             },
             // Early rendezvous: the creator may not have provisioned yet.
-            (401, "cda.authentication_failed") if op == Op::Activate && invitee && p.observation == Observation::Unknown => {}
+            (401, "circlepost.authentication_failed") if op == Op::Activate && invitee && p.observation == Observation::Unknown => {}
             (401 | 403 | 404, _) => p.paused = Some(format!("provider answered {http} {code}; explicit reconciliation needed")),
-            (409, "cda.formation_already_active") if op == Op::Abort => p.observation = Observation::ActiveReported,
-            (409, "cda.circle_conflict" | "cda.roster_commitment_conflict") => self.halt(format!("provider {code}")),
-            (410, "cda.formation_aborted") => p.observation = Observation::Aborted,
-            (410, "cda.formation_expired") => {
+            (409, "circlepost.formation_already_active") if op == Op::Abort => p.observation = Observation::ActiveReported,
+            (409, "circlepost.circle_conflict" | "circlepost.roster_commitment_conflict") => self.halt(format!("provider {code}")),
+            (410, "circlepost.formation_aborted") => p.observation = Observation::Aborted,
+            (410, "circlepost.formation_expired") => {
                 p.observation = if op == Op::Provision && !p.provision_seen && p.observation == Observation::Unknown {
                     Observation::ExpiredHistoryUnknown
                 } else {
                     Observation::Expired
                 }
             }
-            (410, "cda.circle_closed") => p.observation = Observation::Closed,
+            (410, "circlepost.circle_closed") => p.observation = Observation::Closed,
             _ => p.paused = Some(format!("unexpected provider answer {http} {code}")),
         }
     }

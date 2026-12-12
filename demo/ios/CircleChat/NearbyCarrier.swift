@@ -1,5 +1,5 @@
-// The nearby carrier of the formation envelopes (CDA-FP-001 §5.3: a direct
-// device-to-device carrier, no file service, no CDA mailbox).
+// The nearby carrier of the formation envelopes (CP-FP-001 §5.3: a direct
+// device-to-device carrier, no file service, no CirclePost mailbox).
 //
 // MultipeerConnectivity with encryption required. A device announces and
 // looks for peers only while it has a formation in progress, under the

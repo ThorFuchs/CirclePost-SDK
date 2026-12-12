@@ -1,6 +1,6 @@
 {
-  "protocol": "CDA",
-  "version": "0.1.0-draft.22",
+  "protocol": "CirclePost",
+  "version": "0.1.0-draft.23",
   "limits": {
     "maxMembers": 8,
     "maxMessageBytes": 65536,
@@ -40,8 +40,8 @@
       "generic-alert",
       "background-wakeup"
     ],
-    "tokenProtectionProfile": "cda-push-token-v1",
-    "targetProfile": "cda-native-target-v1"
+    "tokenProtectionProfile": "circlepost-push-token-v1",
+    "targetProfile": "circlepost-native-target-v1"
   },
   "supportedCoreFeatures": [
     "circle-provisioning",
@@ -59,7 +59,7 @@
     "push"
   ],
   "formationProfiles": [
-    "cda-formation-async-v1"
+    "circlepost-formation-async-v1"
   ],
   "namespaceCapacity": {
     "maxLiveCircles": 100

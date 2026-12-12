@@ -733,7 +733,7 @@ internal object IntegrityCheckingUniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
-    external fun uniffi_circle_mls_checksum_func_cda_edition(
+    external fun uniffi_circle_mls_checksum_func_circlepost_edition(
     ): Int
     external fun uniffi_circle_mls_checksum_method_circlemls_acknowledge_events(
     ): Int
@@ -882,7 +882,7 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_circle_mls_fn_method_circlemls_formation_consent(`ptr`: Long,`formationId`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_circle_mls_fn_method_circlemls_formation_create(`ptr`: Long,`providerOrigin`: RustBuffer.ByValue,`ownLabel`: RustBuffer.ByValue,`otherLabels`: RustBuffer.ByValue,`authorizationKey`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
+    external fun uniffi_circle_mls_fn_method_circlemls_formation_create(`ptr`: Long,`deliveryOrigin`: RustBuffer.ByValue,`ownLabel`: RustBuffer.ByValue,`otherLabels`: RustBuffer.ByValue,`authorizationKey`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_circle_mls_fn_method_circlemls_formation_discard(`ptr`: Long,`formationId`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -908,7 +908,7 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_circle_mls_fn_method_circlemls_formation_stop(`ptr`: Long,`formationId`: RustBuffer.ByValue,`reason`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_circle_mls_fn_func_cda_edition(uniffi_out_err: Pointer, 
+    external fun uniffi_circle_mls_fn_func_circlepost_edition(uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_circle_mls_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1029,7 +1029,7 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
-    if ((lib.uniffi_circle_mls_checksum_func_cda_edition() and 0xFFFF) != 15292) {
+    if ((lib.uniffi_circle_mls_checksum_func_circlepost_edition() and 0xFFFF) != 54385) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_acknowledge_events() and 0xFFFF) != 14870) {
@@ -1038,7 +1038,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_begin_formation() and 0xFFFF) != 31562) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circle_mls_checksum_method_circlemls_begin_leave() and 0xFFFF) != 11307) {
+    if ((lib.uniffi_circle_mls_checksum_method_circlemls_begin_leave() and 0xFFFF) != 2807) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_cancel_pending() and 0xFFFF) != 14417) {
@@ -1059,16 +1059,16 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_join_group() and 0xFFFF) != 30793) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circle_mls_checksum_method_circlemls_mark_closed() and 0xFFFF) != 18011) {
+    if ((lib.uniffi_circle_mls_checksum_method_circlemls_mark_closed() and 0xFFFF) != 2115) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circle_mls_checksum_method_circlemls_mark_gap() and 0xFFFF) != 23352) {
+    if ((lib.uniffi_circle_mls_checksum_method_circlemls_mark_gap() and 0xFFFF) != 359) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_pending_record() and 0xFFFF) != 54951) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circle_mls_checksum_method_circlemls_pin_circle_id() and 0xFFFF) != 18834) {
+    if ((lib.uniffi_circle_mls_checksum_method_circlemls_pin_circle_id() and 0xFFFF) != 56167) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_prepare_application() and 0xFFFF) != 20400) {
@@ -1077,7 +1077,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_prepare_self_update() and 0xFFFF) != 11163) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circle_mls_checksum_method_circlemls_readiness_exporter() and 0xFFFF) != 14372) {
+    if ((lib.uniffi_circle_mls_checksum_method_circlemls_readiness_exporter() and 0xFFFF) != 16582) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_receive() and 0xFFFF) != 34244) {
@@ -1092,13 +1092,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_abort() and 0xFFFF) != 29076) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_activation() and 0xFFFF) != 21530) {
+    if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_activation() and 0xFFFF) != 20046) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_consent() and 0xFFFF) != 45360) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_create() and 0xFFFF) != 55466) {
+    if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_create() and 0xFFFF) != 50260) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_discard() and 0xFFFF) != 12048) {
@@ -1107,7 +1107,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_finalize() and 0xFFFF) != 23921) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_pairing_qr() and 0xFFFF) != 59551) {
+    if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_pairing_qr() and 0xFFFF) != 16833) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_provider_outcome() and 0xFFFF) != 24794) {
@@ -1119,7 +1119,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_provider_step() and 0xFFFF) != 54741) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_receive() and 0xFFFF) != 30544) {
+    if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_receive() and 0xFFFF) != 47632) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circle_mls_checksum_method_circlemls_formation_retransmit() and 0xFFFF) != 38435) {
@@ -1587,7 +1587,7 @@ public interface CircleMlsInterface {
     
     /**
      * Persists the leave intent before the first Leave transmission
-     * (CDA-CL-001). Sticky and idempotent: from here on no record can be
+     * (CP-CL-001). Sticky and idempotent: from here on no record can be
      * prepared; a pending record may still be resolved by the log.
      */
     fun `beginLeave`(`circleId`: kotlin.String)
@@ -1632,13 +1632,13 @@ public interface CircleMlsInterface {
     fun `joinGroup`(`formationId`: kotlin.String, `roster`: List<RosterEntry>, `welcome`: kotlin.ByteArray): FormationResult
     
     /**
-     * Verified closure (CDA-CL-001): sticky no-send; entries through
+     * Verified closure (CP-CL-001): sticky no-send; entries through
      * `final_head` may still be processed.
      */
     fun `markClosed`(`circleId`: kotlin.String, `finalHead`: kotlin.ULong)
     
     /**
-     * A verified retention gap (CDA-MLS-001: `cda.cursor_expired` with a
+     * A verified retention gap (CP-MLS-001: `circlepost.cursor_expired` with a
      * floor beyond `cursor + 1`). Blocks at the durable cursor, sticky: there
      * is no skip; recovery is abandonment or a new Circle.
      */
@@ -1651,9 +1651,9 @@ public interface CircleMlsInterface {
     
     /**
      * Pins the provider-assigned CircleID of this membership, taken from the
-     * first validated CircleStatus for its FormationID (CDA-FP-001 §6.4).
+     * first validated CircleStatus for its FormationID (CP-FP-001 §6.4).
      * From here on the membership is addressed by that CircleID and every
-     * log record binds it in its authenticated_data (CDA-MLS-001 §3).
+     * log record binds it in its authenticated_data (CP-MLS-001 §3).
      * Repeating the same CircleID is a no-op. A different CircleID for an
      * already pinned membership is a sticky safety conflict: the Circle is
      * blocked and stays pinned to the first value. A CircleID already pinned
@@ -1678,7 +1678,7 @@ public interface CircleMlsInterface {
     fun `prepareSelfUpdate`(`circleId`: kotlin.String, `atHead`: kotlin.ULong, `messageId`: kotlin.String): PreparedRecord
     
     /**
-     * Purpose-bound readiness exporter (CDA-FP-001 §5.4.1). Does not consume
+     * Purpose-bound readiness exporter (CP-FP-001 §5.4.1). Does not consume
      * message generations and changes no durable state.
      */
     fun `readinessExporter`(`formationId`: kotlin.String, `context`: kotlin.ByteArray): kotlin.ByteArray
@@ -1707,7 +1707,7 @@ public interface CircleMlsInterface {
     fun `formationAbort`(`formationId`: kotlin.String, `reason`: kotlin.String, `providerAbort`: kotlin.Boolean, `now`: kotlin.ULong): FormationOutput
     
     /**
-     * After G03: the values for CDA activation (informational; the requests
+     * After G03: the values for CirclePost activation (informational; the requests
      * themselves come from [`Self::formation_provider_step`]).
      */
     fun `formationActivation`(`formationId`: kotlin.String): FormationActivation
@@ -1723,10 +1723,10 @@ public interface CircleMlsInterface {
      * FormationID, MemberID, slot IDs and per-attempt keys (no CircleID: the
      * provider assigns it at the first provision); the
      * manifest with the creator's slot and 1..7 further slots; one signed
-     * invitation per slot; the creator's own binding. `provider_origin` must
+     * invitation per slot; the creator's own binding. `delivery_origin` must
      * be the participant-approved canonical HTTPS origin.
      */
-    fun `formationCreate`(`providerOrigin`: kotlin.String, `ownLabel`: kotlin.String, `otherLabels`: List<kotlin.String>, `authorizationKey`: AuthorizationKey, `now`: kotlin.ULong): FormationStatus
+    fun `formationCreate`(`deliveryOrigin`: kotlin.String, `ownLabel`: kotlin.String, `otherLabels`: List<kotlin.String>, `authorizationKey`: AuthorizationKey, `now`: kotlin.ULong): FormationStatus
     
     /**
      * Explicit irreversible local discard of a stopped attempt: formation
@@ -1743,7 +1743,7 @@ public interface CircleMlsInterface {
     fun `formationFinalize`(`formationId`: kotlin.String, `now`: kotlin.ULong): FormationOutput
     
     /**
-     * Creator: the Q1 text (`CIR1:`) to show for one unbound slot. Shows the
+     * Creator: the Q1 text (`CP1:`) to show for one unbound slot. Shows the
      * live session again unchanged; after expiry it starts a new invitation
      * generation (at most 32) with a fresh session.
      */
@@ -1774,7 +1774,7 @@ public interface CircleMlsInterface {
     fun `formationProviderStep`(`formationId`: kotlin.String, `now`: kotlin.ULong): ProviderStep
     
     /**
-     * Either role: admits one received cir-oob-v1 envelope. The attempt is
+     * Either role: admits one received circlepost-oob-v1 envelope. The attempt is
      * selected by the envelope's recipient key digest; unknown or invalid
      * envelopes change nothing. Returns any response envelopes to deliver.
      */
@@ -1963,7 +1963,7 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
     
     /**
      * Persists the leave intent before the first Leave transmission
-     * (CDA-CL-001). Sticky and idempotent: from here on no record can be
+     * (CP-CL-001). Sticky and idempotent: from here on no record can be
      * prepared; a pending record may still be resolved by the log.
      */
     @Throws(CircleMlsException::class)override fun `beginLeave`(`circleId`: kotlin.String)
@@ -2103,7 +2103,7 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
 
     
     /**
-     * Verified closure (CDA-CL-001): sticky no-send; entries through
+     * Verified closure (CP-CL-001): sticky no-send; entries through
      * `final_head` may still be processed.
      */
     @Throws(CircleMlsException::class)override fun `markClosed`(`circleId`: kotlin.String, `finalHead`: kotlin.ULong)
@@ -2122,7 +2122,7 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
 
     
     /**
-     * A verified retention gap (CDA-MLS-001: `cda.cursor_expired` with a
+     * A verified retention gap (CP-MLS-001: `circlepost.cursor_expired` with a
      * floor beyond `cursor + 1`). Blocks at the durable cursor, sticky: there
      * is no skip; recovery is abandonment or a new Circle.
      */
@@ -2161,9 +2161,9 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
     
     /**
      * Pins the provider-assigned CircleID of this membership, taken from the
-     * first validated CircleStatus for its FormationID (CDA-FP-001 §6.4).
+     * first validated CircleStatus for its FormationID (CP-FP-001 §6.4).
      * From here on the membership is addressed by that CircleID and every
-     * log record binds it in its authenticated_data (CDA-MLS-001 §3).
+     * log record binds it in its authenticated_data (CP-MLS-001 §3).
      * Repeating the same CircleID is a no-op. A different CircleID for an
      * already pinned membership is a sticky safety conflict: the Circle is
      * blocked and stays pinned to the first value. A CircleID already pinned
@@ -2233,7 +2233,7 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
 
     
     /**
-     * Purpose-bound readiness exporter (CDA-FP-001 §5.4.1). Does not consume
+     * Purpose-bound readiness exporter (CP-FP-001 §5.4.1). Does not consume
      * message generations and changes no durable state.
      */
     @Throws(CircleMlsException::class)override fun `readinessExporter`(`formationId`: kotlin.String, `context`: kotlin.ByteArray): kotlin.ByteArray {
@@ -2334,7 +2334,7 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
 
     
     /**
-     * After G03: the values for CDA activation (informational; the requests
+     * After G03: the values for CirclePost activation (informational; the requests
      * themselves come from [`Self::formation_provider_step`]).
      */
     @Throws(CircleMlsException::class)override fun `formationActivation`(`formationId`: kotlin.String): FormationActivation {
@@ -2377,17 +2377,17 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
      * FormationID, MemberID, slot IDs and per-attempt keys (no CircleID: the
      * provider assigns it at the first provision); the
      * manifest with the creator's slot and 1..7 further slots; one signed
-     * invitation per slot; the creator's own binding. `provider_origin` must
+     * invitation per slot; the creator's own binding. `delivery_origin` must
      * be the participant-approved canonical HTTPS origin.
      */
-    @Throws(CircleMlsException::class)override fun `formationCreate`(`providerOrigin`: kotlin.String, `ownLabel`: kotlin.String, `otherLabels`: List<kotlin.String>, `authorizationKey`: AuthorizationKey, `now`: kotlin.ULong): FormationStatus {
+    @Throws(CircleMlsException::class)override fun `formationCreate`(`deliveryOrigin`: kotlin.String, `ownLabel`: kotlin.String, `otherLabels`: List<kotlin.String>, `authorizationKey`: AuthorizationKey, `now`: kotlin.ULong): FormationStatus {
             return FfiConverterTypeFormationStatus.lift(
     callWithHandle {
     uniffiRustCallWithError(CircleMlsException) { _status ->
     UniffiLib.uniffi_circle_mls_fn_method_circlemls_formation_create(
         it,
         
-        FfiConverterString.lower(`providerOrigin`),
+        FfiConverterString.lower(`deliveryOrigin`),
         FfiConverterString.lower(`ownLabel`),
         FfiConverterSequenceString.lower(`otherLabels`),
         FfiConverterTypeAuthorizationKey.lower(`authorizationKey`),
@@ -2441,7 +2441,7 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
 
     
     /**
-     * Creator: the Q1 text (`CIR1:`) to show for one unbound slot. Shows the
+     * Creator: the Q1 text (`CP1:`) to show for one unbound slot. Shows the
      * live session again unchanged; after expiry it starts a new invitation
      * generation (at most 32) with a fresh session.
      */
@@ -2531,7 +2531,7 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
 
     
     /**
-     * Either role: admits one received cir-oob-v1 envelope. The attempt is
+     * Either role: admits one received circlepost-oob-v1 envelope. The attempt is
      * selected by the envelope's recipient key digest; unknown or invalid
      * envelopes change nothing. Returns any response envelopes to deliver.
      */
@@ -2716,7 +2716,7 @@ public object FfiConverterTypeCircleMls: FfiConverter<CircleMls, Long> {
 
 
 /**
- * The member's CDA HTTP authorization key, bound in its acceptance.
+ * The member's CirclePost HTTP authorization key, bound in its acceptance.
  */
 data class AuthorizationKey (
     /**
@@ -2896,13 +2896,13 @@ public object FfiConverterTypeCircleStatus: FfiConverterRustBuffer<CircleStatus>
 
 
 /**
- * What the app needs to activate the formed Circle at the CDA provider
+ * What the app needs to activate the formed Circle at the CirclePost provider
  * (available after G03).
  */
 data class FormationActivation (
     var `formationId`: kotlin.String
     , 
-    var `providerOrigin`: kotlin.String
+    var `deliveryOrigin`: kotlin.String
     , 
     var `rosterCommitment`: kotlin.String
     , 
@@ -2919,7 +2919,7 @@ data class FormationActivation (
     var `expiresAt`: kotlin.ULong
     , 
     /**
-     * Creator only: the exact JCS bytes of the nine-field CDA provision body
+     * Creator only: the exact JCS bytes of the nine-field CirclePost provision body
      * (seven-field routing descriptor D plus C and R; no CircleID). None on
      * a noncreator device.
      */
@@ -2952,7 +2952,7 @@ public object FfiConverterTypeFormationActivation: FfiConverterRustBuffer<Format
 
     override fun allocationSize(value: FormationActivation) = (
             FfiConverterString.allocationSize(value.`formationId`) +
-            FfiConverterString.allocationSize(value.`providerOrigin`) +
+            FfiConverterString.allocationSize(value.`deliveryOrigin`) +
             FfiConverterString.allocationSize(value.`rosterCommitment`) +
             FfiConverterString.allocationSize(value.`formationContextCommitment`) +
             FfiConverterULong.allocationSize(value.`issuedAt`) +
@@ -2962,7 +2962,7 @@ public object FfiConverterTypeFormationActivation: FfiConverterRustBuffer<Format
 
     override fun write(value: FormationActivation, buf: ByteBuffer) {
             FfiConverterString.write(value.`formationId`, buf)
-            FfiConverterString.write(value.`providerOrigin`, buf)
+            FfiConverterString.write(value.`deliveryOrigin`, buf)
             FfiConverterString.write(value.`rosterCommitment`, buf)
             FfiConverterString.write(value.`formationContextCommitment`, buf)
             FfiConverterULong.write(value.`issuedAt`, buf)
@@ -2977,7 +2977,7 @@ data class FormationOutput (
     var `disposition`: TransferDisposition
     , 
     /**
-     * Exact cir-oob-v1 envelopes to deliver to the counterpart, unchanged.
+     * Exact circlepost-oob-v1 envelopes to deliver to the counterpart, unchanged.
      */
     var `outbound`: List<kotlin.ByteArray>
     , 
@@ -3032,7 +3032,7 @@ data class FormationResult (
     , 
     /**
      * Actual 32-octet epoch authenticator (formation transcript only; never
-     * sent to CDA or logged).
+     * sent to CirclePost or logged).
      */
     var `epochAuthenticator`: kotlin.ByteArray
     , 
@@ -3146,7 +3146,7 @@ data class FormationStatus (
     , 
     /**
      * The provider-assigned CircleID, pinned from the first validated
-     * CircleStatus for this formation (CDA-FP-001 §6.4); None before. Every
+     * CircleStatus for this formation (CP-FP-001 §6.4); None before. Every
      * ordinary operation addresses the Circle by this value.
      */
     var `circleId`: kotlin.String?
@@ -3165,7 +3165,7 @@ data class FormationStatus (
     /**
      * Known once the manifest is admitted.
      */
-    var `providerOrigin`: kotlin.String?
+    var `deliveryOrigin`: kotlin.String?
     , 
     var `humanExpiresAt`: kotlin.ULong?
     , 
@@ -3204,7 +3204,7 @@ data class FormationStatus (
     var `memberCount`: kotlin.UInt
     , 
     /**
-     * CDA provider custody, once finalization has started.
+     * CirclePost provider custody, once finalization has started.
      */
     var `provider`: ProviderProgress?
     , 
@@ -3262,7 +3262,7 @@ public object FfiConverterTypeFormationStatus: FfiConverterRustBuffer<FormationS
             FfiConverterTypeFormationRole.allocationSize(value.`role`) +
             FfiConverterTypeFormationStage.allocationSize(value.`stage`) +
             FfiConverterOptionalString.allocationSize(value.`stopped`) +
-            FfiConverterOptionalString.allocationSize(value.`providerOrigin`) +
+            FfiConverterOptionalString.allocationSize(value.`deliveryOrigin`) +
             FfiConverterOptionalULong.allocationSize(value.`humanExpiresAt`) +
             FfiConverterSequenceTypeFormationSlot.allocationSize(value.`slots`) +
             FfiConverterOptionalString.allocationSize(value.`boundRosterCommitment`) +
@@ -3284,7 +3284,7 @@ public object FfiConverterTypeFormationStatus: FfiConverterRustBuffer<FormationS
             FfiConverterTypeFormationRole.write(value.`role`, buf)
             FfiConverterTypeFormationStage.write(value.`stage`, buf)
             FfiConverterOptionalString.write(value.`stopped`, buf)
-            FfiConverterOptionalString.write(value.`providerOrigin`, buf)
+            FfiConverterOptionalString.write(value.`deliveryOrigin`, buf)
             FfiConverterOptionalULong.write(value.`humanExpiresAt`, buf)
             FfiConverterSequenceTypeFormationSlot.write(value.`slots`, buf)
             FfiConverterOptionalString.write(value.`boundRosterCommitment`, buf)
@@ -3304,7 +3304,7 @@ public object FfiConverterTypeFormationStatus: FfiConverterRustBuffer<FormationS
 
 data class InvitationScan (
     /**
-     * QR text (`CIR1:`) to show to the creator.
+     * QR text (`CP1:`) to show to the creator.
      */
     var `responseQr`: kotlin.String
     , 
@@ -3344,7 +3344,7 @@ public object FfiConverterTypeInvitationScan: FfiConverterRustBuffer<InvitationS
 
 
 /**
- * One retained CDA log entry, already validated by the transport layer.
+ * One retained CirclePost log entry, already validated by the transport layer.
  */
 data class LogEntry (
     var `sequence`: kotlin.ULong
@@ -3463,7 +3463,7 @@ public object FfiConverterTypePreparedRecord: FfiConverterRustBuffer<PreparedRec
 
 
 /**
- * A CircleStatus decoded by the validating CDA client.
+ * A CircleStatus decoded by the validating CirclePost client.
  */
 data class ProviderCircleStatus (
     /**
@@ -3698,7 +3698,7 @@ public object FfiConverterTypeProviderRequest: FfiConverterRustBuffer<ProviderRe
 
 /**
  * A pinned roster entry: raw-MemberID identity bound to the locally verified
- * MLS signature public key (CDA-MLS-001 §2, CDA-FP-001).
+ * MLS signature public key (CP-MLS-001 §2, CP-FP-001).
  */
 data class RosterEntry (
     /**
@@ -3746,7 +3746,7 @@ public object FfiConverterTypeRosterEntry: FfiConverterRustBuffer<RosterEntry> {
 
 /**
  * Why processing stopped. A block is sticky: the cursor stays at the prior
- * durable value and sends are refused (CDA-MLS-001 §5).
+ * durable value and sends are refused (CP-MLS-001 §5).
  */
 
 enum class BlockReason {
@@ -3776,7 +3776,7 @@ enum class BlockReason {
      */
     AAD_MISMATCH,
     /**
-     * Content type or Commit shape outside CDA-MLS-001 §4.
+     * Content type or Commit shape outside CP-MLS-001 §4.
      */
     POLICY_VIOLATION,
     /**
@@ -3825,7 +3825,7 @@ public object FfiConverterTypeBlockReason: FfiConverterRustBuffer<BlockReason> {
 sealed class CircleMlsException(message: String): kotlin.Exception(message) {
         
     /**
-     * An argument violates a CDA or CDA-MLS-001 domain rule.
+     * An argument violates a CirclePost or CP-MLS-001 domain rule.
      */
         class InvalidInput(message: String) : CircleMlsException(message)
         
@@ -4047,11 +4047,11 @@ enum class FormationStage {
     GROUP_ESTABLISHED,
     /**
      * G03: a verified ready statement from every member for one context.
-     * Application records stay blocked until CDA activation.
+     * Application records stay blocked until CirclePost activation.
      */
     READINESS_COMPLETE,
     /**
-     * CDA activation recorded for exactly this roster commitment.
+     * CirclePost activation recorded for exactly this roster commitment.
      */
     ACTIVATED;
 
@@ -4120,7 +4120,7 @@ public object FfiConverterTypePhase: FfiConverterRustBuffer<Phase> {
 
 
 /**
- * Validated provider observation (CDA-FP-001 §5.5).
+ * Validated provider observation (CP-FP-001 §5.5).
  */
 
 enum class ProviderObservation {
@@ -4234,7 +4234,7 @@ sealed class ProviderOutcome {
     }
     
     /**
-     * A contract-validated CDA Problem.
+     * A contract-validated CirclePost Problem.
      */
     data class Problem(
         val `httpStatus`: kotlin.UShort, 
@@ -5056,12 +5056,12 @@ public object FfiConverterSequenceTypeRosterEntry: FfiConverterRustBuffer<List<R
     }
 }
         /**
-         * [`CDA_EDITION`] for the bindings, so platform code can check that its own
+         * [`CIRCLEPOST_EDITION`] for the bindings, so platform code can check that its own
          * discovery constant equals the core's.
-         */ fun `cdaEdition`(): kotlin.String {
+         */ fun `circlepostEdition`(): kotlin.String {
             return FfiConverterString.lift(
     uniffiRustCall() { _status ->
-    UniffiLib.uniffi_circle_mls_fn_func_cda_edition(
+    UniffiLib.uniffi_circle_mls_fn_func_circlepost_edition(
     
         _status)
 }

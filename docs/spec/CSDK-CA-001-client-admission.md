@@ -1,14 +1,14 @@
 # CSDK-CA-001 — Client admission and envelope credentials in the SDK
 
-**Status:** PROPOSED (2026-12-11). CDA errata E03 and E04 are incorporated in CDA edition 0.1.0-draft.22, where CDA-CA-001 is a candidate optional profile. Not in force until the owner approves this text.
-**Scope:** Circle SDK (Swift, Kotlin, Rust core) and the apps built on it. This document is the client side of the draft CDA profile CDA-CA-001 (`Circle-Delivery-API/specification/profiles/CDA-CA-001-client-admission.md`) and of the non-normative envelope blueprint CDA-02B.
+**Status:** PROPOSED (2026-12-11). CDA errata E03 and E04 are incorporated in CirclePost edition 0.1.0-draft.23, where CP-CA-001 is a candidate optional profile. Not in force until the owner approves this text.
+**Scope:** Circle SDK (Swift, Kotlin, Rust core) and the apps built on it. This document is the client side of the draft CirclePost profile CP-CA-001 (`CirclePost-Spec/spec/profiles/CP-CA-001-client-admission.md`) and of the non-normative envelope blueprint CP-02B.
 **Related:** CDA-D15 (rationale and measurements), CSDK-LP-001 (local profiles).
 
 The keywords MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119 and RFC 8174.
 
 ## 1. Purpose
 
-Some providers create Circles only for admitted client software (CDA-CA-001). Others sit behind an access envelope such as Cloudflare Access, a proxy or mTLS (CDA-02B). This document defines how the SDK:
+Some providers create Circles only for admitted client software (CP-CA-001). Others sit behind an access envelope such as Cloudflare Access, a proxy or mTLS (CP-02B). This document defines how the SDK:
 
 1. obtains and spends admission tokens;
 2. produces attestation evidence on each platform;
@@ -17,7 +17,7 @@ Some providers create Circles only for admitted client software (CDA-CA-001). Ot
 
 ## 2. Discovery and pinning
 
-- **CA-1:** The SDK validates `clientAdmission` exactly as CDA-CA-001 §2 and CDA-0001 Appendix G.3 (as amended by E03) define. It treats the object as part of the offer pinned for that origin. An unknown attester name, more than two issuer keys, or `clientAdmission` without `client-admission` in `supportedOptionalFeatures` makes the provider incompatible.
+- **CA-1:** The SDK validates `clientAdmission` exactly as CP-CA-001 §2 and CP-0001 Appendix G.3 (as amended by E03) define. It treats the object as part of the offer pinned for that origin. An unknown attester name, more than two issuer keys, or `clientAdmission` without `client-admission` in `supportedOptionalFeatures` makes the provider incompatible.
 - **CA-2:** If the provider requires admission and the app has configured no attester the provider accepts, the SDK reports `admissionUnavailable` before any formation step that would reach the provider. The app can then tell the user early, instead of failing at provisioning.
 
 ## 3. Token wallet
@@ -33,7 +33,7 @@ Some providers create Circles only for admitted client software (CDA-CA-001). Ot
   Background refills at regular times would make issuance a usage signal.
 - **CA-6:** Before the first `PUT /v1/formations/{formationID}` of a formation attempt, the SDK takes one token out of the wallet and stores it durably with that attempt's formation record. Every retry of the same provision sends the same token. The token is deleted only once the outcome is known. A lost token is never replaced automatically within the same attempt.
 - **CA-7:** The same rule applies to activation when `required` contains `activation`: one token per Membership, bound to its activation record.
-- **CA-8:** On `403 cda.admission_required`, the SDK discards that token and retries once with a fresh token, only if the provision has certainly not been reserved (a definite 403, not an uncertain outcome). A second 403 is reported as `admissionRejected`.
+- **CA-8:** On `403 circlepost.admission_required`, the SDK discards that token and retries once with a fresh token, only if the provision has certainly not been reserved (a definite 403, not an uncertain outcome). A second 403 is reported as `admissionRejected`.
 
 ## 4. Attesters
 
@@ -44,7 +44,7 @@ protocol AdmissionAttester {          // Kotlin: interface; Rust core: trait for
 }
 ```
 
-The SDK computes `requestDigest` (CDA-CA-001 §4.1) and the attester only produces evidence for it. Where the platform allows, an attester keeps one credential per (profile, origin), so that issuance cannot link profiles (CA-001 §6.3).
+The SDK computes `requestDigest` (CP-CA-001 §4.1) and the attester only produces evidence for it. Where the platform allows, an attester keeps one credential per (profile, origin), so that issuance cannot link profiles (CA-001 §6.3).
 
 - **CA-9 `apple-app-attest`** (iOS 18+, and macOS where `DCAppAttestService.isSupported`):
   - the first time: `generateKey`, then `attestKey(keyId, clientDataHash: requestDigest)`;
@@ -62,11 +62,11 @@ The SDK computes `requestDigest` (CDA-CA-001 §4.1) and the attester only produc
   - The SDK never logs it and never puts it into telemetry.
 - **CA-12:** An app may register several attesters. The SDK picks the first one that is both registered and advertised by the provider.
 
-## 5. Envelope credentials (CDA-02B)
+## 5. Envelope credentials (CP-02B)
 
-- **CA-13:** `EnvelopeCredentials` is a hook the app provides per pinned origin. It returns additional header fields, or a TLS client identity, and the SDK applies it to every request to that origin: discovery, CDA routes, admission issuance.
-- **CA-14:** The SDK refuses envelope header names `Authorization`, `Cookie`, `Content-*`, `Signature`, `Signature-Input`, `CDA-*` and `Host`, and any field that already occurs in the request. Cookies stay disabled (`URLSessionConfiguration.ephemeral`, `httpShouldSetCookies = false`; OkHttp without a cookie jar).
-- **CA-15:** A 401 or 403 without the CDA challenge (`WWW-Authenticate: CDA-Signature realm="cda-v1"`) or without a CDA Problem body is reported as `envelopeRejected`. It is never interpreted as a CDA result and never triggers CDA retry logic.
+- **CA-13:** `EnvelopeCredentials` is a hook the app provides per pinned origin. It returns additional header fields, or a TLS client identity, and the SDK applies it to every request to that origin: discovery, CirclePost routes, admission issuance.
+- **CA-14:** The SDK refuses envelope header names `Authorization`, `Cookie`, `Content-*`, `Signature`, `Signature-Input`, `CirclePost-*` and `Host`, and any field that already occurs in the request. Cookies stay disabled (`URLSessionConfiguration.ephemeral`, `httpShouldSetCookies = false`; OkHttp without a cookie jar).
+- **CA-15:** A 401 or 403 without the CirclePost challenge (`WWW-Authenticate: CirclePost-Signature realm="circlepost-v1"`) or without a CirclePost Problem body is reported as `envelopeRejected`. It is never interpreted as a CirclePost result and never triggers CirclePost retry logic.
 - **CA-16:** Envelope credentials are kept per local profile, like every other secret (CSDK-LP-001).
 
 ## 6. Not claimed
@@ -74,7 +74,7 @@ The SDK computes `requestDigest` (CDA-CA-001 §4.1) and the attester only produc
 No implementation exists yet. Planned in S14b:
 - Rust token core with RFC 9474 vectors;
 - Swift and Kotlin attesters;
-- issuance and redemption in the Swift development provider and in the CDA Node harness;
+- issuance and redemption in the Swift development provider and in the CirclePost Node harness;
 - interop on Linux with enrollment tokens;
 - App Attest on a physical iPhone;
 - Key Attestation on an Android device or emulator, with the emulator's limits recorded.

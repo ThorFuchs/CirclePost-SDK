@@ -118,7 +118,7 @@ final class TwoDeviceChatUITests: XCTestCase {
     private func value(of element: XCUIElement) throws -> String {
         wait(element)
         let text = try XCTUnwrap(element.value as? String)
-        XCTAssertTrue(text.hasPrefix("CIR1:"))
+        XCTAssertTrue(text.hasPrefix("CP1:"))
         return text
     }
 

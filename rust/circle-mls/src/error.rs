@@ -3,7 +3,7 @@
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, uniffi::Error)]
 #[uniffi(flat_error)]
 pub enum CircleMlsError {
-    /// An argument violates a CDA or CDA-MLS-001 domain rule.
+    /// An argument violates a CirclePost or CP-MLS-001 domain rule.
     #[error("invalid input: {0}")]
     InvalidInput(String),
     /// The Circle is not in a state that permits the operation (for example a

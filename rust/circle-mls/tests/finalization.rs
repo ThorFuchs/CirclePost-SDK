@@ -1,4 +1,4 @@
-//! CDA-FP-001 finalization (S03c) through the public API: FStart, one
+//! CP-FP-001 finalization (S03c) through the public API: FStart, one
 //! KeyPackage offer per noncreator, the one initial group, C and R from actual
 //! engine state, the complete readiness set (G03) on every device, the
 //! activation gate for application records, exact retry and reopen.
@@ -43,7 +43,7 @@ fn application_records_wait_for_cda_activation_and_the_provision_body_is_exact()
     let activation = creator.formation_activation(fid.clone()).unwrap();
     assert_eq!(activation.issued_at, f);
     assert_eq!(activation.expires_at, f + 86_400);
-    assert_eq!(activation.provider_origin, ORIGIN);
+    assert_eq!(activation.delivery_origin, ORIGIN);
     let body: serde_json::Value = serde_json::from_slice(activation.provision_body.as_ref().unwrap()).unwrap();
     let fields: Vec<&String> = body.as_object().unwrap().keys().collect();
     assert_eq!(fields.len(), 9, "seven-field D flattened plus C and R");

@@ -1,6 +1,6 @@
 {
-  "protocol": "CDA",
-  "version": "0.1.0-draft.22",
+  "protocol": "CirclePost",
+  "version": "0.1.0-draft.23",
   "limits": {
     "maxMembers": 8,
     "maxMessageBytes": 65536,
@@ -47,7 +47,7 @@
   ],
   "supportedOptionalFeatures": [],
   "formationProfiles": [
-    "cda-formation-async-v1"
+    "circlepost-formation-async-v1"
   ],
   "namespaceCapacity": {
     "maxLiveCircles": 100

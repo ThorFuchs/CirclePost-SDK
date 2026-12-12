@@ -1,4 +1,4 @@
-//! The cir-oob-v1 protected envelope (CDA-FP-001 §5.1): RFC 9180 single-shot
+//! The circlepost-oob-v1 protected envelope (CP-FP-001 §5.1): RFC 9180 single-shot
 //! Base mode, DHKEM(X25519, HKDF-SHA256) / HKDF-SHA256 / AES-128-GCM, empty
 //! AAD, over the exact JCS bytes of a signed transfer record.
 //!
@@ -19,7 +19,7 @@ use super::{decode_b64url_range, invalid, Closed, PROFILE};
 use crate::error::{CircleMlsError, Result};
 use crate::profile::{decode_b64url, encode_b64url};
 
-pub const FORMAT: &str = "cir-oob-v1";
+pub const FORMAT: &str = "circlepost-oob-v1";
 /// Signed transfer plaintext ceiling.
 pub const MAX_PLAINTEXT_BYTES: usize = 262_144;
 /// Decoded ciphertext bounds (plaintext plus the 16-octet tag).
@@ -83,14 +83,14 @@ pub fn recipient_key_digest(recipient_key: &[u8]) -> Result<String> {
 }
 
 /// The routing scope a recipient reconstructs from its own pinned state. The
-/// provider-assigned CircleID is not part of it (CDA-FP-001 §1, §5.1).
+/// provider-assigned CircleID is not part of it (CP-FP-001 §1, §5.1).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Scope {
     pub formation_id: String,
 }
 
 /// Exact info bytes:
-/// ASCII("CIR/async/1/hpke-info") || NUL || JCS_UTF8(hpkeInfo).
+/// ASCII("CirclePost/formation/1/hpke-info") || NUL || JCS_UTF8(hpkeInfo).
 pub fn hpke_info(scope: &Scope, recipient_member_id: &str, recipient_key_digest: &str, envelope_id: &str) -> Result<Vec<u8>> {
     let info = preimage(
         HPKE_INFO,

@@ -3,7 +3,7 @@
 // rust/circle-mls/swift-smoke/Tests/CircleMLSSmokeTests. Local engine evidence
 // only; the protocol behaviour itself is covered by the Rust tests.
 //
-// CDA 0.1.0-draft.22 (E04): the formation and the MLS group are keyed by the
+// CirclePost 0.1.0-draft.23 (E04): the formation and the MLS group are keyed by the
 // client FormationID; ordinary operations address the membership by the
 // Provider-assigned CircleID once it is pinned.
 package org.circle.mls
@@ -20,7 +20,7 @@ import java.nio.ByteBuffer
 import java.nio.file.Path
 import java.util.Base64
 
-private const val ORIGIN = "https://provider.example"
+private const val ORIGIN = "https://delivery.example"
 private const val FORMATION = "AAECAwQFBgcICQoLDA0ODw"
 
 /** Stands in for the Provider-assigned CircleID ([0x42; 16]). */
@@ -40,7 +40,7 @@ private fun hex(text: String) = ByteArray(text.length / 2) { text.substring(it *
 
 private fun nowSeconds() = (System.currentTimeMillis() / 1000).toULong()
 
-// RFC 8032 test-vector public keys stand in for CDA HTTP keys.
+// RFC 8032 test-vector public keys stand in for CirclePost HTTP keys.
 private val creatorKey = AuthorizationKey(memberId(7), hex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"))
 private val inviteeKey = AuthorizationKey(memberId(8), hex("3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"))
 
@@ -105,7 +105,7 @@ class CircleMlsSmokeTest {
         CircleMls.openInMemory().use { a ->
             assertThrows<CircleMlsException.UnknownCircle> { a.status(CIRCLE) }
             assertThrows<CircleMlsException.InvalidInput> { a.beginFormation("not-a-formation", memberId(1), ORIGIN) }
-            assertEquals("0.1.0-draft.22", cdaEdition())
+            assertEquals("0.1.0-draft.23", circlepostEdition())
         }
     }
 
@@ -158,7 +158,7 @@ class CircleMlsSmokeTest {
         assertEquals(FormationStage.PAIRING, created.stage)
         val slot = created.slots.first { !it.own }
         val q1 = a.formationPairingQr(created.formationId, slot.slotId, t)
-        assertTrue(q1.startsWith("CIR1:"))
+        assertTrue(q1.startsWith("CP1:"))
         val scan = b.formationScanInvitation(q1, inviteeKey, t)
         val challenge = a.formationScanResponse(created.formationId, scan.responseQr, t)
         val response = b.formationReceive(challenge.outbound.first(), t + 1uL)
@@ -179,7 +179,7 @@ class CircleMlsSmokeTest {
         return created to attestation
     }
 
-    /** CDA-FP-001 direct pairing across the FFI: QR texts and opaque envelopes only. */
+    /** CP-FP-001 direct pairing across the FFI: QR texts and opaque envelopes only. */
     @Test
     fun asynchronousPairingAcrossFfi() {
         CircleMls.openInMemory().use { a -> CircleMls.openInMemory().use { b -> pair(a, b, 1_796_040_000uL) } }

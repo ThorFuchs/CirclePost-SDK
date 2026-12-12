@@ -1,6 +1,6 @@
 // Which nearby devices a carrier connects for a formation. Devices of the
 // same attempt find each other by a short tag derived from the FormationID,
-// which every member learns from Q1 (CDA-FP-001 §3.4). The tag is announced
+// which every member learns from Q1 (CP-FP-001 §3.4). The tag is announced
 // in the open, so an observer can tell that two devices take part in the same
 // attempt (like the recipient key digest in each envelope); it carries no
 // label, key or Circle content. Envelopes themselves are HPKE-protected.

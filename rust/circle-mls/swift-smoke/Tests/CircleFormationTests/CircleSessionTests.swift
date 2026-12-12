@@ -1,7 +1,7 @@
 // CircleSession (Core/Pull) against the in-process FakeProvider: paged Pull,
 // own-echo acceptance, outcome-unknown 503 with an exact resend, a
 // head-changed conflict and a self-update (S04); Leave/closure and a
-// retention gap (S05). The same flows run over real HTTP against the CDA
+// retention gap (S05). The same flows run over real HTTP against the CirclePost
 // reference harness in CircleInteropTests, key rotation included.
 import CircleCore
 import CircleFormation
@@ -23,7 +23,7 @@ extension FormationProviderDriverTests {
         for d in [a, b] {
             XCTAssertEqual(try d.engine.formationStatus(formationId: d.formationID).stage, .activated)
         }
-        let client = CDAClient(origin: try ProviderOrigin(origin), transport: provider)
+        let client = CirclePostClient(origin: try DeliveryOrigin(origin), transport: provider)
         // Both members pinned the same Provider-assigned CircleID.
         let pinned = try [a, b].map { try XCTUnwrap(try $0.engine.formationStatus(formationId: $0.formationID).circleId) }
         XCTAssertEqual(pinned[0], pinned[1])
@@ -60,7 +60,7 @@ extension FormationProviderDriverTests {
         provider.holdAppends = 1
         let uncertain = try await sa.send(Data("fünf".utf8))
         guard case let .pending(messageID, reason, _) = uncertain else { return XCTFail("\(uncertain)") }
-        XCTAssertEqual(reason, "cda.provider_unavailable")
+        XCTAssertEqual(reason, "circlepost.delivery_service_unavailable")
         do {
             _ = try await sa.send(Data("sechs".utf8))
             XCTFail("second record while one is pending")
@@ -184,10 +184,10 @@ extension FormationProviderDriverTests {
         let (sa, _, _, _, provider) = try await activated()
         let retained = CircleSDK.AuthorizationKey.generate()
         // Phase 1 for the retained key: already known (expired); the
-        // confirmation tells it expired (CDA-KL-001).
+        // confirmation tells it expired (CP-KL-001).
         provider.script = [
-            FakeProvider.problem(409, "cda.authorization_key_rotation_conflict"),
-            FakeProvider.problem(410, "cda.authorization_key_rotation_expired"),
+            FakeProvider.problem(409, "circlepost.authorization_key_rotation_conflict"),
+            FakeProvider.problem(410, "circlepost.authorization_key_rotation_expired"),
         ]
         do {
             _ = try await sa.rotateAuthorizationKey(to: retained) { _ in }

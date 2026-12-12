@@ -6,14 +6,14 @@ import org.bouncycastle.crypto.signers.Ed25519Signer
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
-/** RFC 9530 `Content-Digest` with the single `sha-256` member (CDA-AP-001 §7). */
+/** RFC 9530 `Content-Digest` with the single `sha-256` member (CP-AP-001 §7). */
 public object ContentDigest {
     public fun fieldValue(content: ByteArray): String =
         "sha-256=:" + standardBase64(MessageDigest.getInstance("SHA-256").digest(content)) + ":"
 }
 
 /**
- * A Circle-membership HTTP authorization key (CDA-AP-001 §2–3): Ed25519,
+ * A Circle-membership HTTP authorization key (CP-AP-001 §2–3): Ed25519,
  * RFC 8032 deterministic signatures. The private key never leaves the
  * endpoint; it is separate from the MLS signing key.
  */
@@ -78,7 +78,7 @@ public data class MemberCredential(val memberId: MemberId, val key: Authorizatio
 public data class HeaderField(val name: String, val value: String)
 
 /**
- * A signed, ready-to-send CDA request. Headers are in a fixed order with
+ * A signed, ready-to-send CirclePost request. Headers are in a fixed order with
  * exactly one occurrence each.
  */
 public data class SignedRequest(
@@ -94,16 +94,16 @@ public data class SignedRequest(
 
 public sealed class SigningException(message: String) : Exception(message) {
     public class InvalidLifetime(lifetime: Long) : SigningException("invalid signature lifetime $lifetime")
-    public class InvalidMemberId(value: String) : SigningException("invalid CDA-Member-ID $value")
+    public class InvalidMemberId(value: String) : SigningException("invalid CirclePost-Member-ID $value")
 }
 
 /**
- * RFC 9421 HTTP Message Signatures for CDA V1 (CDA-AP-001 §4–8): Ed25519,
- * no `alg` parameter, fixed component and parameter order, `tag="cda-v1"`.
+ * RFC 9421 HTTP Message Signatures for CirclePost V1 (CP-AP-001 §4–8): Ed25519,
+ * no `alg` parameter, fixed component and parameter order, `tag="circlepost-v1"`.
  *
  * @param label signature dictionary label; not interpreted by verifiers.
  */
-public class RequestSigner(public val label: String = "cda") {
+public class RequestSigner(public val label: String = "sig") {
     /** Low-level signing over an explicit target URI and header values. */
     public fun sign(
         method: String,
@@ -125,9 +125,9 @@ public class RequestSigner(public val label: String = "cda") {
         val components = mutableListOf(
             "\"@method\"" to method,
             "\"@target-uri\"" to targetUri,
-            "\"cda-member-id\"" to memberId,
+            "\"circlepost-member-id\"" to memberId,
         )
-        val headers = mutableListOf(HeaderField("CDA-Member-ID", memberId))
+        val headers = mutableListOf(HeaderField("CirclePost-Member-ID", memberId))
         val bytes = content.bytes
         val mediaType = content.mediaType
         if (bytes != null && mediaType != null) {
@@ -138,8 +138,8 @@ public class RequestSigner(public val label: String = "cda") {
             headers += HeaderField("Content-Digest", digest)
         }
         if (messageId != null) {
-            components += "\"cda-message-id\"" to messageId
-            headers += HeaderField("CDA-Message-ID", messageId)
+            components += "\"circlepost-message-id\"" to messageId
+            headers += HeaderField("CirclePost-Message-ID", messageId)
         }
 
         val params = components.joinToString(" ", "(", ")") { it.first } +
@@ -153,10 +153,10 @@ public class RequestSigner(public val label: String = "cda") {
         return SignedRequest(method, targetUri, headers, bytes, base)
     }
 
-    /** Signs one of the 12 CDA operations at the pinned origin. */
+    /** Signs one of the 12 CirclePost operations at the pinned origin. */
     public fun sign(
-        operation: CdaOperation,
-        origin: ProviderOrigin,
+        operation: CirclePostOperation,
+        origin: DeliveryOrigin,
         memberId: MemberId,
         key: AuthorizationKey,
         now: Long,
@@ -178,7 +178,7 @@ public class RequestSigner(public val label: String = "cda") {
     }
 
     public companion object {
-        public const val TAG: String = "cda-v1"
+        public const val TAG: String = "circlepost-v1"
         public const val MAX_LIFETIME_SECONDS: Long = 300
     }
 }
@@ -188,15 +188,15 @@ public enum class AuthorizationKeySlot(public val rawValue: String) {
     /** The key that currently signs this Member's requests. */
     ACTIVE("active"),
 
-    /** A replacement key retained before rotation Phase 1 (CDA-KL-001). */
+    /** A replacement key retained before rotation Phase 1 (CP-KL-001). */
     PENDING("pending"),
 }
 
 public class AuthorizationKeyStoreException(message: String) : Exception(message)
 
 /**
- * Persistent, per-Circle storage of authorization keys (CDA-AP-001 §2–3,
- * CDA-KL-001). On Android, implement it over the Android Keystore or an
+ * Persistent, per-Circle storage of authorization keys (CP-AP-001 §2–3,
+ * CP-KL-001). On Android, implement it over the Android Keystore or an
  * encrypted, non-backed-up store; keys must never be synchronized.
  */
 public interface AuthorizationKeyStore {

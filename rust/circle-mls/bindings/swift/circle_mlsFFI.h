@@ -376,7 +376,7 @@ RustBuffer uniffi_circle_mls_fn_method_circlemls_formation_consent(uint64_t ptr,
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_FORMATION_CREATE
 #define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_FORMATION_CREATE
-RustBuffer uniffi_circle_mls_fn_method_circlemls_formation_create(uint64_t ptr, RustBuffer provider_origin, RustBuffer own_label, RustBuffer other_labels, RustBuffer authorization_key, uint64_t now, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_circle_mls_fn_method_circlemls_formation_create(uint64_t ptr, RustBuffer delivery_origin, RustBuffer own_label, RustBuffer other_labels, RustBuffer authorization_key, uint64_t now, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_METHOD_CIRCLEMLS_FORMATION_DISCARD
@@ -439,9 +439,9 @@ RustBuffer uniffi_circle_mls_fn_method_circlemls_formation_status(uint64_t ptr, 
 RustBuffer uniffi_circle_mls_fn_method_circlemls_formation_stop(uint64_t ptr, RustBuffer formation_id, RustBuffer reason, RustCallStatus *_Nonnull out_status
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_FUNC_CDA_EDITION
-#define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_FUNC_CDA_EDITION
-RustBuffer uniffi_circle_mls_fn_func_cda_edition(RustCallStatus *_Nonnull out_status
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_FUNC_CIRCLEPOST_EDITION
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_FN_FUNC_CIRCLEPOST_EDITION
+RustBuffer uniffi_circle_mls_fn_func_circlepost_edition(RustCallStatus *_Nonnull out_status
     
 );
 #endif
@@ -705,9 +705,9 @@ void ffi_circle_mls_rust_future_free_void(uint64_t handle
 void ffi_circle_mls_rust_future_complete_void(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_CHECKSUM_FUNC_CDA_EDITION
-#define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_CHECKSUM_FUNC_CDA_EDITION
-uint16_t uniffi_circle_mls_checksum_func_cda_edition(void
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_CHECKSUM_FUNC_CIRCLEPOST_EDITION
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLE_MLS_CHECKSUM_FUNC_CIRCLEPOST_EDITION
+uint16_t uniffi_circle_mls_checksum_func_circlepost_edition(void
     
 );
 #endif

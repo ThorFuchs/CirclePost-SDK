@@ -1,10 +1,10 @@
-// CDA-FP-001 §6: carries the provider requests that the circle-mls core
+// CP-FP-001 §6: carries the provider requests that the circle-mls core
 // schedules (provision, own activation confirmation, provider abort) over the
-// typed CDA client, and hands every answer back to the core unchanged in
+// typed CirclePost client, and hands every answer back to the core unchanged in
 // meaning. All decisions — which request, when, how often, what an answer
 // means, pinning the provider-assigned CircleID, local activation — stay in
 // the core; this driver only transports. Requests go to the formation routes
-// `/v1/formations/{formationID}` (CDA edition 0.1.0-draft.22, erratum E04);
+// `/v1/formations/{formationID}` (CirclePost edition 0.1.0-draft.23, erratum E04);
 // the client never sends a CircleID.
 import CircleMLS
 import CircleSDK
@@ -30,7 +30,7 @@ public enum FormationProviderError: Error, Equatable {
     case invalidFormationID(String)
 }
 
-/// Drives one formation's provider interaction (CDA-FP-001 §6.1–6.3).
+/// Drives one formation's provider interaction (CP-FP-001 §6.1–6.3).
 ///
 /// The core persists each request's exposure flag and attempt count before it
 /// returns the request, so a crash between `formationProviderStep` and the
@@ -40,7 +40,7 @@ public enum FormationProviderError: Error, Equatable {
 /// applied.
 public struct FormationProviderDriver: Sendable {
     public let engine: CircleMls
-    public let client: CDAClient
+    public let client: CirclePostClient
     public let credential: MemberCredential
     /// Longest single wait the run performs before returning `.deferred`.
     public let maxWait: UInt64
@@ -49,7 +49,7 @@ public struct FormationProviderDriver: Sendable {
 
     public init(
         engine: CircleMls,
-        client: CDAClient,
+        client: CirclePostClient,
         credential: MemberCredential,
         maxWait: UInt64 = 60,
         clock: @escaping @Sendable () -> UInt64 = { UInt64(Date().timeIntervalSince1970) },
@@ -88,7 +88,7 @@ public struct FormationProviderDriver: Sendable {
         }
     }
 
-    /// One request over the CDA client, mapped to the core's outcome type.
+    /// One request over the CirclePost client, mapped to the core's outcome type.
     /// Throws, without sending, when the request cannot be signed as asked;
     /// the core then still counts it as possibly exposed (conservative).
     func send(_ request: ProviderRequest) async throws -> ProviderOutcome {
@@ -111,7 +111,7 @@ public struct FormationProviderDriver: Sendable {
                 result = try await client.abortFormation(formationID, body: request.body, as: credential)
             }
             return .status(httpStatus: UInt16(result.httpStatus), status: Self.status(result.status))
-        } catch let CDAError.problem(problem, retryAfter) {
+        } catch let CirclePostError.problem(problem, retryAfter) {
             return .problem(httpStatus: UInt16(problem.status), code: problem.code, retryAfter: retryAfter)
         } catch {
             return .unknown(reason: String(describing: error))

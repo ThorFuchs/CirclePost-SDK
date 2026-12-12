@@ -12,7 +12,7 @@ use crate::formation::commitment::digest;
 use crate::formation::keys::{x25519_public, FormationSigner};
 use crate::formation::PROFILE;
 
-const ORIGIN: &str = "https://provider.example";
+const ORIGIN: &str = "https://delivery.example";
 
 fn auth(i: u8) -> AuthorizationKey {
     AuthorizationKey { key_id: encode_b64url(&[i; 16]), public_key: FormationSigner::from_seed(&[i + 100; 32]).unwrap().public_key().to_vec() }

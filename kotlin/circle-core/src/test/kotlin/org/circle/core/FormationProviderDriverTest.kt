@@ -6,8 +6,8 @@ import org.circle.mls.ProviderOperation
 import org.circle.mls.ProviderOutcome
 import org.circle.mls.ProviderRequest
 import org.circle.sdk.AuthorizationKey
-import org.circle.sdk.CdaClient
-import org.circle.sdk.CdaTransport
+import org.circle.sdk.CirclePostClient
+import org.circle.sdk.CirclePostTransport
 import org.circle.sdk.CircleId
 import org.circle.sdk.CircleStatus
 import org.circle.sdk.FormationId
@@ -15,7 +15,7 @@ import org.circle.sdk.HttpResponse
 import org.circle.sdk.MemberCredential
 import org.circle.sdk.MemberId
 import org.circle.sdk.Octets
-import org.circle.sdk.ProviderOrigin
+import org.circle.sdk.DeliveryOrigin
 import org.circle.sdk.SignedRequest
 import org.circle.sdk.StrictJson
 import org.circle.sdk.TransportException
@@ -32,8 +32,8 @@ class FormationProviderDriverTest {
     private val sent = mutableListOf<SignedRequest>()
 
     private fun driver(answer: (SignedRequest) -> HttpResponse): FormationProviderDriver {
-        val transport = CdaTransport { request, _ -> sent += request; answer(request) }
-        val client = CdaClient(ProviderOrigin("https://provider.example"), transport, clock = { 1_796_040_000 })
+        val transport = CirclePostTransport { request, _ -> sent += request; answer(request) }
+        val client = CirclePostClient(DeliveryOrigin("https://delivery.example"), transport, clock = { 1_796_040_000 })
         return FormationProviderDriver(CircleMls.openInMemory(), client, credential)
     }
 
@@ -53,14 +53,14 @@ class FormationProviderDriverTest {
         assertEquals(FormationProviderDriver.status(CircleStatus.fromJson(StrictJson.parse(statusBody))), created.status)
         assertEquals("pending", created.status.state)
         // E04: the formation route; the Provider-assigned CircleID is handed to the core unchanged.
-        assertEquals("https://provider.example/v1/formations/${formation.text}", sent.single().targetUri)
+        assertEquals("https://delivery.example/v1/formations/${formation.text}", sent.single().targetUri)
         assertEquals(circle.text, created.status.circleId)
         assertEquals(formation.text, created.status.formationId)
 
         val problem = driver {
-            json(409, """{"type":"about:blank","title":"t","status":409,"code":"cda.circle_conflict"}""", "application/problem+json")
+            json(409, """{"type":"about:blank","title":"t","status":409,"code":"circlepost.circle_conflict"}""", "application/problem+json")
         }.send(request(ProviderOperation.PROVISION)) as ProviderOutcome.Problem
-        assertEquals("cda.circle_conflict", problem.code)
+        assertEquals("circlepost.circle_conflict", problem.code)
 
         val unknown = driver { throw TransportException.Network("reset") }.send(request(ProviderOperation.ACTIVATE))
         assertTrue(unknown is ProviderOutcome.Unknown)
@@ -89,9 +89,9 @@ class FormationProviderDriverTest {
     fun noCircleIdBeforeProviderAssignment() {
         val engine = CircleMls.openInMemory()
         val key = org.circle.mls.AuthorizationKey(credential.key.keyId.text, credential.key.publicKey.toByteArray())
-        val created = engine.formationCreate("https://provider.example", "Anna", listOf("Eva"), key, 1_796_040_000uL)
+        val created = engine.formationCreate("https://delivery.example", "Anna", listOf("Eva"), key, 1_796_040_000uL)
         assertNull(created.circleId)
-        val client = CdaClient(ProviderOrigin("https://provider.example"), { _, _ -> error("must not send") })
+        val client = CirclePostClient(DeliveryOrigin("https://delivery.example"), { _, _ -> error("must not send") })
         assertNull(FormationProviderDriver(engine, client, credential).pinnedCircleId(created.formationId))
         val e = assertThrows<CircleSessionException.CircleIdNotAssigned> {
             CircleSession.forFormation(engine, client, credential, created.formationId)

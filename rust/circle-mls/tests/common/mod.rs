@@ -9,7 +9,7 @@ use circle_mls::profile::encode_b64url;
 use circle_mls::*;
 use sha2::{Digest, Sha256};
 
-pub const ORIGIN: &str = "https://provider.example";
+pub const ORIGIN: &str = "https://delivery.example";
 
 pub fn real_now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs()

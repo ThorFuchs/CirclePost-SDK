@@ -1,5 +1,5 @@
-//! CDA-FP-001 formation primitives against the draft.22 design vectors and
-//! fixtures (CIR-F02A, CIR-F02B, CDA-PC-001 and the formation/provision
+//! CP-FP-001 formation primitives against the draft.23 design vectors and
+//! fixtures (CIR-F02A, CIR-F02B, CP-PC-001 and the formation/provision
 //! fixtures, copied to tests/fixtures/formation). The deterministic keys are
 //! public test seeds: never production material.
 
@@ -18,7 +18,7 @@ use sha2::{Digest, Sha256};
 
 const F02A: &str = include_str!("fixtures/formation/CIR-F02A-vectors.json");
 const F02B: &str = include_str!("fixtures/formation/CIR-F02B-vectors.json");
-const PC001: &str = include_str!("fixtures/formation/CDA-PC-001-vectors.json");
+const PC001: &str = include_str!("fixtures/formation/CP-PC-001-vectors.json");
 const FORMATION_FIXTURE: &str = include_str!("fixtures/formation/formation-async-v1.json");
 const PROVISION_JCS: &[u8] = include_bytes!("fixtures/formation/circle-provision.jcs.json");
 
@@ -86,7 +86,7 @@ fn graph(n: usize) -> Graph {
 
     let manifest = json!({
         "formationProfile": PROFILE, "formationID": fid,
-        "providerOrigin": "https://provider.example", "membershipPolicy": "fixed",
+        "deliveryOrigin": "https://delivery.example", "membershipPolicy": "fixed",
         "creatorMemberID": mids[0], "initiatorSlotID": slots[0],
         "initiatorFormationSigningKey": public("formation-sign", 0),
         "initiatorRecipientKey": recipient_public(0),
@@ -137,7 +137,7 @@ fn graph(n: usize) -> Graph {
     );
     let f0 = h(commitment::FINALIZATION_START, &start["body"]);
     let descriptor = json!({"formationProfile": PROFILE, "formationID": fid,
-        "providerOrigin": manifest["providerOrigin"], "creatorMemberID": mids[0], "issuedAt": f, "expiresAt": e,
+        "deliveryOrigin": manifest["deliveryOrigin"], "creatorMemberID": mids[0], "issuedAt": f, "expiresAt": e,
         "roster": sorted_by(roster, |m| m["memberID"].as_str().unwrap().to_string())});
     let r0 = h(commitment::ROUTING_ROSTER, &descriptor);
     let offers: Vec<Value> = (1..n)
@@ -229,8 +229,8 @@ fn formation_fixture_and_provision_body_match_the_two_member_graph() {
 }
 
 #[test]
-fn pc001_qr_texts_are_the_draft22_roots() {
-    // CDA-PC-001 binds the code session to the exact F02B Q1/Q2 texts. The
+fn pc001_qr_texts_are_the_draft23_roots() {
+    // CP-PC-001 binds the code session to the exact F02B Q1/Q2 texts. The
     // code-pairing derivations themselves (CPace, HKDF, SAS, tags) are not
     // implemented in this crate (S16); this checks the shared QR layer.
     let v: Value = serde_json::from_str(PC001).unwrap();
@@ -249,7 +249,7 @@ fn pc001_qr_texts_are_the_draft22_roots() {
     // A draft.20 root (with circleID) is not admitted.
     let old = with(&q1, json!({"circleID": id("circle", 2)}));
     assert!(qr::encode(&old).is_err());
-    assert!(qr::decode(&format!("CIR1:{}", encode_b64url(&raw(&old)))).is_err());
+    assert!(qr::decode(&format!("CP1:{}", encode_b64url(&raw(&old)))).is_err());
 }
 
 #[test]
@@ -418,7 +418,7 @@ fn wrap(body: &Value, by: &FormationSigner, recipient_sk: &[u8; 32], scope: &Sco
     let info = envelope::hpke_info(scope, body["recipientMemberID"].as_str().unwrap(),
         body["recipientKeyDigest"].as_str().unwrap(), body["envelopeID"].as_str().unwrap()).unwrap();
     let (enc, ct) = seal_deterministic(recipient_sk, &info, &[], &raw(&record), ikm);
-    let env = json!({"format": "cir-oob-v1", "recipientKeyDigest": body["recipientKeyDigest"],
+    let env = json!({"format": "circlepost-oob-v1", "recipientKeyDigest": body["recipientKeyDigest"],
         "envelopeID": body["envelopeID"], "enc": encode_b64url(&enc), "ciphertext": encode_b64url(&ct)});
     (env, encode_b64url(&info))
 }
@@ -657,19 +657,19 @@ fn production_seal_roundtrips_with_fresh_randomness() {
 fn qr_decode_rejects_noncanonical_and_foreign_texts() {
     let p = pairing();
     let text = qr::encode(&p.q1).unwrap();
-    assert!(qr::decode(&text.replacen("CIR1:", "cir1:", 1)).is_err());
+    assert!(qr::decode(&text.replacen("CP1:", "cp1:", 1)).is_err());
     assert!(qr::decode(&format!("{text}=")).is_err());
     assert!(qr::decode(&format!("{text} ")).is_err());
-    assert!(qr::decode(&format!("CIR1:{}", encode_b64url(b"{\"type\":\"pair-qr-init\"}"))).is_err());
+    assert!(qr::decode(&format!("CP1:{}", encode_b64url(b"{\"type\":\"pair-qr-init\"}"))).is_err());
     let mut extra = p.q1.clone();
     extra["label"] = json!("Anna");
     assert!(qr::encode(&extra).is_err());
     let mut low_order = p.q1.clone();
     low_order["recipientKey"] = json!(encode_b64url(&[0u8; 32]));
     assert!(qr::encode(&low_order).is_err());
-    let spaced = format!("CIR1:{}", encode_b64url(&serde_json::to_vec_pretty(&p.q1).unwrap()));
+    let spaced = format!("CP1:{}", encode_b64url(&serde_json::to_vec_pretty(&p.q1).unwrap()));
     assert!(qr::decode(&spaced).is_err());
-    assert!(qr::decode(&format!("CIR1:{}", "A".repeat(2044))).is_err());
+    assert!(qr::decode(&format!("CP1:{}", "A".repeat(2044))).is_err());
 }
 
 // ---------------------------------------------------------------- helpers

@@ -1,4 +1,4 @@
-//! UniFFI API of the CDA-FP-001 formation state machine (pairing, binding,
+//! UniFFI API of the CP-FP-001 formation state machine (pairing, binding,
 //! finalization to G03)
 //! (SDK-D02). Every call is one IMMEDIATE SQLite transaction on the same
 //! database as the MLS facade: state, replay facts and prepared outbound
@@ -47,7 +47,7 @@ impl Engine for TxEngine<'_> {
     }
 }
 
-/// The member's CDA HTTP authorization key, bound in its acceptance.
+/// The member's CirclePost HTTP authorization key, bound in its acceptance.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct AuthorizationKey {
     /// Canonical base64url KeyID (16 octets).
@@ -86,9 +86,9 @@ pub enum FormationStage {
     /// collecting verified readiness statements.
     GroupEstablished,
     /// G03: a verified ready statement from every member for one context.
-    /// Application records stay blocked until CDA activation.
+    /// Application records stay blocked until CirclePost activation.
     ReadinessComplete,
-    /// CDA activation recorded for exactly this roster commitment.
+    /// CirclePost activation recorded for exactly this roster commitment.
     Activated,
 }
 
@@ -118,7 +118,7 @@ pub struct FormationSlot {
 pub struct FormationStatus {
     pub formation_id: String,
     /// The provider-assigned CircleID, pinned from the first validated
-    /// CircleStatus for this formation (CDA-FP-001 §6.4); None before. Every
+    /// CircleStatus for this formation (CP-FP-001 §6.4); None before. Every
     /// ordinary operation addresses the Circle by this value.
     pub circle_id: Option<String>,
     pub member_id: String,
@@ -127,7 +127,7 @@ pub struct FormationStatus {
     /// Sticky local stop or conflict halt.
     pub stopped: Option<String>,
     /// Known once the manifest is admitted.
-    pub provider_origin: Option<String>,
+    pub delivery_origin: Option<String>,
     pub human_expires_at: Option<u64>,
     pub slots: Vec<FormationSlot>,
     /// B, once every slot is bound (creator) or admitted with FStart.
@@ -143,7 +143,7 @@ pub struct FormationStatus {
     /// Verified ready statements held (own included).
     pub readiness_count: u32,
     pub member_count: u32,
-    /// CDA provider custody, once finalization has started.
+    /// CirclePost provider custody, once finalization has started.
     pub provider: Option<ProviderProgress>,
     /// Temporary formation keys and caches are erased (§5.5).
     pub keys_erased: bool,
@@ -151,7 +151,7 @@ pub struct FormationStatus {
     pub mls_state_erased: bool,
 }
 
-/// Validated provider observation (CDA-FP-001 §5.5).
+/// Validated provider observation (CP-FP-001 §5.5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum ProviderObservation {
     Unknown,
@@ -218,7 +218,7 @@ pub enum ProviderStep {
     Idle { reason: String },
 }
 
-/// A CircleStatus decoded by the validating CDA client.
+/// A CircleStatus decoded by the validating CirclePost client.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct ProviderCircleStatus {
     /// The provider-assigned CircleID. Pinned from the first validated
@@ -241,7 +241,7 @@ pub struct ProviderCircleStatus {
 pub enum ProviderOutcome {
     /// A contract-validated CircleStatus success.
     Status { http_status: u16, status: ProviderCircleStatus },
-    /// A contract-validated CDA Problem.
+    /// A contract-validated CirclePost Problem.
     Problem { http_status: u16, code: String, retry_after: Option<u64> },
     /// Timeout, transport failure, untrusted or inconsistent response: the
     /// provider outcome is unknown.
@@ -261,19 +261,19 @@ fn observation(o: Observation) -> ProviderObservation {
     }
 }
 
-/// What the app needs to activate the formed Circle at the CDA provider
+/// What the app needs to activate the formed Circle at the CirclePost provider
 /// (available after G03).
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct FormationActivation {
     pub formation_id: String,
-    pub provider_origin: String,
+    pub delivery_origin: String,
     pub roster_commitment: String,
     pub formation_context_commitment: String,
     /// F.
     pub issued_at: u64,
     /// E.
     pub expires_at: u64,
-    /// Creator only: the exact JCS bytes of the nine-field CDA provision body
+    /// Creator only: the exact JCS bytes of the nine-field CirclePost provision body
     /// (seven-field routing descriptor D plus C and R; no CircleID). None on
     /// a noncreator device.
     pub provision_body: Option<Vec<u8>>,
@@ -293,14 +293,14 @@ pub enum TransferDisposition {
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct FormationOutput {
     pub disposition: TransferDisposition,
-    /// Exact cir-oob-v1 envelopes to deliver to the counterpart, unchanged.
+    /// Exact circlepost-oob-v1 envelopes to deliver to the counterpart, unchanged.
     pub outbound: Vec<Vec<u8>>,
     pub status: FormationStatus,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct InvitationScan {
-    /// QR text (`CIR1:`) to show to the creator.
+    /// QR text (`CP1:`) to show to the creator.
     pub response_qr: String,
     pub status: FormationStatus,
 }
@@ -432,7 +432,7 @@ fn status(state: &FormationState) -> Result<FormationStatus> {
         role: if state.role == Role::Creator { FormationRole::Creator } else { FormationRole::Invitee },
         stage,
         stopped: state.stopped.clone(),
-        provider_origin: manifest.and_then(|m| m["providerOrigin"].as_str()).map(String::from),
+        delivery_origin: manifest.and_then(|m| m["deliveryOrigin"].as_str()).map(String::from),
         human_expires_at: manifest.and_then(|m| m["humanIssuedAt"].as_u64()).map(|h| h + HUMAN_WINDOW),
         slots,
         bound_roster_commitment,
@@ -479,29 +479,29 @@ fn random_member_id() -> Result<String> {
 
 #[uniffi::export]
 impl CircleMls {
-    // MARK: Asynchronous formation (CDA-FP-001), pairing and binding
+    // MARK: Asynchronous formation (CP-FP-001), pairing and binding
 
     /// Creator: freezes a new formation attempt at H = `now`: fresh
     /// FormationID, MemberID, slot IDs and per-attempt keys (no CircleID: the
     /// provider assigns it at the first provision); the
     /// manifest with the creator's slot and 1..7 further slots; one signed
-    /// invitation per slot; the creator's own binding. `provider_origin` must
+    /// invitation per slot; the creator's own binding. `delivery_origin` must
     /// be the participant-approved canonical HTTPS origin.
     pub fn formation_create(
         &self,
-        provider_origin: String,
+        delivery_origin: String,
         own_label: String,
         other_labels: Vec<String>,
         authorization_key: AuthorizationKey,
         now: u64,
     ) -> Result<FormationStatus> {
-        check_origin(&provider_origin)?;
+        check_origin(&delivery_origin)?;
         self.with_tx(|tx| {
             let formation_id = random_member_id()?;
             let member_id = random_member_id()?;
             let (mls_key, engine) = new_mls_identity()?;
             let state = pairing::create(NewCreator {
-                origin: &provider_origin,
+                origin: &delivery_origin,
                 own_label: &own_label,
                 other_labels: &other_labels,
                 authorization_key: auth_value(&authorization_key),
@@ -510,14 +510,14 @@ impl CircleMls {
                 member_id: member_id.clone(),
                 now,
             })?;
-            insert_forming(tx, &formation_id, &member_id, &provider_origin, &mls_key, engine)?;
+            insert_forming(tx, &formation_id, &member_id, &delivery_origin, &mls_key, engine)?;
             let text = serde_json::to_string(&state).map_err(|e| CircleMlsError::Storage(e.to_string()))?;
             store::insert_formation(tx, &formation_id, &state.recipient_key_digest()?, &text, None)?;
             status(&state)
         })
     }
 
-    /// Creator: the Q1 text (`CIR1:`) to show for one unbound slot. Shows the
+    /// Creator: the Q1 text (`CP1:`) to show for one unbound slot. Shows the
     /// live session again unchanged; after expiry it starts a new invitation
     /// generation (at most 32) with a fresh session.
     pub fn formation_pairing_qr(&self, formation_id: String, slot_id: String, now: u64) -> Result<String> {
@@ -569,7 +569,7 @@ impl CircleMls {
         })
     }
 
-    /// Either role: admits one received cir-oob-v1 envelope. The attempt is
+    /// Either role: admits one received circlepost-oob-v1 envelope. The attempt is
     /// selected by the envelope's recipient key digest; unknown or invalid
     /// envelopes change nothing. Returns any response envelopes to deliver.
     pub fn formation_receive(&self, envelope: Vec<u8>, now: u64) -> Result<FormationOutput> {
@@ -599,7 +599,7 @@ impl CircleMls {
             // Circle membership with the pre-generated MLS key starts now.
             if !had_manifest && state.role == Role::Invitee {
                 if let (Some(m), Some(e)) = (&state.manifest, engine.take()) {
-                    let origin = m["providerOrigin"].as_str().unwrap_or_default().to_string();
+                    let origin = m["deliveryOrigin"].as_str().unwrap_or_default().to_string();
                     let key = crate::profile::decode_b64url(&state.mls_signature_key, 32)?;
                     insert_forming(tx, &state.formation_id, &state.member_id, &origin, &key, e)?;
                 }
@@ -649,7 +649,7 @@ impl CircleMls {
         })
     }
 
-    // MARK: Finalization (CDA-FP-001 §3.2, §4)
+    // MARK: Finalization (CP-FP-001 §3.2, §4)
 
     /// Creator: fixes the one FStart at F = `now` (every slot bound, inside
     /// the human window) and returns one finalization-start envelope per
@@ -665,7 +665,7 @@ impl CircleMls {
         })
     }
 
-    /// After G03: the values for CDA activation (informational; the requests
+    /// After G03: the values for CirclePost activation (informational; the requests
     /// themselves come from [`Self::formation_provider_step`]).
     pub fn formation_activation(&self, formation_id: String) -> Result<FormationActivation> {
         self.with_tx(|tx| {
@@ -677,7 +677,7 @@ impl CircleMls {
             let f = state.fin()?;
             Ok(FormationActivation {
                 formation_id: state.formation_id.clone(),
-                provider_origin: state.manifest.as_ref().and_then(|m| m["providerOrigin"].as_str()).unwrap_or_default().into(),
+                delivery_origin: state.manifest.as_ref().and_then(|m| m["deliveryOrigin"].as_str()).unwrap_or_default().into(),
                 roster_commitment: f.r.clone().expect("G03"),
                 formation_context_commitment: f.c.clone().expect("G03"),
                 issued_at: f.f(),
@@ -687,7 +687,7 @@ impl CircleMls {
         })
     }
 
-    // MARK: Advisory stop and custody (CDA-FP-001 §5.2.1, §5.5)
+    // MARK: Advisory stop and custody (CP-FP-001 §5.2.1, §5.5)
 
     /// The person's explicit cancel of a bound attempt: records the sticky
     /// stop, then returns one signed advisory stop per bound counterpart
@@ -716,7 +716,7 @@ impl CircleMls {
         })
     }
 
-    // MARK: CDA provider (CDA-FP-001 §6, §6.2.1)
+    // MARK: CirclePost provider (CP-FP-001 §6, §6.2.1)
 
     /// The next provider request, a wait, or why nothing is due. A returned
     /// request is already durably recorded as possibly exposed and counted;

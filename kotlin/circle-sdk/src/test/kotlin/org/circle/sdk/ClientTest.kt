@@ -10,14 +10,14 @@ import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
 
 class ClientTest {
-    private val origin = ProviderOrigin("https://provider.example")
+    private val origin = DeliveryOrigin("https://delivery.example")
     private val circle = CircleId.parse("AAECAwQFBgcICQoLDA0ODw")
     private val formation = FormationId.parse("v9ka8LHbOyB33Xld05-LcQ")
     private val credential = MemberCredential(MemberId.parse("EBESExQVFhcYGRobHB0eHw"), AuthorizationKey.generate())
     private val messageId = MessageId.parse("m1.1796040000.AAAAAAAAAAAAAAAAAAAAAA")
     private val payload = "opaque-mls-private-message".octets()
 
-    private fun client(transport: MockTransport) = CdaClient(origin, transport, clock = { 1_796_040_000 })
+    private fun client(transport: MockTransport) = CirclePostClient(origin, transport, clock = { 1_796_040_000 })
 
     private fun receipt(sequence: Long, payload: Octets, id: String = messageId.text): HttpResponse {
         val digest = Base64Url.encode(payload.sha256())
@@ -37,7 +37,7 @@ class ClientTest {
         assertEquals(7_776_000L, caps.pinnedOffer.retentionSeconds)
         val sent = transport.sent.first().first
         assertEquals("GET", sent.method)
-        assertEquals("https://provider.example/v1/capabilities", sent.targetUri)
+        assertEquals("https://delivery.example/v1/capabilities", sent.targetUri)
         assertEquals(listOf("Cache-Control"), sent.headers.map { it.name })
         assertEquals("no-store, no-cache", sent.header("Cache-Control"))
         assertNull(sent.body)
@@ -45,8 +45,8 @@ class ClientTest {
 
     @Test
     fun incompatibleDiscoveryIsUntrusted() = runBlocking {
-        val old = fixtureText("capabilities-core.json").replace("draft.22", "draft.20")
-        val e = assertThrows<CdaException.UntrustedResponse> { runBlocking { client(ok(json(200, old))).capabilities() } }
+        val old = fixtureText("capabilities-core.json").replace("draft.23", "draft.22")
+        val e = assertThrows<CirclePostException.UntrustedResponse> { runBlocking { client(ok(json(200, old))).capabilities() } }
         assertTrue(e.reason.contains("version"), e.reason)
     }
 
@@ -58,8 +58,8 @@ class ClientTest {
         assertEquals(42uL, result.receipt.sequence)
         val (sent, limit) = transport.sent.first()
         assertEquals(16_384, limit)
-        assertEquals("https://provider.example/v1/circles/AAECAwQFBgcICQoLDA0ODw/messages?atHead=41", sent.targetUri)
-        assertEquals(messageId.text, sent.header("CDA-Message-ID"))
+        assertEquals("https://delivery.example/v1/circles/AAECAwQFBgcICQoLDA0ODw/messages?atHead=41", sent.targetUri)
+        assertEquals(messageId.text, sent.header("CirclePost-Message-ID"))
         assertEquals("application/octet-stream", sent.header("Content-Type"))
         assertNotNull(sent.header("Signature"))
         assertEquals(payload, sent.body)
@@ -73,7 +73,7 @@ class ClientTest {
             "wrong id" to receipt(42, payload, "m1.1796040000.AQAAAAAAAAAAAAAAAAAAAA"),
         )
         for ((label, response) in cases) {
-            val e = assertThrows<CdaException.InconsistentResponse>(label) {
+            val e = assertThrows<CirclePostException.InconsistentResponse>(label) {
                 runBlocking { client(ok(response)).append(circle, 41uL, messageId, payload, credential) }
             }
             assertTrue(e.outcomeUnknown, label)
@@ -83,13 +83,13 @@ class ClientTest {
     @Test
     fun appendProblemAndUnknownOutcome() = runBlocking {
         val transport = MockTransport(
-            listOf(Result.success(problem(409, "cda.head_changed")), Result.failure(TransportException.Network("connection reset"))),
+            listOf(Result.success(problem(409, "circlepost.head_changed")), Result.failure(TransportException.Network("connection reset"))),
         )
         val c = client(transport)
-        val p = assertThrows<CdaException.ProblemResponse> { runBlocking { c.append(circle, 41uL, messageId, payload, credential) } }
-        assertEquals("cda.head_changed", p.problem.code)
+        val p = assertThrows<CirclePostException.ProblemResponse> { runBlocking { c.append(circle, 41uL, messageId, payload, credential) } }
+        assertEquals("circlepost.head_changed", p.problem.code)
         assertTrue(!p.outcomeUnknown)
-        val t = assertThrows<CdaException.Transport> { runBlocking { c.append(circle, 41uL, messageId, payload, credential) } }
+        val t = assertThrows<CirclePostException.Transport> { runBlocking { c.append(circle, 41uL, messageId, payload, credential) } }
         assertEquals("connection reset", (t.error as TransportException.Network).reason)
         assertTrue(t.outcomeUnknown)
         // Two sends, each with its own fresh nonce: no replayed signature.
@@ -105,9 +105,9 @@ class ClientTest {
             Triple("oversize", Octets(ByteArray(65_537)), 1uL),
             Triple("no sequence left", Octets.of(1), ULong.MAX_VALUE - 1uL),
         )) {
-            assertThrows<CdaException.InvalidRequest>(label) { runBlocking { c.append(circle, head, messageId, body, credential) } }
+            assertThrows<CirclePostException.InvalidRequest>(label) { runBlocking { c.append(circle, head, messageId, body, credential) } }
         }
-        assertThrows<CdaException.InvalidRequest> { runBlocking { c.provisionCircle(formation, Octets(ByteArray(16_385)), credential) } }
+        assertThrows<CirclePostException.InvalidRequest> { runBlocking { c.provisionCircle(formation, Octets(ByteArray(16_385)), credential) } }
         assertTrue(transport.sent.isEmpty())
     }
 
@@ -120,11 +120,11 @@ class ClientTest {
         assertEquals(listOf(41uL, 42uL), fetched.messages.map { it.sequence })
         assertEquals(1_048_576, transport.sent[0].second)
         assertEquals(
-            "https://provider.example/v1/circles/AAECAwQFBgcICQoLDA0ODw/messages?after=40&limit=2",
+            "https://delivery.example/v1/circles/AAECAwQFBgcICQoLDA0ODw/messages?after=40&limit=2",
             transport.sent[0].first.targetUri,
         )
         for ((after, limit) in listOf(39uL to 2uL, 40uL to 1uL)) {
-            assertThrows<CdaException.InconsistentResponse>("after $after limit $limit") {
+            assertThrows<CirclePostException.InconsistentResponse>("after $after limit $limit") {
                 runBlocking { c.fetch(circle, after, limit, credential) }
             }
         }
@@ -132,28 +132,28 @@ class ClientTest {
 
     @Test
     fun fetchPageRules() {
-        fun page(text: String) = CdaResponse.decode(MessagePage::fromJson, text.encodeToByteArray())
+        fun page(text: String) = CirclePostResponse.decode(MessagePage::fromJson, text.encodeToByteArray())
         val emptyAtHead =
             page("""{"messages":[],"nextCursor":"47","headAtRead":"47","retentionFloorAtRead":"1","hasMore":false,"stateAtRead":"active"}""")
-        assertDoesNotThrow { CdaClient.checkPage(emptyAtHead, 47uL, null) }
-        assertThrows<CdaException.InconsistentResponse>("empty before head") { CdaClient.checkPage(emptyAtHead, 46uL, null) }
+        assertDoesNotThrow { CirclePostClient.checkPage(emptyAtHead, 47uL, null) }
+        assertThrows<CirclePostException.InconsistentResponse>("empty before head") { CirclePostClient.checkPage(emptyAtHead, 46uL, null) }
         val lyingHasMore =
             page("""{"messages":[],"nextCursor":"47","headAtRead":"47","retentionFloorAtRead":"1","hasMore":true,"stateAtRead":"active"}""")
-        assertThrows<CdaException.InconsistentResponse>("hasMore at head") { CdaClient.checkPage(lyingHasMore, 47uL, null) }
+        assertThrows<CirclePostException.InconsistentResponse>("hasMore at head") { CirclePostClient.checkPage(lyingHasMore, 47uL, null) }
         val floorAhead =
             page("""{"messages":[],"nextCursor":"47","headAtRead":"47","retentionFloorAtRead":"48","hasMore":false,"stateAtRead":"active"}""")
-        assertDoesNotThrow { CdaClient.checkPage(floorAhead, 47uL, null) }
-        assertThrows<CdaException.InconsistentResponse>("floor beyond cursor") { CdaClient.checkPage(floorAhead, 45uL, null) }
+        assertDoesNotThrow { CirclePostClient.checkPage(floorAhead, 47uL, null) }
+        assertThrows<CirclePostException.InconsistentResponse>("floor beyond cursor") { CirclePostClient.checkPage(floorAhead, 45uL, null) }
     }
 
     @Test
     fun headAgainstPinnedOffer() = runBlocking {
         val head = fixture("log-head-closed.json")
-        val caps = CdaResponse.decode(Capabilities::fromJson, fixture("capabilities-core.json"))
+        val caps = CirclePostResponse.decode(Capabilities::fromJson, fixture("capabilities-core.json"))
         val c = client(ok(json(200, head), json(200, head)))
         assertEquals(9_007_199_254_740_993uL, c.head(circle, credential, caps.pinnedOffer).head)
         val other = PinnedOffer(10_000, 16_777_216, 60, 12, 120, 86_461)
-        assertThrows<CdaException.InconsistentResponse> { runBlocking { c.head(circle, credential, other) } }
+        assertThrows<CirclePostException.InconsistentResponse> { runBlocking { c.head(circle, credential, other) } }
         Unit
     }
 
@@ -181,17 +181,17 @@ class ClientTest {
         assertEquals(formation, result.status.formationId)
         val sent = transport.sent.single().first
         assertEquals("PUT", sent.method)
-        assertEquals("https://provider.example/v1/formations/v9ka8LHbOyB33Xld05-LcQ", sent.targetUri)
+        assertEquals("https://delivery.example/v1/formations/v9ka8LHbOyB33Xld05-LcQ", sent.targetUri)
         assertTrue(sent.body!!.toByteArray().contentEquals(body))
         // Client admission is not implemented: the token field is never sent.
-        assertNull(sent.header("CDA-Admission-Token"))
-        assertTrue(sent.signatureBase.contains("\"@target-uri\": https://provider.example/v1/formations/v9ka8LHbOyB33Xld05-LcQ\n"))
+        assertNull(sent.header("CirclePost-Admission-Token"))
+        assertTrue(sent.signatureBase.contains("\"@target-uri\": https://delivery.example/v1/formations/v9ka8LHbOyB33Xld05-LcQ\n"))
     }
 
     @Test
     fun formationStatusMustMatchTheFormation() = runBlocking {
         val other = "EBESExQVFhcYGRobHB0eHw"
-        assertThrows<CdaException.InconsistentResponse> {
+        assertThrows<CirclePostException.InconsistentResponse> {
             runBlocking { client(ok(circleStatus(formationId = other, httpStatus = 202))).confirmActivation(formation, "{}".octets(), credential) }
         }
         // Any CircleID is accepted here; pinning and conflict are the core's decision.
@@ -199,14 +199,14 @@ class ClientTest {
         assertEquals(CircleId.parse(other), activation.status.circleId)
         val abort = ok(circleStatus(httpStatus = 200))
         client(abort).abortFormation(formation, "{}".octets(), credential)
-        assertEquals("https://provider.example/v1/formations/v9ka8LHbOyB33Xld05-LcQ/formation-abort", abort.sent.single().first.targetUri)
+        assertEquals("https://delivery.example/v1/formations/v9ka8LHbOyB33Xld05-LcQ/formation-abort", abort.sent.single().first.targetUri)
     }
 
     @Test
     fun admissionRequiredIsATrustedProblem() = runBlocking {
-        val c = client(ok(problem(403, "cda.admission_required")))
-        val p = assertThrows<CdaException.ProblemResponse> { runBlocking { c.provisionCircle(formation, "{}".octets(), credential) } }
-        assertEquals("cda.admission_required", p.problem.code)
+        val c = client(ok(problem(403, "circlepost.admission_required")))
+        val p = assertThrows<CirclePostException.ProblemResponse> { runBlocking { c.provisionCircle(formation, "{}".octets(), credential) } }
+        assertEquals("circlepost.admission_required", p.problem.code)
         Unit
     }
 
@@ -215,7 +215,7 @@ class ClientTest {
         val body = fixture("leave-receipt-first.json")
         assertEquals(9_007_199_254_740_993uL, client(ok(json(200, body))).leave(circle, credential).finalHead)
         val stranger = MemberCredential(MemberId.parse("MDEyMzQ1Njc4OTo7PD0-Pw"), AuthorizationKey.generate())
-        assertThrows<CdaException.InconsistentResponse> { runBlocking { client(ok(json(200, body))).leave(circle, stranger) } }
+        assertThrows<CirclePostException.InconsistentResponse> { runBlocking { client(ok(json(200, body))).leave(circle, stranger) } }
         Unit
     }
 

@@ -1,4 +1,4 @@
-//! Durable direct pairing and slot binding (CDA-FP-001 §3, §5.3.1) for both
+//! Durable direct pairing and slot binding (CP-FP-001 §3, §5.3.1) for both
 //! roles. The state of one local formation attempt is a single serialized
 //! [`FormationState`] row; every operation loads it, checks, mutates and
 //! writes it back together with its replay facts in one SQLite transaction,
@@ -125,7 +125,7 @@ pub(crate) struct FormationState {
     #[serde(default)]
     pub discarded: bool,
     /// The provider-assigned CircleID, pinned from the first validated
-    /// CircleStatus of this formation (CDA-FP-001 §6.4). Never chosen or
+    /// CircleStatus of this formation (CP-FP-001 §6.4). Never chosen or
     /// proposed by the client and never part of a formation record.
     #[serde(default)]
     pub circle_id: Option<String>,
@@ -310,7 +310,7 @@ pub(crate) fn create(c: NewCreator) -> Result<FormationState> {
     let manifest = json!({
         "formationProfile": PROFILE,
         "formationID": state.formation_id,
-        "providerOrigin": c.origin,
+        "deliveryOrigin": c.origin,
         "membershipPolicy": "fixed",
         "creatorMemberID": state.member_id,
         "initiatorSlotID": own_slot,

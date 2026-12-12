@@ -1,4 +1,4 @@
-// Shared support for the interop tests against the CDA local reference
+// Shared support for the interop tests against the CirclePost local reference
 // provider harness: an n-member offline formation (pairing and binding one
 // person after another, then routed finalization transfers), harness
 // endpoints from the environment, and a clock that follows the harness's
@@ -46,17 +46,17 @@ struct Harness: Sendable {
 
     static func fromEnvironment() throws -> Harness {
         let env = ProcessInfo.processInfo.environment
-        guard let port = env["CDA_S04_PORT"].flatMap(UInt16.init), let origin = env["CDA_S04_ORIGIN"] else {
+        guard let port = env["CIRCLEPOST_S04_PORT"].flatMap(UInt16.init), let origin = env["CIRCLEPOST_S04_ORIGIN"] else {
             throw XCTSkip("no local provider harness (run scripts/circle-s04-interop.sh)")
         }
         return Harness(origin: origin, transport: try XCTUnwrap(URLSessionTransport(loopbackPort: port)),
-                       control: env["CDA_S04_CONTROL"].flatMap(URL.init(string:)))
+                       control: env["CIRCLEPOST_S04_CONTROL"].flatMap(URL.init(string:)))
     }
 
-    var client: CDAClient {
+    var client: CirclePostClient {
         get throws {
             let clock = clock
-            return CDAClient(origin: try ProviderOrigin(origin), transport: transport, clock: { Int64(clock.now) })
+            return CirclePostClient(origin: try DeliveryOrigin(origin), transport: transport, clock: { Int64(clock.now) })
         }
     }
 
@@ -80,7 +80,7 @@ struct Harness: Sendable {
             clock: { clock.now }, sleep: { seconds in try await harness.advanceClock(by: seconds) })
     }
 
-    // MARK: Test control (loopback only, never part of the CDA surface)
+    // MARK: Test control (loopback only, never part of the CirclePost surface)
 
     private func post(_ path: String, _ body: [String: Any]? = nil) async throws -> [String: Any] {
         guard let control else { throw XCTSkip("harness started without --control-port") }
@@ -122,7 +122,7 @@ struct Harness: Sendable {
         let (creatorKey, creatorSigning) = authorizationKey()
         let creator = try CircleMls.open(path: dir.appendingPathComponent("m0.sqlite").path)
         let created = try creator.formationCreate(
-            providerOrigin: origin, ownLabel: labels[0], otherLabels: Array(labels.dropFirst()), authorizationKey: creatorKey, now: h)
+            deliveryOrigin: origin, ownLabel: labels[0], otherLabels: Array(labels.dropFirst()), authorizationKey: creatorKey, now: h)
         var devices = [(creator, created.formationId, creatorSigning)]
         for (i, slot) in created.slots.filter({ !$0.own }).enumerated() {
             let now = h + 10 * UInt64(i + 1)
@@ -176,7 +176,7 @@ struct Harness: Sendable {
         return members
     }
 
-    /// CDA-FP-001 §6 activation over HTTP: the creator provisions and
+    /// CP-FP-001 §6 activation over HTTP: the creator provisions and
     /// confirms, every invitee confirms, then everyone observes `active`.
     /// Returns the Provider-assigned CircleID every member pinned (E04).
     @discardableResult
@@ -189,7 +189,7 @@ struct Harness: Sendable {
             let run = try await driver(m, maxWait: 5).run(formationID: m.formationID)
             guard case let .idle(_, status) = run else {
                 XCTFail("\(run)")
-                throw CDAError.invalidRequest("activation did not settle")
+                throw CirclePostError.invalidRequest("activation did not settle")
             }
             XCTAssertEqual(status.stage, .activated)
             XCTAssertTrue(status.keysErased)
@@ -206,7 +206,7 @@ func plaintexts(_ s: CircleSession) throws -> [String] {
 }
 
 func temporaryDirectory() throws -> URL {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("cda-s05-\(UUID().uuidString)")
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("circlepost-s05-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     return dir
 }

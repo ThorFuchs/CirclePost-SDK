@@ -1,13 +1,13 @@
 # Formation vectors and fixtures
 
-Unmodified copies from Circle-Delivery-API, edition `0.1.0-draft.22` (CDA erratum E04), commit `9b873a1ade342c33f9f45ea2d9a2a3226135b2bc`:
+Unmodified copies from CirclePost-Spec, edition `0.1.0-draft.23` (erratum CP-E01), commit `41b70abc44c789606f658dee58a8a2e88dd57202`:
 
 | File | Source path | SHA-256 |
 |---|---|---|
-| `CIR-F02A-vectors.json` | `protocol/formation/cir-f02a/CIR-F02A-vectors.json` | `e8bdb50bccf6c22f4f5a7950bb09d9ed85ad7bd4e8d59ef04ab5c69ef24903d4` |
-| `CIR-F02B-vectors.json` | `protocol/formation/cir-f02b/CIR-F02B-vectors.json` | `411675c862b8822484ed047590da7ac771296a0535020e960ddd2a613a82ab2f` |
-| `CDA-PC-001-vectors.json` | `protocol/formation/pair-code/CDA-PC-001-vectors.json` | `7034d055334ff684b76c72952cf6e75720787a46b6abd0de16ba2bf9e69c5759` |
-| `formation-async-v1.json` | `protocol/fixtures/formation-async-v1.json` | `be48923dafc5e04a243daab6529e4cc40d1697604a1d36db39398aa1caaa8752` |
-| `circle-provision.jcs.json` | `protocol/fixtures/circle-provision.jcs.json` | `3b61d57e46f9e4ce50178d5e99c7d1990592deb019adc6c78d3e431e7544b65e` |
+| `CIR-F02A-vectors.json` | `test-vectors/formation/cir-f02a/CIR-F02A-vectors.json` | `01178b1c77d17758ccffe73e0f53697a290f3225bdc6c90c18a45f37e0a7f9ed` |
+| `CIR-F02B-vectors.json` | `test-vectors/formation/cir-f02b/CIR-F02B-vectors.json` | `b944ff899b4f41b502d36364f14816469a5ed04e9263ab515f0b5fb0a7dc3994` |
+| `CP-PC-001-vectors.json` | `test-vectors/formation/pair-code/CP-PC-001-vectors.json` | `5e50c91d76f8a5554320b3c2a867f96e2f2b60d9ef07ab5b4749248d6edda245` |
+| `formation-async-v1.json` | `test-vectors/fixtures/formation-async-v1.json` | `aa7f8991654d7d6882f2a7edf157246dbc46a7671af6d874bb435015804c9a28` |
+| `circle-provision.jcs.json` | `test-vectors/fixtures/circle-provision.jcs.json` | `d7af9386451142ed61b41863196a9f7fe6a5b3a4616de9d13dc68d8a8e05f29f` |
 
-The vectors are design-only. They use public deterministic test seeds and synthetic MLS values (the CDA-PC-001 CPace shares and ISK are synthetic too). They are not production keys, not MLS evidence and not CDA conformance. Do not edit them here. A change requires a numbered, owner-approved CDA erratum and a fresh copy.
+The vectors are design-only. They use public deterministic test seeds and synthetic MLS values (the CP-PC-001 CPace shares and ISK are synthetic too). They are not production keys, not MLS evidence and not CirclePost conformance. Do not edit them here. A change requires a numbered, owner-approved CirclePost erratum and a fresh copy.
