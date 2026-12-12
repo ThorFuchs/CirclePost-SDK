@@ -118,14 +118,17 @@ This is local evidence only. It is not CirclePost conformance, not native-device
 | S14 | Local profiles and ChatStore | done for Linux, macOS and the iOS simulator ([SDK-D13](docs/decisions/SDK-D13-s14-profiles-and-chat-store.md), [CSDK-LP-001](docs/spec/CSDK-LP-001-local-profiles.md)): profiles with a per-profile lock and key namespace, `FileAuthorizationKeyStore`, async `ChatStore` with atomic message batches, `CircleChatSQLite` on Swift-SQLite's model layer. Kit tests 14/14 on Linux and macOS; interop 10/10 on Linux (334 requests) with JSON and SQLite devices in the same Circles; iOS app builds with iOS 18 and its two-simulator UI test passes. |
 | S14c | Edition draft.23: CirclePost rename (CP-E01) | done for Linux ([SDK-D14](docs/decisions/SDK-D14-cp-e01-draft23.md)): Rust core, Swift and Kotlin SDK on the CirclePost identifiers, labels and error codes; fixtures and vectors byte-exact from CirclePost-Spec; the Swift Delivery Service and the monitor moved to CirclePost-Server. Interop: Swift client 10/10 against the Node harness (CirclePost-Cloudflare) and against CirclePost-Server, Kotlin client 3/3. Public `CDA*`/`Cda*` types became `CirclePost*`, `ProviderOrigin` became `DeliveryOrigin`; module names are unchanged until the Rust SDK architecture decision. |
 | S14b | Edition draft.22: provider-assigned CircleIDs (CDA-E04) and client admission against Circle-creation abuse (CDA-E03) | in progress. E04 is implemented in the Rust core, the Swift provider and the Swift SDK (`CircleSDK`, `CircleFormation`, `CircleCore`, `CircleChatKit`, `CircleChatSQLite`; Linux: interop 10/10 against both the Node and the Swift provider, 335 requests each). Client admission with enrollment tokens is implemented for Linux ([SDK-D15](docs/decisions/SDK-D15-client-admission.md), PROPOSED): a Rust token core (RFC 9474/9578 type 2), the Swift and Kotlin `AdmissionWallet` per profile and origin, and `FormationProviderDriver` sending a bound token with provision (and activation) plus one retry after `admission_required`. Interop with `CIRCLE_INTEROP_ADMISSION` passes against CirclePost-Server and the Node harness. App Attest, Android Key Attestation and envelope credentials are open. Design (formation routes under `/v1/formations/{formationID}`, MLS group_id = formationID, no permanent ID records; [CSDK-CA-001](docs/spec/CSDK-CA-001-client-admission.md); CirclePost proposal E03 with draft profile CP-CA-001, decision CDA-D15, envelope blueprint CP-02B): Privacy Pass tokens at Circle creation, issued against App Attest, Android Key Attestation or operator enrollment tokens; envelope-credential hook |
-| S15 | Network carrier (DNS-SD + TCP) for macOS, Linux and Android | planned |
-| S16 | Direct code pairing (CP-PC-001, erratum E02) in the Rust core | planned |
-| S17 | macOS SwiftUI chat app | planned |
-| S18 | Linux terminal chat on SwiftTUI ([SDK-D12](docs/decisions/SDK-D12-tui-library-spike.md)) | planned |
-| S19 | Android demo chat, iOS ↔ Android | planned |
+| S15a | Rust workspace, `circlepost-mls` rename, `circlepost-core`: sans-I/O CirclePost layer (wire types, JCS, RFC 9421 signing, response contract) ([SDK-D16](docs/decisions/SDK-D16-rust-sdk-architecture.md)) | in progress |
+| S15b | Session and formation in `circlepost-core`; direct code pairing (CP-PC-001) | planned |
+| S15c | Rust SDK `circlepost` (tokio, reqwest, keyring) and `circlepost-cli`; interop with the Rust client against both servers | planned |
+| S15d | `circlepost-chat`, `circlepost-localhost`, `tauri-plugin-circlepost`; chat examples (web, Tauri, local); desktop ↔ iPhone in one Circle | planned |
+| S16 | `circlepost-ffi`; Swift SDK onto the FFI, one `CirclePost` product, `FormationDelivery*` names | planned |
+| S17 | Kotlin SDK onto the FFI (`org.circlepost.*`); Android demo chat, iOS ↔ Android | planned |
+| S18 | Linux terminal chat on `circlepost-cli` (supersedes the SwiftTUI plan of [SDK-D12](docs/decisions/SDK-D12-tui-library-spike.md)) | planned |
+| S19 | Network carrier (DNS-SD + TCP) for desktop and Android | planned |
 | S20 | LAN TLS with a local CA, real devices | planned |
 
-Proposed re-plan: [SDK-D16](docs/decisions/SDK-D16-rust-sdk-architecture.md) (PROPOSED) makes Rust the third full SDK with the `circlepost-*` crates, moves Swift and Kotlin onto one sans-I/O core and re-orders S15–S20. The table above stays in force until the owner approves it.
+The plan for S15–S20 follows [SDK-D16](docs/decisions/SDK-D16-rust-sdk-architecture.md) (accepted 2026-12-12): Rust is the third full SDK with the `circlepost-*` crates, and Swift and Kotlin move onto one sans-I/O core.
 
 ## Consumer independence
 

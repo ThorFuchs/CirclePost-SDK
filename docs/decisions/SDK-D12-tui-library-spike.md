@@ -1,6 +1,7 @@
 # SDK-D12 — Linux terminal client: TUI library spike
 
 **Status:** ACCEPTED — owner decision 2026-12-11: SwiftTUI/swift-tui ("Wir gehen mit Swift TUI")
+**Superseded:** 2026-12-12 by [SDK-D16](SDK-D16-rust-sdk-architecture.md) for the terminal client. The Linux terminal chat (S18) builds on the Rust crate `circlepost-cli`. This record stays as the evaluation of the two Swift libraries.
 **Date:** 2026-12-11
 **Method:** architecture and API review of the two repositories the owner shortlisted. Nothing was built or run. Read-only clones at the commits below.
 
