@@ -1,7 +1,7 @@
 // S06: the remaining NOT_RUN paths of S03–S05, over real loopback HTTP
-// against the CDA local reference provider harness: formation abort after
-// provisioning (CDA-FP-001 §6), expiry of a pending authorization key
-// rotation (CDA-KL-001, 3600 s), the per-Member rate limits with Retry-After
+// against the CirclePost local reference provider harness: formation abort after
+// provisioning (CP-FP-001 §6), expiry of a pending authorization key
+// rotation (CP-KL-001, 3600 s), the per-Member rate limits with Retry-After
 // (data and control lanes), and a Circle of the maximum size, 8 members.
 // Every test needs a harness of its own (its clock only moves forward);
 // scripts/circle-s04-interop.sh starts one per test. Local interop evidence
@@ -54,9 +54,9 @@ final class GapClosingInteropTests: XCTestCase {
             do {
                 _ = try await client.head(circle, as: m.credential)
                 XCTFail("Core served for an aborted formation")
-            } catch let CDAError.problem(problem, _) {
+            } catch let CirclePostError.problem(problem, _) {
                 XCTAssertEqual(problem.status, 404)
-                XCTAssertEqual(problem.code, "cda.resource_not_found")
+                XCTAssertEqual(problem.code, "circlepost.resource_not_found")
             }
         }
     }
@@ -91,8 +91,8 @@ final class GapClosingInteropTests: XCTestCase {
         do {
             _ = try await client.head(circle, as: MemberCredential(memberID: a.credential.memberID, key: retained))
             XCTFail("expired key accepted")
-        } catch let CDAError.problem(problem, _) {
-            XCTAssertEqual(problem.code, "cda.authorization_key_inactive")
+        } catch let CirclePostError.problem(problem, _) {
+            XCTAssertEqual(problem.code, "circlepost.authorization_key_inactive")
         }
         // A fresh key rotates normally; the expired one is never reused.
         let rotated = try await sa.rotateAuthorizationKey { _ in }
@@ -124,7 +124,7 @@ final class GapClosingInteropTests: XCTestCase {
             do {
                 _ = try await client.head(circle, as: a.credential)
                 reads += 1
-            } catch let CDAError.problem(problem, after) where problem.code == "cda.rate_limited" {
+            } catch let CirclePostError.problem(problem, after) where problem.code == "circlepost.rate_limited" {
                 XCTAssertEqual(problem.status, 429)
                 retryAfter = after
             }
@@ -138,8 +138,8 @@ final class GapClosingInteropTests: XCTestCase {
         do {
             _ = try await sa.pull()
             XCTFail("pull while limited")
-        } catch let CDAError.problem(problem, _) {
-            XCTAssertEqual(problem.code, "cda.rate_limited")
+        } catch let CirclePostError.problem(problem, _) {
+            XCTAssertEqual(problem.code, "circlepost.rate_limited")
         }
         let record = try a.engine.prepareApplication(
             circleId: circle.text, atHead: 0, messageId: try MessageID(issuedAt: harness.clock.now).text,
@@ -149,7 +149,7 @@ final class GapClosingInteropTests: XCTestCase {
         // fall between the two refusals: one second less is the same window.
         guard case let .pending(messageID, reason, after)? = deferred else { return XCTFail("\(String(describing: deferred))") }
         XCTAssertEqual(messageID, record.messageId)
-        XCTAssertEqual(reason, "cda.rate_limited")
+        XCTAssertEqual(reason, "circlepost.rate_limited")
         XCTAssertTrue(after == wait || after == wait - 1, "Retry-After \(String(describing: after)) after \(wait)")
 
         // The control lane is separate: a rotation registers meanwhile.
@@ -165,7 +165,7 @@ final class GapClosingInteropTests: XCTestCase {
             do {
                 _ = try await client.registerKeyRotation(circle, newKeyID: bKey.keyID, body: rotationBody(bKey), as: b.credential)
                 control += 1
-            } catch let CDAError.problem(problem, _) where problem.code == "cda.rate_limited" {
+            } catch let CirclePostError.problem(problem, _) where problem.code == "circlepost.rate_limited" {
                 controlRefused = true
             }
         }

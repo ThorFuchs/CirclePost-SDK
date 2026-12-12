@@ -14,7 +14,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * End-to-end OkHttp behaviour against a loopback HTTP server. Plain HTTP is
- * used only here; [ProviderOrigin] admits https origins exclusively.
+ * used only here; [DeliveryOrigin] admits https origins exclusively.
  */
 class OkHttpTransportTest {
     data class Seen(val requestLine: String, val headers: Map<String, List<String>>, val body: ByteArray) {
@@ -65,8 +65,8 @@ class OkHttpTransportTest {
         val base = serve { respond(it, 201, listOf("Cache-Control" to "no-store", "Content-Type" to "application/json"), "{\"ok\":1}".toByteArray()) }
         val payload = "payload".octets()
         val headers = listOf(
-            HeaderField("CDA-Member-ID", "EBESExQVFhcYGRobHB0eHw"), HeaderField("Content-Type", "application/octet-stream"),
-            HeaderField("CDA-Message-ID", "m1.1796040000.AAAAAAAAAAAAAAAAAAAAAA"), HeaderField("Cache-Control", "no-store, no-cache"),
+            HeaderField("CirclePost-Member-ID", "EBESExQVFhcYGRobHB0eHw"), HeaderField("Content-Type", "application/octet-stream"),
+            HeaderField("CirclePost-Message-ID", "m1.1796040000.AAAAAAAAAAAAAAAAAAAAAA"), HeaderField("Cache-Control", "no-store, no-cache"),
         )
         val response = transport.send(
             request(base, "/v1/circles/AAECAwQFBgcICQoLDA0ODw/messages?atHead=41", "POST", headers, payload), 16_384,
@@ -79,7 +79,7 @@ class OkHttpTransportTest {
         assertEquals("POST /v1/circles/AAECAwQFBgcICQoLDA0ODw/messages?atHead=41 HTTP/1.1", s.requestLine)
         assertEquals("no-store, no-cache", s.header("Cache-Control"))
         assertEquals("identity", s.header("Accept-Encoding"))
-        assertEquals("m1.1796040000.AAAAAAAAAAAAAAAAAAAAAA", s.header("CDA-Message-ID"))
+        assertEquals("m1.1796040000.AAAAAAAAAAAAAAAAAAAAAA", s.header("CirclePost-Message-ID"))
         assertEquals("application/octet-stream", s.header("Content-Type"))
         assertNull(s.header("Cookie"))
         assertNull(s.header("Authorization"))
@@ -90,7 +90,7 @@ class OkHttpTransportTest {
     fun signedJsonBodyKeepsItsExactContentType() = runBlocking {
         val base = serve { respond(it, 204, listOf("Cache-Control" to "no-store")) }
         val signed = RequestSigner().sign(
-            CdaOperation.ProvisionCircle(FormationId.random(), "{}".octets()), ProviderOrigin("https://provider.example"),
+            CirclePostOperation.ProvisionCircle(FormationId.random(), "{}".octets()), DeliveryOrigin("https://delivery.example"),
             MemberId.random(), AuthorizationKey.generate(), now = 1_796_040_000,
         )
         transport.send(signed.copy(targetUri = base + "/x"), 16_384)
@@ -113,18 +113,18 @@ class OkHttpTransportTest {
                 it, 401,
                 listOf(
                     "Cache-Control" to "no-store", "Content-Type" to "application/problem+json",
-                    "WWW-Authenticate" to """CDA-Signature realm="cda-v1"""",
+                    "WWW-Authenticate" to """CirclePost-Signature realm="circlepost-v1"""",
                 ),
-                """{"type":"about:blank","title":"t","status":401,"code":"cda.authentication_failed"}""".toByteArray(),
+                """{"type":"about:blank","title":"t","status":401,"code":"circlepost.authentication_failed"}""".toByteArray(),
             )
         }
         val response = transport.send(request(base, method = "POST", body = "x".octets()), 16_384)
         assertEquals(401, response.status)
         assertEquals(1, seen.size, "no automatic re-authentication")
-        val e = assertThrows<CdaException.ProblemResponse> {
-            ResponseValidator.validate(response, CdaOperation.GetCircleHead(CircleId.random()))
+        val e = assertThrows<CirclePostException.ProblemResponse> {
+            ResponseValidator.validate(response, CirclePostOperation.GetCircleHead(CircleId.random()))
         }
-        assertEquals("cda.authentication_failed", e.problem.code)
+        assertEquals("circlepost.authentication_failed", e.problem.code)
     }
 
     @Test
@@ -139,7 +139,7 @@ class OkHttpTransportTest {
         val response = transport.send(request(base), 16_384)
         assertEquals(307, response.status)
         assertEquals(1, seen.size, "redirect target must never be requested")
-        val e = assertThrows<CdaException.UntrustedResponse> { ResponseValidator.validate(response, CdaOperation.GetCapabilities) }
+        val e = assertThrows<CirclePostException.UntrustedResponse> { ResponseValidator.validate(response, CirclePostOperation.GetCapabilities) }
         assertEquals("getCapabilities 307: redirect refused", e.reason)
     }
 
@@ -186,12 +186,12 @@ class OkHttpTransportTest {
         val port = base.substringAfterLast(":").toInt()
         val loopback = OkHttpTransport.loopback(port)!!
         val signed = SignedRequest(
-            "GET", "https://provider.example:8443/v1/circles/AAECAwQFBgcICQoLDA0ODw/messages?after=7",
+            "GET", "https://delivery.example:8443/v1/circles/AAECAwQFBgcICQoLDA0ODw/messages?after=7",
             listOf(HeaderField("Cache-Control", "no-store, no-cache")), null, "",
         )
         loopback.send(signed, 16_384)
         assertEquals("GET /v1/circles/AAECAwQFBgcICQoLDA0ODw/messages?after=7 HTTP/1.1", seen.first().requestLine)
-        assertNull(OkHttpTransport.loopback(port, "provider.example"), "loopback hosts only")
+        assertNull(OkHttpTransport.loopback(port, "delivery.example"), "loopback hosts only")
         assertNull(OkHttpTransport.loopback(0))
         // The ordinary transport never rewrites.
         assertEquals(signed.targetUri, OkHttpTransport.buildRequest(signed).url.toString())

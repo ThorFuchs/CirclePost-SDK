@@ -3,7 +3,7 @@ import XCTest
 @testable import CircleSDK
 
 final class WireContractTests: XCTestCase {
-    static let allOperations: [CDAOperation] = {
+    static let allOperations: [CirclePostOperation] = {
         let c = try! CircleID("AAECAwQFBgcICQoLDA0ODw")
         let f = try! FormationID("v9ka8LHbOyB33Xld05-LcQ")
         let m = try! MemberID("EBESExQVFhcYGRobHB0eHw")
@@ -20,15 +20,15 @@ final class WireContractTests: XCTestCase {
     }()
 
     /// Operations of the wire contract this SDK does not implement: the
-    /// optional CDA-CA-001 token issuance (client admission is out of scope).
+    /// optional CP-CA-001 token issuance (client admission is out of scope).
     static let unimplemented: Set<String> = ["issueAdmissionTokens"]
 
-    /// The generated table equals the draft.22 wire-contract.json fixture exactly.
+    /// The generated table equals the draft.23 wire-contract.json fixture exactly.
     func testGeneratedTableMatchesFixture() throws {
         let json = try StrictJSON.parse(fixture("wire-contract.json"))
         guard case let .string(edition)? = json["edition"] else { return XCTFail("edition") }
         XCTAssertEqual(edition, WireContract.edition)
-        XCTAssertEqual(edition, CDAEdition.current)
+        XCTAssertEqual(edition, CirclePostEdition.current)
         XCTAssertEqual(json["maxPageResponseBytes"], .integer(UInt64(WireContract.maxPageResponseBytes)))
         XCTAssertEqual(json["maxOtherResponseBytes"], .integer(UInt64(WireContract.maxOtherResponseBytes)))
         XCTAssertEqual(json["maxResponseHeaderBytes"], .integer(UInt64(WireContract.maxResponseHeaderBytes)))

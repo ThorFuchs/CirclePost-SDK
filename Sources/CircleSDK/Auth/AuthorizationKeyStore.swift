@@ -1,5 +1,5 @@
-// Durable storage of Circle-membership authorization keys (CDA-AP-001 §2–3,
-// CDA-KL-001). One Circle has at most two keys at a time: the active key that
+// Durable storage of Circle-membership authorization keys (CP-AP-001 §2–3,
+// CP-KL-001). One Circle has at most two keys at a time: the active key that
 // signs requests, and a pending replacement that must be retained securely
 // before rotation Phase 1 is sent. Keys never leave the device: the Keychain
 // store is device-only and never synchronized.
@@ -7,7 +7,7 @@
 // Keys are stored under the membership's FormationID, not its CircleID: the
 // initial key is chosen during formation and must be durable before the first
 // provider request, but the Provider assigns the CircleID only in its answer
-// to that request (CDA-FP-001 §6.1, erratum E04). One FormationID names one
+// to that request (CP-FP-001 §6.1, erratum E04). One FormationID names one
 // local membership for its whole life, before and after the CircleID is pinned.
 import Crypto
 import Foundation
@@ -19,7 +19,7 @@ import Security
 public enum AuthorizationKeySlot: String, Sendable, CaseIterable {
     /// The key that currently signs this Member's requests.
     case active
-    /// A replacement key retained before rotation Phase 1 (CDA-KL-001).
+    /// A replacement key retained before rotation Phase 1 (CP-KL-001).
     case pending
 }
 

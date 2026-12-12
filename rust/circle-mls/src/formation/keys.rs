@@ -1,4 +1,4 @@
-//! Canonical key and signature admission (CDA-FP-001 §2.3) and the signed
+//! Canonical key and signature admission (CP-FP-001 §2.3) and the signed
 //! record construction of §2.2. These are Circle application-layer checks on
 //! top of RFC 8032 / RFC 7748, not changes to them.
 
@@ -27,7 +27,7 @@ fn admitted_point(bytes: &[u8; 32]) -> Option<EdwardsPoint> {
     Some(point)
 }
 
-/// Admits a raw Ed25519 public key (CDA, MLS or formation role).
+/// Admits a raw Ed25519 public key (CirclePost, MLS or formation role).
 pub fn admit_ed25519_public(bytes: &[u8]) -> Result<VerifyingKey> {
     let raw: [u8; 32] = bytes.try_into().map_err(|_| invalid("Ed25519 key length"))?;
     admitted_point(&raw).ok_or_else(|| invalid("inadmissible Ed25519 public key"))?;

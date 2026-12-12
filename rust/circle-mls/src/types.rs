@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::{CircleMlsError, Result};
 
 /// A pinned roster entry: raw-MemberID identity bound to the locally verified
-/// MLS signature public key (CDA-MLS-001 §2, CDA-FP-001).
+/// MLS signature public key (CP-MLS-001 §2, CP-FP-001).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 pub struct RosterEntry {
     /// Canonical base64url MemberID (22 characters).
@@ -21,7 +21,7 @@ pub struct FormationResult {
     pub welcome: Option<Vec<u8>>,
     pub epoch: u64,
     /// Actual 32-octet epoch authenticator (formation transcript only; never
-    /// sent to CDA or logged).
+    /// sent to CirclePost or logged).
     pub epoch_authenticator: Vec<u8>,
     /// Exact TLS serialization of the verified GroupContext.
     pub group_context: Vec<u8>,
@@ -63,7 +63,7 @@ pub struct PreparedRecord {
     pub cancelled: bool,
 }
 
-/// One retained CDA log entry, already validated by the transport layer.
+/// One retained CirclePost log entry, already validated by the transport layer.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct LogEntry {
     pub sequence: u64,
@@ -73,7 +73,7 @@ pub struct LogEntry {
 }
 
 /// Why processing stopped. A block is sticky: the cursor stays at the prior
-/// durable value and sends are refused (CDA-MLS-001 §5).
+/// durable value and sends are refused (CP-MLS-001 §5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum BlockReason {
     /// Not exactly one complete MLSMessage, wrong version or wire format.
@@ -88,7 +88,7 @@ pub enum BlockReason {
     SenderMismatch,
     /// authenticated_data differs from the exact expected bytes.
     AadMismatch,
-    /// Content type or Commit shape outside CDA-MLS-001 §4.
+    /// Content type or Commit shape outside CP-MLS-001 §4.
     PolicyViolation,
     /// A record attributed to this Member that matches no local attempt.
     UnwitnessedOwnRecord,

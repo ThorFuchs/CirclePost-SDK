@@ -11,7 +11,7 @@ final class ModelTests: XCTestCase {
     }
 
     func testCapabilitiesCore() throws {
-        let caps = try CDAResponse.decode(Capabilities.self, from: fixture("capabilities-core.json"))
+        let caps = try CirclePostResponse.decode(Capabilities.self, from: fixture("capabilities-core.json"))
         XCTAssertNil(caps.push)
         XCTAssertEqual(caps.supportedOptionalFeatures, [])
         XCTAssertEqual(caps.pinnedOffer.retentionSeconds, 7_776_000)
@@ -20,7 +20,7 @@ final class ModelTests: XCTestCase {
     }
 
     func testCapabilitiesPush() throws {
-        let caps = try CDAResponse.decode(Capabilities.self, from: fixture("capabilities-push.json"))
+        let caps = try CirclePostResponse.decode(Capabilities.self, from: fixture("capabilities-push.json"))
         XCTAssertEqual(caps.push?.platforms, ["apns", "fcm"])
         XCTAssertEqual(caps.push?.modes, ["generic-alert", "background-wakeup"])
     }
@@ -68,13 +68,13 @@ final class ModelTests: XCTestCase {
         XCTAssertNoThrow(try Capabilities(json: mutate("capabilities-core.json") { $0["supportedOptionalFeatures"] = ["future-thing"] }))
     }
 
-    /// A valid CDA-CA-001 §2 object; the "DER" is opaque to the SDK, only
+    /// A valid CP-CA-001 §2 object; the "DER" is opaque to the SDK, only
     /// tokenKeyID = SHA-256(DER) is checked.
     static func clientAdmission(_ change: (inout [String: Any]) -> Void = { _ in }) -> [String: Any] {
         let der = Data((0..<294).map { UInt8($0 % 251) })
         let id = Base64URL.encode(Data(SHA256.hash(data: der)))
         var o: [String: Any] = [
-            "profile": "cda-client-admission-v1",
+            "profile": "circlepost-client-admission-v1",
             "required": ["provision"],
             "attesters": ["apple-app-attest", "enrollment-token"],
             "tokenType": 2,
@@ -97,7 +97,7 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(admission.attesters, ["apple-app-attest", "enrollment-token"])
         XCTAssertEqual(admission.issuerKeys.count, 1)
         XCTAssertEqual(admission.newCirclesPerHour, 1000)
-        XCTAssertNil(try CDAResponse.decode(Capabilities.self, from: fixture("capabilities-core.json")).clientAdmission)
+        XCTAssertNil(try CirclePostResponse.decode(Capabilities.self, from: fixture("capabilities-core.json")).clientAdmission)
         let both = try Capabilities(json: mutate("capabilities-core.json") {
             $0["supportedOptionalFeatures"] = ["client-admission"]
             $0["clientAdmission"] = Self.clientAdmission { $0["required"] = ["provision", "activation"] }

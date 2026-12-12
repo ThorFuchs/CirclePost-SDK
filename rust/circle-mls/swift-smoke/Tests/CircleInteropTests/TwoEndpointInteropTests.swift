@@ -1,5 +1,5 @@
-// S04: two endpoints of this SDK against the CDA repository's local reference
-// provider harness (providers/cloudflare/research/s04-local-provider), over
+// S04: two endpoints of this SDK against the CirclePost repository's local reference
+// provider harness (local-provider/ of CirclePost-Cloudflare), over
 // real HTTP/1.1 on the loopback interface with the real wall clock:
 // formation activation (provision, both confirmations), Core Append/Fetch
 // both ways, a self-update Commit, a head-changed conflict, and an exact
@@ -46,15 +46,15 @@ final class TwoEndpointInteropTests: XCTestCase {
 
     override func setUpWithError() throws {
         let env = ProcessInfo.processInfo.environment
-        guard let port = env["CDA_S04_PORT"].flatMap(UInt16.init), let origin = env["CDA_S04_ORIGIN"] else {
+        guard let port = env["CIRCLEPOST_S04_PORT"].flatMap(UInt16.init), let origin = env["CIRCLEPOST_S04_ORIGIN"] else {
             throw XCTSkip("no local provider harness (run scripts/circle-s04-interop.sh)")
         }
         self.origin = origin
         transport = try XCTUnwrap(URLSessionTransport(loopbackPort: port))
     }
 
-    private var client: CDAClient {
-        get throws { CDAClient(origin: try ProviderOrigin(origin), transport: transport) }
+    private var client: CirclePostClient {
+        get throws { CirclePostClient(origin: try DeliveryOrigin(origin), transport: transport) }
     }
 
     /// Fresh Ed25519 authorization key (private key stays in this process).
@@ -73,7 +73,7 @@ final class TwoEndpointInteropTests: XCTestCase {
         // the system clock, and every logical time must stay before now.
         let h = UInt64(Date().timeIntervalSince1970) - 900
         let created = try a.formationCreate(
-            providerOrigin: origin, ownLabel: "Anna", otherLabels: ["Eva"], authorizationKey: creatorKey, now: h)
+            deliveryOrigin: origin, ownLabel: "Anna", otherLabels: ["Eva"], authorizationKey: creatorKey, now: h)
         let slot = try XCTUnwrap(created.slots.first { !$0.own })
         let q1 = try a.formationPairingQr(formationId: created.formationId, slotId: slot.slotId, now: h)
         let scan = try b.formationScanInvitation(qrText: q1, authorizationKey: inviteeKey, now: h)
@@ -114,17 +114,17 @@ final class TwoEndpointInteropTests: XCTestCase {
     }
 
     func testTwoEndpointsFormActivateAndExchangeOverTheLocalProvider() async throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("cda-s04-\(UUID().uuidString)")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("circlepost-s04-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         let (a, b) = try formed(dir: dir)
 
-        // Discovery: the harness serves the draft.22 capabilities document.
+        // Discovery: the harness serves the draft.23 capabilities document.
         let capabilities = try await client.capabilities()
         XCTAssertEqual(capabilities.maxLiveCircles, 100)
         XCTAssertNil(capabilities.clientAdmission)
 
-        // Activation (CDA-FP-001 §6): creator provisions and confirms
+        // Activation (CP-FP-001 §6): creator provisions and confirms
         // (202 pending), the invitee confirms (200 active), the creator
         // confirms again and observes active.
         let first = try await driver(a, maxWait: 0).run(formationID: a.formationID)
@@ -205,7 +205,7 @@ final class TwoEndpointInteropTests: XCTestCase {
     }
 
     func testTheProviderRefusesAForeignMemberAndAnUnknownCircle() async throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("cda-s04-\(UUID().uuidString)")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("circlepost-s04-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         let (a, _) = try formed(dir: dir)
@@ -215,8 +215,8 @@ final class TwoEndpointInteropTests: XCTestCase {
         do {
             _ = try await client.head(formationAsCircle, as: a.credential)
             XCTFail("head before provisioning")
-        } catch let CDAError.problem(problem, _) {
-            XCTAssertEqual(problem.code, "cda.authentication_failed")
+        } catch let CirclePostError.problem(problem, _) {
+            XCTAssertEqual(problem.code, "circlepost.authentication_failed")
         }
         let run = try await driver(a, maxWait: 0).run(formationID: a.formationID)
         let circle: CircleID
@@ -227,7 +227,7 @@ final class TwoEndpointInteropTests: XCTestCase {
         do {
             _ = try await client.head(formationAsCircle, as: a.credential)
             XCTFail("the FormationID served as a CircleID")
-        } catch let CDAError.problem(problem, _) {
+        } catch let CirclePostError.problem(problem, _) {
             XCTAssertEqual(problem.status, 401)
         }
         // A credential that is not on the roster is refused after provisioning.
@@ -236,7 +236,7 @@ final class TwoEndpointInteropTests: XCTestCase {
         do {
             _ = try await client.head(circle, as: foreign)
             XCTFail("foreign member read the head")
-        } catch let CDAError.problem(problem, _) {
+        } catch let CirclePostError.problem(problem, _) {
             XCTAssertEqual(problem.status, 401)
         }
     }

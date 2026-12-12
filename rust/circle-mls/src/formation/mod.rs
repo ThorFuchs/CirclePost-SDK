@@ -1,9 +1,9 @@
-//! CDA-FP-001 (cda-formation-async-v1) formation primitives: restricted JCS,
+//! CP-FP-001 (circlepost-formation-async-v1) formation primitives: restricted JCS,
 //! domain-separated commitments, strict key and signature admission, signed
-//! records, the two QR roots and the cir-oob-v1 HPKE envelope.
+//! records, the two QR roots and the circlepost-oob-v1 HPKE envelope.
 //!
 //! The primitives are byte-exact building blocks checked against the F02A,
-//! F02B and CDA-PC-001 design vectors of edition 0.1.0-draft.22 (erratum E04:
+//! F02B and CP-PC-001 design vectors of edition 0.1.0-draft.23 (erratum E04:
 //! no circleID in any client-side formation root). They hold no state and
 //! decide no admission on their own: authorization, phase, time and
 //! lifecycle belong to the state machine in `pairing` (SDK-D02).
@@ -27,7 +27,7 @@ use crate::error::{CircleMlsError, Result};
 use crate::profile::decode_b64url;
 
 /// The formation profile identifier.
-pub const PROFILE: &str = "cda-formation-async-v1";
+pub const PROFILE: &str = "circlepost-formation-async-v1";
 /// Largest admissible timestamp (9999-12-31T23:59:59Z).
 pub const MAX_TIME: u64 = 253_402_300_799;
 

@@ -1,8 +1,8 @@
 import Foundation
 
 /// Provider view of a Circle's formation state (OpenAPI `CircleStatus`,
-/// CDA-FP-001). Returned by provision, activation and formation abort.
-public struct CircleStatus: CDAWireObject, Sendable, Equatable {
+/// CP-FP-001). Returned by provision, activation and formation abort.
+public struct CircleStatus: CirclePostWireObject, Sendable, Equatable {
     public enum State: String, Sendable { case pending, active, closed }
     public enum FormationOutcome: String, Sendable { case pending, activated, aborted, expired }
 
@@ -47,8 +47,8 @@ public struct CircleStatus: CDAWireObject, Sendable, Equatable {
     }
 }
 
-/// OpenAPI `AuthorizationKeyRotationStatus` (CDA-KL-001).
-public struct AuthorizationKeyRotationStatus: CDAWireObject, Sendable, Equatable {
+/// OpenAPI `AuthorizationKeyRotationStatus` (CP-KL-001).
+public struct AuthorizationKeyRotationStatus: CirclePostWireObject, Sendable, Equatable {
     public enum State: String, Sendable { case pending, confirmed, expired }
 
     public let memberID: MemberID

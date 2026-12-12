@@ -1,4 +1,4 @@
-//! Restricted RFC 8785 JCS of CDA-FP-001 §2.1: nonnegative integers up to
+//! Restricted RFC 8785 JCS of CP-FP-001 §2.1: nonnegative integers up to
 //! 2^53−1, strings, arrays, objects, null and booleans. Parsing admits only
 //! input whose bytes already are the canonical form.
 

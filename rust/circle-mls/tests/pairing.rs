@@ -1,4 +1,4 @@
-//! CDA-FP-001 pairing and binding state machine (S03b): both roles, the
+//! CP-FP-001 pairing and binding state machine (S03b): both roles, the
 //! durable SQLite custody of state and replay facts, and the adversarial
 //! cases of CIR-F02B (pairing mutations) against the real implementation.
 //!
@@ -16,7 +16,7 @@ use circle_mls::*;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-const ORIGIN: &str = "https://provider.example";
+const ORIGIN: &str = "https://delivery.example";
 const T0: u64 = 1_796_040_000;
 
 fn seed(role: &str, i: usize) -> [u8; 32] {
@@ -72,7 +72,7 @@ fn pair_one(creator: &Device, formation_id: &str, slot: &str, invitee: &Device, 
     let challenge = creator.db.formation_scan_response(formation_id.into(), scan.response_qr, now).unwrap();
     let response = invitee.db.formation_receive(challenge.outbound[0].clone(), now + 1).unwrap();
     assert_eq!(response.status.stage, FormationStage::AwaitingConfirm);
-    assert_eq!(response.status.provider_origin.as_deref(), Some(ORIGIN));
+    assert_eq!(response.status.delivery_origin.as_deref(), Some(ORIGIN));
     let confirm = creator.db.formation_receive(response.outbound[0].clone(), now + 2).unwrap();
     let after = invitee.db.formation_receive(confirm.outbound[0].clone(), now + 3).unwrap();
     assert_eq!(after.status.stage, FormationStage::AwaitingConsent);
@@ -224,7 +224,7 @@ fn creator_input_validation() {
     assert!(ok(vec!["a\u{7}b".into()]).is_err());
     assert!(ok(vec!["a\u{85}b".into()]).is_err());
     assert!(ok(vec!["Anna".into()]).is_ok(), "duplicate labels are legal");
-    assert!(d.db.formation_create("http://provider.example".into(), "Anna".into(), vec!["Eva".into()], auth(0), T0).is_err());
+    assert!(d.db.formation_create("http://delivery.example".into(), "Anna".into(), vec!["Eva".into()], auth(0), T0).is_err());
     let mut bad = auth(0);
     bad.public_key = vec![0; 32];
     assert!(d.db.formation_create(ORIGIN.into(), "Anna".into(), vec!["Eva".into()], bad, T0).is_err());
@@ -497,7 +497,7 @@ impl FakeCreator {
             s
         };
         let manifest = json!({"formationProfile": PROFILE, "formationID": scope.formation_id,
-            "providerOrigin": ORIGIN, "membershipPolicy": "fixed", "creatorMemberID": peer.member_id, "initiatorSlotID": id("slot", 0),
+            "deliveryOrigin": ORIGIN, "membershipPolicy": "fixed", "creatorMemberID": peer.member_id, "initiatorSlotID": id("slot", 0),
             "initiatorFormationSigningKey": peer.formation_key(), "initiatorRecipientKey": peer.recipient_key(),
             "humanIssuedAt": T0, "humanExpiresAt": T0 + 604_800, "mlsVersion": 1, "cipherSuite": 1, "slots": slots});
         peer.intended = commit(INTENDED_MANIFEST, &manifest).unwrap();

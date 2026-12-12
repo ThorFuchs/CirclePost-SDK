@@ -1,10 +1,10 @@
 {
   "status": "REVIEW_ONLY_SYNTHETIC_MLS_NO_HTTP_PROOF",
-  "profile": "cda-formation-async-v1",
+  "profile": "circlepost-formation-async-v1",
   "manifest": {
-    "formationProfile": "cda-formation-async-v1",
+    "formationProfile": "circlepost-formation-async-v1",
     "formationID": "v9ka8LHbOyB33Xld05-LcQ",
-    "providerOrigin": "https://provider.example",
+    "deliveryOrigin": "https://delivery.example",
     "membershipPolicy": "fixed",
     "creatorMemberID": "mHqOP0UDsBs9coPXk4yuyA",
     "initiatorSlotID": "h9HJ9fNuuXrDYvB0euxktQ",
@@ -26,33 +26,33 @@
     ]
   },
   "boundRoster": {
-    "intendedManifestCommitment": "keSt2biNkQnJxBiMbJMM4_Z95WU6b8TiDc2GX9LMxWI",
+    "intendedManifestCommitment": "nGH7AasL_rg6dMc7piUQO7Qe9gJWPePH-NNFKKGOpb4",
     "bindings": [
       {
         "invitation": {
           "body": {
             "type": "invite",
-            "formationProfile": "cda-formation-async-v1",
+            "formationProfile": "circlepost-formation-async-v1",
             "formationID": "v9ka8LHbOyB33Xld05-LcQ",
             "signerMemberID": "mHqOP0UDsBs9coPXk4yuyA",
-            "intendedManifestCommitment": "keSt2biNkQnJxBiMbJMM4_Z95WU6b8TiDc2GX9LMxWI",
+            "intendedManifestCommitment": "nGH7AasL_rg6dMc7piUQO7Qe9gJWPePH-NNFKKGOpb4",
             "slotID": "DEYQT9CDunssSAPOoMKqgw",
             "invitationID": "AwjiTM4XpfZaKBk8gI3r5w",
             "generation": 1,
             "issuedAt": 1796040000,
             "expiresAt": 1796644800
           },
-          "signature": "p82xB2AJSUtfepCIgLOUVIE8e_FbM1BBDsXN2TRth3xcZiptBv2sXOaJeeHc9v0WVKTFc3FjKBAT_SabapcyBw"
+          "signature": "unJd7qIr6os7D8G03RlhDHn3jVO3CB3PeJ_CA9Fh3ZsX5bVuPDMrBRx6E4VQh8f-495Fq7PpVw_0MsPGCpqUDQ"
         },
         "acceptance": {
           "body": {
             "type": "accept",
-            "formationProfile": "cda-formation-async-v1",
+            "formationProfile": "circlepost-formation-async-v1",
             "formationID": "v9ka8LHbOyB33Xld05-LcQ",
             "signerMemberID": "3wCvGS9VfVI1dZqQ_jX6JA",
-            "intendedManifestCommitment": "keSt2biNkQnJxBiMbJMM4_Z95WU6b8TiDc2GX9LMxWI",
+            "intendedManifestCommitment": "nGH7AasL_rg6dMc7piUQO7Qe9gJWPePH-NNFKKGOpb4",
             "slotID": "DEYQT9CDunssSAPOoMKqgw",
-            "invitationCommitment": "yzAwni37BAip18SYI-b0U7cuO0olxP71oE9WKWRqdEw",
+            "invitationCommitment": "h7Mds4E4rPBhW-MfS_UTi3oVs-ppT5BT68rrJUdWa_Q",
             "pairingTranscriptDigest": "G04cOh3NsGGj86bZc-Rky-65INmPY7Psm4dPm2zp5jc",
             "acceptedAt": 1796040060,
             "authorizationKey": {
@@ -64,21 +64,21 @@
             "formationSigningKey": "VkoljX8E4bAQWbnJnN7_v8GjnJDLcEUUnlhNRgqarE0",
             "recipientKey": "1cx5q7_zWQHIYFYKA-X7mO6VWrl9CHPKV1ijngCf2HA"
           },
-          "signature": "e7H5gOENfji3HxgqoHwzecDFv-yopjjNJ7bg2U6_mB5Fu1qBTg7tkmw7Weuk3xlHQ96D43GoFmH-spVRA8YtAQ"
+          "signature": "i4S8L0NJLfgJg8fWdATZo4c6Ty9JRdDlDIodacatMasKXTOQff9wQz0dMMOqCNI7oqlK7bVLRl3Z9AmhzqCEAw"
         },
         "attestation": {
           "body": {
             "type": "attest",
-            "formationProfile": "cda-formation-async-v1",
+            "formationProfile": "circlepost-formation-async-v1",
             "formationID": "v9ka8LHbOyB33Xld05-LcQ",
             "signerMemberID": "mHqOP0UDsBs9coPXk4yuyA",
-            "intendedManifestCommitment": "keSt2biNkQnJxBiMbJMM4_Z95WU6b8TiDc2GX9LMxWI",
+            "intendedManifestCommitment": "nGH7AasL_rg6dMc7piUQO7Qe9gJWPePH-NNFKKGOpb4",
             "slotID": "DEYQT9CDunssSAPOoMKqgw",
             "memberID": "3wCvGS9VfVI1dZqQ_jX6JA",
-            "acceptanceCommitment": "b2xAQjyY3ZHaMzJSNLtR69RKofWalmGp9XXAxGo3EvU",
+            "acceptanceCommitment": "yXYj-EIUHu6FDLBgUSLOOPjNr8jeglNOVZovLLk5gG8",
             "boundAt": 1796040060
           },
-          "signature": "b6d-1I_UkkkGJEIvBkZvLKNThwCKKTDBwvYlq0cSBUgj6GPLr2au1gh4uIm9UNfsoIxanQfTz0-ampH46O1lDg"
+          "signature": "RInvwgUQv_1RKp3X4Z9GRe_WNVFy5uh8-fXXSlgG0ud4AImuVE1_ckiJfKG2XPcJOe-ZsWl78SnWovDsvwZpAQ"
         }
       },
       {
@@ -86,10 +86,10 @@
         "acceptance": {
           "body": {
             "type": "accept",
-            "formationProfile": "cda-formation-async-v1",
+            "formationProfile": "circlepost-formation-async-v1",
             "formationID": "v9ka8LHbOyB33Xld05-LcQ",
             "signerMemberID": "mHqOP0UDsBs9coPXk4yuyA",
-            "intendedManifestCommitment": "keSt2biNkQnJxBiMbJMM4_Z95WU6b8TiDc2GX9LMxWI",
+            "intendedManifestCommitment": "nGH7AasL_rg6dMc7piUQO7Qe9gJWPePH-NNFKKGOpb4",
             "slotID": "h9HJ9fNuuXrDYvB0euxktQ",
             "invitationCommitment": null,
             "pairingTranscriptDigest": null,
@@ -103,21 +103,21 @@
             "formationSigningKey": "uf-lI1gjyTO6hMmLjkx5QULBTCwrvdO-5PE1yNWk77Q",
             "recipientKey": "h2LfDSuapwIxr6hE0-CGUkSIDPlvyVptMKFRQJVsiUU"
           },
-          "signature": "c-oaH1khajtXfvb9QYWCD4pEbTgagsqH5dwMCWoWnF54Deg4xVdODSEUVMhzbMup10VpjbrZ5wQjcMgMLqtyCw"
+          "signature": "q3EXNf2RcvuR-VBUsyS2Dpq0kY_JsGmclliJAVTKl3ZFlpXg2kvltrkawIgkUuwj74vJUZkwyBVn3SRIHj6vBg"
         },
         "attestation": {
           "body": {
             "type": "attest",
-            "formationProfile": "cda-formation-async-v1",
+            "formationProfile": "circlepost-formation-async-v1",
             "formationID": "v9ka8LHbOyB33Xld05-LcQ",
             "signerMemberID": "mHqOP0UDsBs9coPXk4yuyA",
-            "intendedManifestCommitment": "keSt2biNkQnJxBiMbJMM4_Z95WU6b8TiDc2GX9LMxWI",
+            "intendedManifestCommitment": "nGH7AasL_rg6dMc7piUQO7Qe9gJWPePH-NNFKKGOpb4",
             "slotID": "h9HJ9fNuuXrDYvB0euxktQ",
             "memberID": "mHqOP0UDsBs9coPXk4yuyA",
-            "acceptanceCommitment": "kMpSYhvgpWHZpy-5Mn98uoCqqnAQ_3wEUkXZqeE5hf4",
+            "acceptanceCommitment": "OzklexImlFGeDHga8SQZFT2PrPu21zNhY4oAnbdJCxk",
             "boundAt": 1796040000
           },
-          "signature": "leWJWxjL_gEl7JsYNyJKr7ck5ch7LAsfdu5EnIlVa_Qow9goQGt0-xAdCUmpvdllSLsjejbigOvfRr1BAlA_Ag"
+          "signature": "ANABnmBnKDrsmLDjIHyzI6cIKDLZoj7bYISShSBySZtyGK-iOre5M2nj6YHGpcnWCsnyTAzvQG7oTtR3jJNmAg"
         }
       }
     ]
@@ -125,20 +125,20 @@
   "start": {
     "body": {
       "type": "start",
-      "formationProfile": "cda-formation-async-v1",
+      "formationProfile": "circlepost-formation-async-v1",
       "formationID": "v9ka8LHbOyB33Xld05-LcQ",
       "signerMemberID": "mHqOP0UDsBs9coPXk4yuyA",
-      "intendedManifestCommitment": "keSt2biNkQnJxBiMbJMM4_Z95WU6b8TiDc2GX9LMxWI",
-      "boundRosterCommitment": "A45-O8PT76EF9A6pDlgvMcBp1sE_DP-8XtZp1bywx2o",
+      "intendedManifestCommitment": "nGH7AasL_rg6dMc7piUQO7Qe9gJWPePH-NNFKKGOpb4",
+      "boundRosterCommitment": "ExWHpNBD8rpKCsYsBVte_RZiwf6kGS3wgAggSjY2ZtI",
       "issuedAt": 1796212800,
       "expiresAt": 1796299200
     },
-    "signature": "S5zAZF3Bych5tP_aXE5BtJR2yK7enWV94CbTGLSEU3wbTkH7Dz8nBD6shF9cJxv8Mj79hUykMnY2YIYLHMtACA"
+    "signature": "EJPChHvjj4wsfrehV7n7VF15ojtUumk05rVPwo0PFXmZ80AzoNAEhwE4TB7IUq5gQuSHCxiVuYqTqGq3aTxpBA"
   },
   "descriptor": {
-    "formationProfile": "cda-formation-async-v1",
+    "formationProfile": "circlepost-formation-async-v1",
     "formationID": "v9ka8LHbOyB33Xld05-LcQ",
-    "providerOrigin": "https://provider.example",
+    "deliveryOrigin": "https://delivery.example",
     "creatorMemberID": "mHqOP0UDsBs9coPXk4yuyA",
     "issuedAt": 1796212800,
     "expiresAt": 1796299200,
@@ -165,27 +165,27 @@
     {
       "body": {
         "type": "offer",
-        "formationProfile": "cda-formation-async-v1",
+        "formationProfile": "circlepost-formation-async-v1",
         "formationID": "v9ka8LHbOyB33Xld05-LcQ",
         "signerMemberID": "3wCvGS9VfVI1dZqQ_jX6JA",
-        "finalizationCommitment": "9njdA1OJyIXtmgst09iLhKMKf_tDxbUsOnrmIO5Zz_c",
+        "finalizationCommitment": "g8Zu5VAZGmtEASuQ809AdWbmo0_v6HjykglBqTlIMRs",
         "slotID": "DEYQT9CDunssSAPOoMKqgw",
         "revision": 1,
         "offeredAt": 1796212860,
         "keyPackageDigest": "btWFpmyKK8ru_US0Avp0Y_91293qwYQGYrDH-zYGsBE"
       },
-      "signature": "doC_1D68PG9JC1H17P8jlL_80rD3fMLh5G5Diy5Sn0aW6g7CLGMnBifVMWLZiJ8H6uUdKgVYSR7WmpFRgRLMBw"
+      "signature": "C5yW7vNwluduccx1pPIRCzgN2c5-rkIq-ciTrTYlh_0ll3Ls0Nh5dCejDttdZUTEbmKFzOdiZVp86U4dZEgODw"
     }
   ],
   "transcript": {
-    "intendedManifestCommitment": "keSt2biNkQnJxBiMbJMM4_Z95WU6b8TiDc2GX9LMxWI",
-    "boundRosterCommitment": "A45-O8PT76EF9A6pDlgvMcBp1sE_DP-8XtZp1bywx2o",
-    "finalizationCommitment": "9njdA1OJyIXtmgst09iLhKMKf_tDxbUsOnrmIO5Zz_c",
-    "routingCommitment": "fT7jA-kCjYrMuc7r1SwKac_VWOERTxNgVAahvBgPWU4",
+    "intendedManifestCommitment": "nGH7AasL_rg6dMc7piUQO7Qe9gJWPePH-NNFKKGOpb4",
+    "boundRosterCommitment": "ExWHpNBD8rpKCsYsBVte_RZiwf6kGS3wgAggSjY2ZtI",
+    "finalizationCommitment": "g8Zu5VAZGmtEASuQ809AdWbmo0_v6HjykglBqTlIMRs",
+    "routingCommitment": "8j3jjPlfstjBFH3d9d0K0vySOyouNFb6Ej9holXt6rA",
     "selectedOffers": [
       {
         "memberID": "3wCvGS9VfVI1dZqQ_jX6JA",
-        "offerCommitment": "SKRzN1oOubpcuV8QQNscuheC4Sdqvf4p1Cbcz7zZK0A"
+        "offerCommitment": "QjFyiGmGF0_deKhj0VdCxUNuhzeN-iEexrZg3_7rG9I"
       }
     ],
     "mlsGroupID": "v9ka8LHbOyB33Xld05-LcQ",
@@ -198,66 +198,66 @@
     {
       "body": {
         "type": "ready",
-        "formationProfile": "cda-formation-async-v1",
+        "formationProfile": "circlepost-formation-async-v1",
         "formationID": "v9ka8LHbOyB33Xld05-LcQ",
         "signerMemberID": "mHqOP0UDsBs9coPXk4yuyA",
-        "intendedManifestCommitment": "keSt2biNkQnJxBiMbJMM4_Z95WU6b8TiDc2GX9LMxWI",
-        "rosterCommitment": "f4kkkfnmzW5_nCtcSk2s9NsfCOuQ-onqkXYYWkO0-k0",
+        "intendedManifestCommitment": "nGH7AasL_rg6dMc7piUQO7Qe9gJWPePH-NNFKKGOpb4",
+        "rosterCommitment": "aJg_Gv9pL0ss6SdchGnqfQl5bISvDzInlqXZ4fTyWAA",
         "slotID": "h9HJ9fNuuXrDYvB0euxktQ",
         "groupContextDigest": "iehJLekJ28JnTy-UQCuqi53NMN3b9NuYOa4ghhvflk0",
         "formationSigningKey": "uf-lI1gjyTO6hMmLjkx5QULBTCwrvdO-5PE1yNWk77Q",
         "issuedAt": 1796212920,
         "exporterWitness": "EM_Kxdjd3nX01u9FYrIXMYeeTPHH5ZQno9JRGpO-sBk"
       },
-      "signature": "o526bRJlb5H8nEEBnqvroMk7iY-DJ2W9AgO7LPH4Fr5cqhY8a-51CXfqTsRkBDFylsMr9GkNs68q0EvIMAbQDg"
+      "signature": "2xA46GJpSrqjnQ28jFgJmHbLauDblSOChYHHnkfix2fTNlB23PI6tSNX598ddmZJFtUd3kMmWSCSV9f9ApcYCA"
     },
     {
       "body": {
         "type": "ready",
-        "formationProfile": "cda-formation-async-v1",
+        "formationProfile": "circlepost-formation-async-v1",
         "formationID": "v9ka8LHbOyB33Xld05-LcQ",
         "signerMemberID": "3wCvGS9VfVI1dZqQ_jX6JA",
-        "intendedManifestCommitment": "keSt2biNkQnJxBiMbJMM4_Z95WU6b8TiDc2GX9LMxWI",
-        "rosterCommitment": "f4kkkfnmzW5_nCtcSk2s9NsfCOuQ-onqkXYYWkO0-k0",
+        "intendedManifestCommitment": "nGH7AasL_rg6dMc7piUQO7Qe9gJWPePH-NNFKKGOpb4",
+        "rosterCommitment": "aJg_Gv9pL0ss6SdchGnqfQl5bISvDzInlqXZ4fTyWAA",
         "slotID": "DEYQT9CDunssSAPOoMKqgw",
         "groupContextDigest": "iehJLekJ28JnTy-UQCuqi53NMN3b9NuYOa4ghhvflk0",
         "formationSigningKey": "VkoljX8E4bAQWbnJnN7_v8GjnJDLcEUUnlhNRgqarE0",
         "issuedAt": 1796212920,
         "exporterWitness": "yJLIintOwNJKD23j3klHI0UI2sv_w1FkVOG5e1-mENo"
       },
-      "signature": "yvENnfpe6lEelAulTnU0elOKNIxnkKuBEfg6Fh6gVXgVL1Y7I9DGKMIRABdfvHeKiTKsEjjP5sH97qIKnQfLAw"
+      "signature": "6DqORc36QxTUZnELaSHjbGVIjOWwq_hbGDB-tkUr1fEzS_T1c-NJbRqSs3KRMgcWGup7ZQ10mCMEoqdf7YwGCA"
     }
   ],
   "exporterContexts": [
     {
-      "formationProfile": "cda-formation-async-v1",
+      "formationProfile": "circlepost-formation-async-v1",
       "formationID": "v9ka8LHbOyB33Xld05-LcQ",
-      "rosterCommitment": "f4kkkfnmzW5_nCtcSk2s9NsfCOuQ-onqkXYYWkO0-k0",
+      "rosterCommitment": "aJg_Gv9pL0ss6SdchGnqfQl5bISvDzInlqXZ4fTyWAA",
       "memberID": "mHqOP0UDsBs9coPXk4yuyA"
     },
     {
-      "formationProfile": "cda-formation-async-v1",
+      "formationProfile": "circlepost-formation-async-v1",
       "formationID": "v9ka8LHbOyB33Xld05-LcQ",
-      "rosterCommitment": "f4kkkfnmzW5_nCtcSk2s9NsfCOuQ-onqkXYYWkO0-k0",
+      "rosterCommitment": "aJg_Gv9pL0ss6SdchGnqfQl5bISvDzInlqXZ4fTyWAA",
       "memberID": "3wCvGS9VfVI1dZqQ_jX6JA"
     }
   ],
   "expected": {
-    "I": "keSt2biNkQnJxBiMbJMM4_Z95WU6b8TiDc2GX9LMxWI",
-    "B": "A45-O8PT76EF9A6pDlgvMcBp1sE_DP-8XtZp1bywx2o",
-    "F0": "9njdA1OJyIXtmgst09iLhKMKf_tDxbUsOnrmIO5Zz_c",
-    "R0": "fT7jA-kCjYrMuc7r1SwKac_VWOERTxNgVAahvBgPWU4",
-    "C": "izaiZ8BxDRZLZfUWw410Z9SbjRCN4NZu2U1s8lIGHlQ",
-    "R": "f4kkkfnmzW5_nCtcSk2s9NsfCOuQ-onqkXYYWkO0-k0",
-    "graphDigest": "DVUuEZrW-4ocbNr8qtzwx1KM0umj2WCQBsK2dq88fxU",
-    "ready0Signature": "o526bRJlb5H8nEEBnqvroMk7iY-DJ2W9AgO7LPH4Fr5cqhY8a-51CXfqTsRkBDFylsMr9GkNs68q0EvIMAbQDg",
-    "ready0PreimageDigest": "QUQ5lNAsMSLm093S8jDBBhZYc3EK2-xeVeZ8vp3pfgk",
-    "provisionBytes": 711
+    "I": "nGH7AasL_rg6dMc7piUQO7Qe9gJWPePH-NNFKKGOpb4",
+    "B": "ExWHpNBD8rpKCsYsBVte_RZiwf6kGS3wgAggSjY2ZtI",
+    "F0": "g8Zu5VAZGmtEASuQ809AdWbmo0_v6HjykglBqTlIMRs",
+    "R0": "8j3jjPlfstjBFH3d9d0K0vySOyouNFb6Ej9holXt6rA",
+    "C": "mepHtPxgQseJhOW4bsyVxFzL15UlgAJ1imTpadsj0lI",
+    "R": "aJg_Gv9pL0ss6SdchGnqfQl5bISvDzInlqXZ4fTyWAA",
+    "graphDigest": "M_kkbEr18rKZKRa0mbfqJsLrdkNupQ6sXcsaK133qzw",
+    "ready0Signature": "2xA46GJpSrqjnQ28jFgJmHbLauDblSOChYHHnkfix2fTNlB23PI6tSNX598ddmZJFtUd3kMmWSCSV9f9ApcYCA",
+    "ready0PreimageDigest": "FZfnbHZwOYCzSN22fk7THdTGsqo60CL83qfWZh8E-KA",
+    "provisionBytes": 718
   },
   "provision": {
-    "formationProfile": "cda-formation-async-v1",
+    "formationProfile": "circlepost-formation-async-v1",
     "formationID": "v9ka8LHbOyB33Xld05-LcQ",
-    "providerOrigin": "https://provider.example",
+    "deliveryOrigin": "https://delivery.example",
     "creatorMemberID": "mHqOP0UDsBs9coPXk4yuyA",
     "issuedAt": 1796212800,
     "expiresAt": 1796299200,
@@ -279,11 +279,11 @@
         }
       }
     ],
-    "formationContextCommitment": "izaiZ8BxDRZLZfUWw410Z9SbjRCN4NZu2U1s8lIGHlQ",
-    "rosterCommitment": "f4kkkfnmzW5_nCtcSk2s9NsfCOuQ-onqkXYYWkO0-k0"
+    "formationContextCommitment": "mepHtPxgQseJhOW4bsyVxFzL15UlgAJ1imTpadsj0lI",
+    "rosterCommitment": "aJg_Gv9pL0ss6SdchGnqfQl5bISvDzInlqXZ4fTyWAA"
   },
   "activation": {
     "formationID": "v9ka8LHbOyB33Xld05-LcQ",
-    "rosterCommitment": "f4kkkfnmzW5_nCtcSk2s9NsfCOuQ-onqkXYYWkO0-k0"
+    "rosterCommitment": "aJg_Gv9pL0ss6SdchGnqfQl5bISvDzInlqXZ4fTyWAA"
   }
 }

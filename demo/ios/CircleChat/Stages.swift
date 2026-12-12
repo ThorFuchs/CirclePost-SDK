@@ -1,4 +1,4 @@
-// What the person sees of a formation (CDA-FP-001 §5.6): the intended roster,
+// What the person sees of a formation (CP-FP-001 §5.6): the intended roster,
 // who is personally paired, the verified group, readiness, provider pending
 // and locally active stay distinct; a QR scan alone is never shown as done.
 import CircleChatKit

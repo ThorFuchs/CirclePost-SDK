@@ -16,7 +16,7 @@ public struct CircleRow: SQLiteRecord {
     public var circleID: String?
     public var memberID: String
     public var creator: Bool
-    public var providerOrigin: String
+    public var deliveryOrigin: String
     public var labelsJSON: String
     public var createdAt: String
     public var activated: Bool
@@ -27,7 +27,7 @@ public struct CircleRow: SQLiteRecord {
     static let circleColumn = SQLiteColumn("circle_id", \CircleRow.circleID, .optional(.text))
     static let memberColumn = SQLiteColumn("member_id", \CircleRow.memberID, .text)
     static let creatorColumn = SQLiteColumn("creator", \CircleRow.creator, .bool)
-    static let originColumn = SQLiteColumn("provider_origin", \CircleRow.providerOrigin, .text)
+    static let originColumn = SQLiteColumn("delivery_origin", \CircleRow.deliveryOrigin, .text)
     static let labelsColumn = SQLiteColumn("labels_json", \CircleRow.labelsJSON, .text)
     static let createdColumn = SQLiteColumn("created_at", \CircleRow.createdAt, .text)
     static let activatedColumn = SQLiteColumn("activated", \CircleRow.activated, .bool)
@@ -40,7 +40,7 @@ public struct CircleRow: SQLiteRecord {
         stoppedColumn, closedColumn
     ) { row throws(SQLiteError) in
         CircleRow(id: try row.value(idColumn), circleID: try row.value(circleColumn), memberID: try row.value(memberColumn),
-                  creator: try row.value(creatorColumn), providerOrigin: try row.value(originColumn),
+                  creator: try row.value(creatorColumn), deliveryOrigin: try row.value(originColumn),
                   labelsJSON: try row.value(labelsColumn), createdAt: try row.value(createdColumn),
                   activated: try row.value(activatedColumn), stopped: try row.value(stoppedColumn), closed: try row.value(closedColumn))
     }
@@ -48,21 +48,21 @@ public struct CircleRow: SQLiteRecord {
     init(_ r: CircleRecord) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        self.init(id: r.formationID, circleID: r.circleID, memberID: r.memberID, creator: r.creator, providerOrigin: r.providerOrigin,
+        self.init(id: r.formationID, circleID: r.circleID, memberID: r.memberID, creator: r.creator, deliveryOrigin: r.deliveryOrigin,
                   labelsJSON: String(decoding: try encoder.encode(r.labels), as: UTF8.self), createdAt: String(r.createdAt),
                   activated: r.activated, stopped: r.stopped, closed: r.closed)
     }
 
-    init(id: String, circleID: String?, memberID: String, creator: Bool, providerOrigin: String, labelsJSON: String,
+    init(id: String, circleID: String?, memberID: String, creator: Bool, deliveryOrigin: String, labelsJSON: String,
          createdAt: String, activated: Bool, stopped: String?, closed: Bool) {
         self.id = id; self.circleID = circleID; self.memberID = memberID; self.creator = creator
-        self.providerOrigin = providerOrigin; self.labelsJSON = labelsJSON; self.createdAt = createdAt
+        self.deliveryOrigin = deliveryOrigin; self.labelsJSON = labelsJSON; self.createdAt = createdAt
         self.activated = activated; self.stopped = stopped; self.closed = closed
     }
 
     public func record() throws -> CircleRecord {
         guard let created = UInt64(createdAt) else { throw SQLiteChatStoreError.corrupt("created_at \(createdAt)") }
-        var r = CircleRecord(formationID: id, circleID: circleID, memberID: memberID, creator: creator, providerOrigin: providerOrigin,
+        var r = CircleRecord(formationID: id, circleID: circleID, memberID: memberID, creator: creator, deliveryOrigin: deliveryOrigin,
                              labels: try JSONDecoder().decode([String: String].self, from: Data(labelsJSON.utf8)), createdAt: created)
         r.activated = activated
         r.stopped = stopped
@@ -152,7 +152,7 @@ public final class SQLiteChatStore: ChatStore {
         SQLiteMigration(version: 1, name: "chat circles and messages", sql: """
             CREATE TABLE chat_circles (
                 id TEXT PRIMARY KEY, circle_id TEXT NOT NULL, member_id TEXT NOT NULL,
-                creator INTEGER NOT NULL, provider_origin TEXT NOT NULL, labels_json TEXT NOT NULL,
+                creator INTEGER NOT NULL, delivery_origin TEXT NOT NULL, labels_json TEXT NOT NULL,
                 created_at TEXT NOT NULL, activated INTEGER NOT NULL, stopped TEXT, closed INTEGER NOT NULL,
                 revision INTEGER NOT NULL CHECK (revision >= 1), incarnation BLOB NOT NULL);
             CREATE TABLE chat_messages (
@@ -170,12 +170,12 @@ public final class SQLiteChatStore: ChatStore {
         SQLiteMigration(version: 3, name: "circle_id assigned by the provider", sql: """
             CREATE TABLE chat_circles_v3 (
                 id TEXT PRIMARY KEY, circle_id TEXT, member_id TEXT NOT NULL,
-                creator INTEGER NOT NULL, provider_origin TEXT NOT NULL, labels_json TEXT NOT NULL,
+                creator INTEGER NOT NULL, delivery_origin TEXT NOT NULL, labels_json TEXT NOT NULL,
                 created_at TEXT NOT NULL, activated INTEGER NOT NULL, stopped TEXT, closed INTEGER NOT NULL,
                 revision INTEGER NOT NULL CHECK (revision >= 1), incarnation BLOB NOT NULL);
-            INSERT INTO chat_circles_v3 (id, circle_id, member_id, creator, provider_origin, labels_json, created_at,
+            INSERT INTO chat_circles_v3 (id, circle_id, member_id, creator, delivery_origin, labels_json, created_at,
                 activated, stopped, closed, revision, incarnation)
-                SELECT id, circle_id, member_id, creator, provider_origin, labels_json, created_at,
+                SELECT id, circle_id, member_id, creator, delivery_origin, labels_json, created_at,
                 activated, stopped, closed, revision, incarnation FROM chat_circles;
             DROP TABLE chat_circles;
             ALTER TABLE chat_circles_v3 RENAME TO chat_circles;

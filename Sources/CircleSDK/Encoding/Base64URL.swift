@@ -1,6 +1,6 @@
 import Foundation
 
-/// Canonical unpadded base64url (RFC 4648 §5) as required throughout CDA.
+/// Canonical unpadded base64url (RFC 4648 §5) as required throughout CirclePost.
 public enum Base64URL {
     public static func encode<D: DataProtocol>(_ bytes: D) -> String {
         Data(bytes).base64EncodedString()

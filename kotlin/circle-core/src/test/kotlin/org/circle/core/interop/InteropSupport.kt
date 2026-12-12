@@ -1,4 +1,4 @@
-// Shared support for the Kotlin interop tests against a local CDA provider
+// Shared support for the Kotlin interop tests against a local CirclePost provider
 // (scripts/circle-s04-interop.sh with CIRCLE_INTEROP_CLIENT=kotlin): harness
 // endpoints from the environment, a clock that follows the harness's test
 // clock offset, and an n-member offline formation. Port of the Swift
@@ -18,13 +18,13 @@ import org.circle.mls.EventKind
 import org.circle.mls.FormationStage
 import org.circle.mls.TransferDisposition
 import org.circle.sdk.AuthorizationKey
-import org.circle.sdk.CdaClient
+import org.circle.sdk.CirclePostClient
 import org.circle.sdk.CircleId
 import org.circle.sdk.JsonValue
 import org.circle.sdk.MemberCredential
 import org.circle.sdk.MemberId
 import org.circle.sdk.OkHttpTransport
-import org.circle.sdk.ProviderOrigin
+import org.circle.sdk.DeliveryOrigin
 import org.circle.sdk.StrictJson
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -50,7 +50,7 @@ class HarnessClock {
 class Harness private constructor(val origin: String, val transport: OkHttpTransport, private val control: String?) {
     val clock = HarnessClock()
 
-    val client: CdaClient get() = CdaClient(ProviderOrigin(origin), transport, clock = { clock.now.toLong() })
+    val client: CirclePostClient get() = CirclePostClient(DeliveryOrigin(origin), transport, clock = { clock.now.toLong() })
 
     fun session(m: Member, circle: CircleId) = CircleSession(m.engine, client, m.credential, circle) { clock.now }
 
@@ -64,7 +64,7 @@ class Harness private constructor(val origin: String, val transport: OkHttpTrans
     fun fastDriver(m: Member, maxWait: ULong) =
         FormationProviderDriver(m.engine, client, m.credential, maxWait, clock = { clock.now }, sleep = { advanceClock(it) })
 
-    // Test control (loopback only, never part of the CDA surface)
+    // Test control (loopback only, never part of the CirclePost surface)
 
     private fun post(path: String, body: String? = null): JsonValue {
         assumeTrue(control != null, "provider started without --control-port")
@@ -176,7 +176,7 @@ class Harness private constructor(val origin: String, val transport: OkHttpTrans
     }
 
     /**
-     * CDA-FP-001 §6 activation over HTTP: the creator provisions and
+     * CP-FP-001 §6 activation over HTTP: the creator provisions and
      * confirms, every invitee confirms, then everyone observes `active`.
      * Returns the Provider-assigned CircleID every member pinned.
      */
@@ -198,10 +198,10 @@ class Harness private constructor(val origin: String, val transport: OkHttpTrans
 
         /** The harness from the environment, or the test is skipped. */
         fun fromEnvironment(): Harness {
-            val port = System.getenv("CDA_S04_PORT")?.toIntOrNull()
-            val origin = System.getenv("CDA_S04_ORIGIN")
+            val port = System.getenv("CIRCLEPOST_S04_PORT")?.toIntOrNull()
+            val origin = System.getenv("CIRCLEPOST_S04_ORIGIN")
             assumeTrue(port != null && origin != null, "no local provider (run scripts/circle-s04-interop.sh)")
-            return Harness(origin!!, OkHttpTransport.loopback(port!!)!!, System.getenv("CDA_S04_CONTROL")?.trimEnd('/'))
+            return Harness(origin!!, OkHttpTransport.loopback(port!!)!!, System.getenv("CIRCLEPOST_S04_CONTROL")?.trimEnd('/'))
         }
     }
 }

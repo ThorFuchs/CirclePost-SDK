@@ -18,7 +18,7 @@ final class ChatMesh: @unchecked Sendable {
     private(set) var notForThisDevice = 0
     private(set) var deferred = 0
 
-    init(count: Int, directory: URL, makeClient: @escaping @Sendable (String) throws -> CDAClient = { _ in throw URLError(.notConnectedToInternet) },
+    init(count: Int, directory: URL, makeClient: @escaping @Sendable (String) throws -> CirclePostClient = { _ in throw URLError(.notConnectedToInternet) },
          clock: @escaping @Sendable () -> UInt64 = { UInt64(Date().timeIntervalSince1970) }) async throws {
         var devices: [ChatDevice] = []
         for i in 0..<count {
@@ -61,7 +61,7 @@ final class ChatMesh: @unchecked Sendable {
     func form(labels: [String], origin: String) async throws -> [CircleRecord] {
         precondition(labels.count == devices.count)
         let creator = devices[0]
-        let created = try await creator.createCircle(ownLabel: labels[0], otherLabels: Array(labels.dropFirst()), providerOrigin: origin)
+        let created = try await creator.createCircle(ownLabel: labels[0], otherLabels: Array(labels.dropFirst()), deliveryOrigin: origin)
         var records = [created]
         let slots = try await creator.status(created.formationID).slots.filter { !$0.own }
         // Slots are not in label order: device i pairs the slot labelled labels[i].

@@ -1,4 +1,4 @@
-// Core/Pull session and formation provider driver over the CDA client
+// Core/Pull session and formation provider driver over the CirclePost client
 // (circle-sdk) and the Rust core (circle-mls). Port of the Swift CircleCore
 // and CircleFormation targets.
 plugins {
@@ -43,15 +43,15 @@ tasks.test {
 }
 
 // Run by scripts/circle-s04-interop.sh with CIRCLE_INTEROP_CLIENT=kotlin: one
-// test per fresh provider, endpoints in CDA_S04_PORT/ORIGIN/CONTROL.
+// test per fresh provider, endpoints in CIRCLEPOST_S04_PORT/ORIGIN/CONTROL.
 val interopTest by tasks.registering(Test::class) {
-    description = "Interop tests against a local CDA provider (scripts/circle-s04-interop.sh)."
+    description = "Interop tests against a local CirclePost provider (scripts/circle-s04-interop.sh)."
     group = "verification"
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath
     useJUnitPlatform { includeTags("interop") }
     systemProperty("jna.library.path", circleMlsLibDir)
-    for (name in listOf("CDA_S04_PORT", "CDA_S04_ORIGIN", "CDA_S04_CONTROL")) {
+    for (name in listOf("CIRCLEPOST_S04_PORT", "CIRCLEPOST_S04_ORIGIN", "CIRCLEPOST_S04_CONTROL")) {
         providers.environmentVariable(name).orNull?.let { environment(name, it) }
     }
     outputs.upToDateWhen { false }

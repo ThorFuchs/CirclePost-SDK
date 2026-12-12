@@ -3,14 +3,14 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// `CDATransport` over URLSession (CDA-AP-001 §14, CDA-0001 G.2):
+/// `CirclePostTransport` over URLSession (CP-AP-001 §14, CP-0001 G.2):
 /// ephemeral session, no URL cache, cookies or credential storage, redirects
 /// refused, `Accept-Encoding: identity`, and the response body is counted
-/// while streaming and abandoned once it exceeds the CDA bound.
+/// while streaming and abandoned once it exceeds the CirclePost bound.
 ///
 /// The transport never retries. Retrying a signed request would replay its
 /// nonce; callers re-sign with a fresh nonce instead.
-public final class URLSessionTransport: CDATransport, @unchecked Sendable {
+public final class URLSessionTransport: CirclePostTransport, @unchecked Sendable {
     private let session: URLSession
     private let hub: DelegateHub
     private let loopback: String?

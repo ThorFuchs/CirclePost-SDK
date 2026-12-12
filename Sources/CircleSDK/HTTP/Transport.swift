@@ -1,6 +1,6 @@
 import Foundation
 
-/// A raw HTTP response as received from the transport, before any CDA
+/// A raw HTTP response as received from the transport, before any CirclePost
 /// interpretation. Header names are lowercased; repeated field lines may
 /// arrive combined with ", " (a combined security field is then rejected).
 public struct HTTPResponse: Sendable, Equatable {
@@ -22,12 +22,12 @@ public struct HTTPResponse: Sendable, Equatable {
     public func header(_ name: String) -> String? { headers[name.lowercased()] }
 }
 
-/// Failures below the CDA layer. None of them is evidence of acceptance or
+/// Failures below the CirclePost layer. None of them is evidence of acceptance or
 /// non-acceptance: for a mutating operation the outcome is unknown.
 public enum TransportError: Error, Equatable, Sendable {
     /// Connection, TLS, timeout or cancellation failure.
     case network(String)
-    /// The response body exceeded the applicable CDA byte bound; it was not read.
+    /// The response body exceeded the applicable CirclePost byte bound; it was not read.
     case responseTooLarge(limit: Int)
     /// The response header section exceeded 16384 name/value octets.
     case responseHeadersTooLarge
@@ -35,9 +35,9 @@ public enum TransportError: Error, Equatable, Sendable {
     case invalidRequest(String)
 }
 
-/// Sends one prepared CDA request. Implementations MUST NOT follow redirects,
+/// Sends one prepared CirclePost request. Implementations MUST NOT follow redirects,
 /// use caches or cookies, add credentials, retry, or decode content codings,
 /// and MUST stop reading once `responseLimit` body octets are exceeded.
-public protocol CDATransport: Sendable {
+public protocol CirclePostTransport: Sendable {
     func send(_ request: SignedRequest, responseLimit: Int) async throws -> HTTPResponse
 }

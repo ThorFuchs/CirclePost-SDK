@@ -1,9 +1,9 @@
-// S05: Circle lifecycle with three endpoints of this SDK against the CDA
+// S05: Circle lifecycle with three endpoints of this SDK against the CirclePost
 // local reference provider harness over real loopback HTTP: activation of a
 // three-member formation, Core traffic, authorization key rotation (both
 // phases, resume after an unknown outcome, old key refused), a provider
 // restart between a stored Append and its reply, and Leave/closure
-// (CDA-CL-001): exact receipt on retry, sends suspended and refused with
+// (CP-CL-001): exact receipt on retry, sends suspended and refused with
 // 410, closure observed by Pull, drain and erase, a late own Leave.
 // Skipped unless scripts/circle-s04-interop.sh started the harness. Local
 // interop evidence only; no conformance claim.
@@ -34,7 +34,7 @@ final class LifecycleInteropTests: XCTestCase {
         XCTAssertEqual(try plaintexts(sa), ["Ben: Hallo", "Cleo: Hallo"])
         XCTAssertEqual(try plaintexts(sc), ["Anna: Hallo", "Ben: Hallo"])
 
-        // Key rotation (CDA-KL-001). The app retains the new key before
+        // Key rotation (CP-KL-001). The app retains the new key before
         // Phase 1; the old key is refused afterwards.
         let oldCredential = c.credential
         var retained: [CircleSDK.AuthorizationKey] = []
@@ -44,8 +44,8 @@ final class LifecycleInteropTests: XCTestCase {
         do {
             _ = try await client.head(circle, as: oldCredential)
             XCTFail("retired key still accepted")
-        } catch let CDAError.problem(problem, _) {
-            XCTAssertEqual(problem.code, "cda.authorization_key_inactive")
+        } catch let CirclePostError.problem(problem, _) {
+            XCTAssertEqual(problem.code, "circlepost.authorization_key_inactive")
         }
         // Resume after an unknown outcome: the same retained key settles to
         // the same credential (Phase 1 refused for the retired key, the
@@ -68,8 +68,8 @@ final class LifecycleInteropTests: XCTestCase {
                 circle, newKeyID: other.keyID,
                 body: Data(#"{"algorithm":"ed25519","publicKey":"\#(other.publicKeyBase64URL)"}"#.utf8), as: a.credential)
             XCTFail("second pending rotation accepted")
-        } catch let CDAError.problem(problem, _) {
-            XCTAssertEqual(problem.code, "cda.authorization_key_rotation_pending")
+        } catch let CirclePostError.problem(problem, _) {
+            XCTAssertEqual(problem.code, "circlepost.authorization_key_rotation_pending")
         }
 
         // Provider restart between a stored Append and its reply: the
@@ -92,7 +92,7 @@ final class LifecycleInteropTests: XCTestCase {
             circleId: circle.text, atHead: head + 1, messageId: try MessageID(issuedAt: harness.clock.now).text,
             plaintext: Data("Anna: zu spät".utf8), intentRef: "a-late")
 
-        // Leave (CDA-CL-001). The first transmission's reply is lost; the
+        // Leave (CP-CL-001). The first transmission's reply is lost; the
         // retry through the session returns the exact original receipt.
         let first = try await client.leave(circle, as: b.credential)
         XCTAssertEqual(first.finalHead, head + 1)
@@ -142,9 +142,9 @@ final class LifecycleInteropTests: XCTestCase {
                 circle, newKeyID: another.keyID,
                 body: Data(#"{"algorithm":"ed25519","publicKey":"\#(another.publicKeyBase64URL)"}"#.utf8), as: rotated)
             XCTFail("provider rotation after closure")
-        } catch let CDAError.problem(problem, _) {
+        } catch let CirclePostError.problem(problem, _) {
             XCTAssertEqual(problem.status, 410)
-            XCTAssertEqual(problem.code, "cda.circle_closed")
+            XCTAssertEqual(problem.code, "circlepost.circle_closed")
         }
         let closedHead = try await client.head(circle, as: rotated)
         XCTAssertEqual(closedHead.state, .closed)

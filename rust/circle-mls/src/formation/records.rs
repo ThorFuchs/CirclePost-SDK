@@ -1,4 +1,4 @@
-//! Closed-shape and field checks of the F02A objects (CDA-FP-001 §2, §3.1):
+//! Closed-shape and field checks of the F02A objects (CP-FP-001 §2, §3.1):
 //! manifest, authorization key and the six signed record bodies. These are
 //! shape and encoding checks plus key admission; cross-field, scope, time and
 //! phase rules belong to the state machine.
@@ -157,7 +157,7 @@ pub fn check_label(label: &str) -> Result<()> {
 const MANIFEST_FIELDS: [&str; 13] = [
     "formationProfile",
     "formationID",
-    "providerOrigin",
+    "deliveryOrigin",
     "membershipPolicy",
     "creatorMemberID",
     "initiatorSlotID",
@@ -179,9 +179,9 @@ pub fn check_manifest(m: &Value) -> Result<()> {
     for id in ["formationID", "creatorMemberID", "initiatorSlotID"] {
         o.bytes(id, 16)?;
     }
-    let origin = o.str("providerOrigin")?;
+    let origin = o.str("deliveryOrigin")?;
     if origin.len() > 512 {
-        return Err(invalid("providerOrigin exceeds 512 bytes"));
+        return Err(invalid("deliveryOrigin exceeds 512 bytes"));
     }
     check_origin(origin)?;
     o.constant("membershipPolicy", "fixed")?;

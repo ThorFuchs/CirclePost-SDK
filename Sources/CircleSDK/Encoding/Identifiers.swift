@@ -1,7 +1,7 @@
 import Foundation
 
-/// Errors raised when a value violates a CDA wire domain.
-public enum CDAEncodingError: Error, Equatable, Sendable {
+/// Errors raised when a value violates a CirclePost wire domain.
+public enum CirclePostEncodingError: Error, Equatable, Sendable {
     case invalidIdentifier(String)
     case invalidDecimal(String)
     case invalidMessageID(String)
@@ -17,14 +17,14 @@ public struct Identifier16: Hashable, Sendable, CustomStringConvertible {
     public let text: String
 
     public init(bytes: Data) throws {
-        guard bytes.count == 16 else { throw CDAEncodingError.invalidIdentifier("\(bytes.count) octets") }
+        guard bytes.count == 16 else { throw CirclePostEncodingError.invalidIdentifier("\(bytes.count) octets") }
         self.bytes = bytes
         self.text = Base64URL.encode(bytes)
     }
 
     public init(_ text: String) throws {
         guard text.utf8.count == 22, let bytes = Base64URL.decodeCanonical(text, length: 16) else {
-            throw CDAEncodingError.invalidIdentifier(text)
+            throw CirclePostEncodingError.invalidIdentifier(text)
         }
         self.bytes = bytes
         self.text = text
@@ -40,24 +40,24 @@ public struct Identifier16: Hashable, Sendable, CustomStringConvertible {
     public var description: String { text }
 }
 
-/// Provider-assigned at the first admitted provision (CDA-FP-001 §6.1); a
+/// Provider-assigned at the first admitted provision (CP-FP-001 §6.1); a
 /// client never proposes one.
 public typealias CircleID = Identifier16
 /// Client-chosen scope of one formation attempt; addresses the three
-/// formation routes and is the MLS group_id (CDA-FP-001 §1, CDA-MLS-001 §2).
+/// formation routes and is the MLS group_id (CP-FP-001 §1, CP-MLS-001 §2).
 public typealias FormationID = Identifier16
 public typealias MemberID = Identifier16
 public typealias KeyID = Identifier16
 public typealias SignatureNonce = Identifier16
 
-/// Canonical unsigned decimal used for CDA sequences and cursors at the JSON
+/// Canonical unsigned decimal used for CirclePost sequences and cursors at the JSON
 /// boundary. Exact UInt64; no leading zeros, sign or whitespace.
 public enum CanonicalDecimal {
     public static func parse(_ text: String) throws -> UInt64 {
         let utf8 = Array(text.utf8)
         guard !utf8.isEmpty, utf8.count <= 20, utf8.allSatisfy({ $0 >= 0x30 && $0 <= 0x39 }),
               utf8.count == 1 || utf8[0] != 0x30, let value = UInt64(text)
-        else { throw CDAEncodingError.invalidDecimal(text) }
+        else { throw CirclePostEncodingError.invalidDecimal(text) }
         return value
     }
 
@@ -65,7 +65,7 @@ public enum CanonicalDecimal {
 }
 
 /// Sender-scoped, timestamp-bound message identifier
-/// `m1.<UTC Unix second>.<base64url of 16 random octets>` (CDA-RT-001).
+/// `m1.<UTC Unix second>.<base64url of 16 random octets>` (CP-RT-001).
 public struct MessageID: Hashable, Sendable, CustomStringConvertible {
     public let issuedAt: UInt64
     public let random: Identifier16
@@ -73,7 +73,7 @@ public struct MessageID: Hashable, Sendable, CustomStringConvertible {
     public var description: String { text }
 
     public init(issuedAt: UInt64, random: Identifier16 = .random()) throws {
-        guard issuedAt <= 999_999_999_999 else { throw CDAEncodingError.invalidMessageID("issuedAt \(issuedAt)") }
+        guard issuedAt <= 999_999_999_999 else { throw CirclePostEncodingError.invalidMessageID("issuedAt \(issuedAt)") }
         self.issuedAt = issuedAt
         self.random = random
     }
@@ -83,7 +83,7 @@ public struct MessageID: Hashable, Sendable, CustomStringConvertible {
         guard parts.count == 3, parts[0] == "m1", parts[1].utf8.count <= 12,
               let seconds = try? CanonicalDecimal.parse(String(parts[1])),
               let random = try? Identifier16(String(parts[2]))
-        else { throw CDAEncodingError.invalidMessageID(text) }
+        else { throw CirclePostEncodingError.invalidMessageID(text) }
         try self.init(issuedAt: seconds, random: random)
     }
 }

@@ -1,11 +1,11 @@
-// CDA-FP-001 §6: carries the provider requests that the circle-mls core
+// CP-FP-001 §6: carries the provider requests that the circle-mls core
 // schedules (provision, own activation confirmation, provider abort) over the
-// typed CDA client, and hands every answer back to the core unchanged in
+// typed CirclePost client, and hands every answer back to the core unchanged in
 // meaning. All decisions — which request, when, how often, what an answer
 // means, CircleID pinning, local activation — stay in the core; this driver
 // only transports.
 //
-// CDA 0.1.0-draft.22 (E04): requests go to /v1/formations/{formationID}; the
+// CirclePost 0.1.0-draft.23 (E04): requests go to /v1/formations/{formationID}; the
 // Provider assigns the CircleID and returns it in every CircleStatus. The core
 // pins it from the first validated status and halts on a different later
 // value; read it from FormationStatus.circleId (null until then).
@@ -22,8 +22,8 @@ import org.circle.mls.ProviderOutcome
 import org.circle.mls.ProviderRequest
 import org.circle.mls.ProviderStep
 import org.circle.sdk.Base64Url
-import org.circle.sdk.CdaClient
-import org.circle.sdk.CdaException
+import org.circle.sdk.CirclePostClient
+import org.circle.sdk.CirclePostException
 import org.circle.sdk.CircleId
 import org.circle.sdk.CircleStatusResult
 import org.circle.sdk.FormationId
@@ -61,7 +61,7 @@ public sealed class FormationProviderException(message: String) : Exception(mess
 }
 
 /**
- * Drives one formation's provider interaction (CDA-FP-001 §6.1–6.3).
+ * Drives one formation's provider interaction (CP-FP-001 §6.1–6.3).
  *
  * The core persists each request's exposure flag and attempt count before it
  * returns the request, so a crash between `formationProviderStep` and the
@@ -74,7 +74,7 @@ public sealed class FormationProviderException(message: String) : Exception(mess
  */
 public class FormationProviderDriver(
     public val engine: CircleMls,
-    public val client: CdaClient,
+    public val client: CirclePostClient,
     public val credential: MemberCredential,
     public val maxWait: ULong = 60uL,
     private val clock: () -> ULong = { (System.currentTimeMillis() / 1000).toULong() },
@@ -116,7 +116,7 @@ public class FormationProviderDriver(
     public fun pinnedCircleId(formationId: String): CircleId? = engine.formationStatus(formationId).circleId?.let(CircleId::parse)
 
     /**
-     * One request over the CDA client, mapped to the core's outcome type.
+     * One request over the CirclePost client, mapped to the core's outcome type.
      * Throws, without sending, when the request cannot be signed as asked;
      * the core then still counts it as possibly exposed (conservative).
      */
@@ -137,7 +137,7 @@ public class FormationProviderDriver(
                 ProviderOperation.ABORT -> client.abortFormation(formationId, body, credential)
             }
             ProviderOutcome.Status(result.httpStatus.toUShort(), status(result.status))
-        } catch (e: CdaException.ProblemResponse) {
+        } catch (e: CirclePostException.ProblemResponse) {
             ProviderOutcome.Problem(e.problem.status.toUShort(), e.problem.code, e.retryAfterSeconds)
         } catch (e: CancellationException) {
             throw e

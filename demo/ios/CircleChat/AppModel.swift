@@ -14,7 +14,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var statuses: [String: FormationStatus] = [:]
     @Published private(set) var activation: [String: String] = [:]
     @Published var error: String?
-    @AppStorage("providerOrigin") var providerOrigin = "https://provider.example:8443"
+    @AppStorage("deliveryOrigin") var deliveryOrigin = "https://delivery.example:8443"
     @AppStorage("loopbackPort") var loopbackPort = 8787
 
     let carrier = NearbyCarrier()
@@ -40,7 +40,7 @@ final class AppModel: ObservableObject {
                     // Development: every request goes to the local provider on
                     // this Mac's loopback, signed for the pinned HTTPS origin.
                     guard let transport = URLSessionTransport(loopbackPort: port) else { throw URLError(.badURL) }
-                    return CDAClient(origin: try ProviderOrigin(origin), transport: transport)
+                    return CirclePostClient(origin: try DeliveryOrigin(origin), transport: transport)
                 })
             self.device = device
             let carrier = carrier
@@ -63,7 +63,7 @@ final class AppModel: ObservableObject {
 
     func createCircle(ownLabel: String, otherLabels: [String]) async -> CircleRecord? {
         await run { device in
-            try await device.createCircle(ownLabel: ownLabel, otherLabels: otherLabels, providerOrigin: self.providerOrigin)
+            try await device.createCircle(ownLabel: ownLabel, otherLabels: otherLabels, deliveryOrigin: self.deliveryOrigin)
         }
     }
 

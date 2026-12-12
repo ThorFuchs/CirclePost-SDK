@@ -1,15 +1,15 @@
 import Crypto
 import Foundation
 
-/// The CDA edition this SDK implements (F1 plus errata E01–E04: provider-assigned
+/// The CirclePost edition this SDK implements (F1 plus errata E01–E04: provider-assigned
 /// CircleIDs, formation routes under `/v1/formations/{formationID}`).
-public enum CDAEdition {
-    public static let current = "0.1.0-draft.22"
-    public static let formationProfile = "cda-formation-async-v1"
+public enum CirclePostEdition {
+    public static let current = "0.1.0-draft.23"
+    public static let formationProfile = "circlepost-formation-async-v1"
 }
 
 /// The eleven fixed bounds and six configured values of a provider offer
-/// (CDA-RL-001 §1).
+/// (CP-RL-001 §1).
 public struct CapabilityLimits: Sendable, Equatable {
     public let maxRetainedMessages: UInt64
     public let maxRetainedPayloadBytes: UInt64
@@ -64,18 +64,18 @@ public struct CapabilityLimits: Sendable, Equatable {
     }
 }
 
-/// Optional Push advertisement (CDA-PM-001, CDA-PT-001).
+/// Optional Push advertisement (CP-PM-001, CP-PT-001).
 public struct PushCapability: Sendable, Equatable {
     public let platforms: Set<String>
     public let modes: Set<String>
 }
 
-/// Optional client-admission advertisement (CDA-CA-001 §2). Parsed and
+/// Optional client-admission advertisement (CP-CA-001 §2). Parsed and
 /// validated only: this SDK does not implement client admission, never sends
-/// `CDA-Admission-Token` and never calls `POST /v1/admission/tokens`. A
+/// `CirclePost-Admission-Token` and never calls `POST /v1/admission/tokens`. A
 /// provider that requires admission rejects this SDK's provision (and, with
 /// `required == ["provision","activation"]`, its activation) with
-/// `403 cda.admission_required`.
+/// `403 circlepost.admission_required`.
 public struct ClientAdmissionCapability: Sendable, Equatable {
     public struct IssuerKey: Sendable, Equatable {
         /// Raw 32-octet SHA-256 of the DER SubjectPublicKeyInfo.
@@ -85,7 +85,7 @@ public struct ClientAdmissionCapability: Sendable, Equatable {
         public let notAfter: UInt64
     }
 
-    public static let profile = "cda-client-admission-v1"
+    public static let profile = "circlepost-client-admission-v1"
 
     /// Exactly `["provision"]` or `["provision", "activation"]`.
     public let required: [String]
@@ -127,7 +127,7 @@ public struct ClientAdmissionCapability: Sendable, Equatable {
             guard (1...1024).contains(pkText.utf8.count), let pk = Base64URL.decodeCanonical(pkText), !pk.isEmpty else {
                 throw k.fail("publicKey")
             }
-            // tokenKeyID = SHA-256(DER SPKI) (CDA-CA-001 §2, RFC 9578 §6.5).
+            // tokenKeyID = SHA-256(DER SPKI) (CP-CA-001 §2, RFC 9578 §6.5).
             guard Data(SHA256.hash(data: pk)) == id else { throw k.fail("tokenKeyID") }
             return IssuerKey(tokenKeyID: id, publicKey: pk, notAfter: try k.integer("notAfter", max: maxUnixSecond))
         }
@@ -149,15 +149,15 @@ public struct ClientAdmissionCapability: Sendable, Equatable {
     }
 }
 
-/// Strictly validated discovery document (OpenAPI `Capabilities`, CDA-0001 G.3).
+/// Strictly validated discovery document (OpenAPI `Capabilities`, CP-0001 G.3).
 /// Decoding succeeds only for a provider compatible with this SDK's edition.
-public struct Capabilities: CDAWireObject, Sendable, Equatable {
+public struct Capabilities: CirclePostWireObject, Sendable, Equatable {
     public let limits: CapabilityLimits
     public let supportedOptionalFeatures: Set<String>
     /// `nil` when Push is absent or advertised as unsupported.
     public let push: PushCapability?
     public let maxLiveCircles: UInt64
-    /// Optional CDA-CA-001 advertisement; `nil` when absent. Present exactly
+    /// Optional CP-CA-001 advertisement; `nil` when absent. Present exactly
     /// when `supportedOptionalFeatures` contains `client-admission`.
     public let clientAdmission: ClientAdmissionCapability?
 
@@ -171,8 +171,8 @@ public struct Capabilities: CDAWireObject, Sendable, Equatable {
             "protocol", "version", "limits", "retention", "welcomeDelivery", "push", "supportedCoreFeatures",
             "supportedOptionalFeatures", "formationProfiles", "namespaceCapacity", "clientAdmission",
         ])
-        guard try r.string("protocol") == "CDA" else { throw r.fail("protocol") }
-        guard try r.string("version") == CDAEdition.current else { throw r.fail("version") }
+        guard try r.string("protocol") == "CirclePost" else { throw r.fail("protocol") }
+        guard try r.string("version") == CirclePostEdition.current else { throw r.fail("version") }
         limits = try CapabilityLimits(json: r.members["limits"] ?? .null)
 
         let retention = try WireReader(r.members["retention"] ?? .null, "Capabilities.retention", allowed: [
@@ -204,7 +204,7 @@ public struct Capabilities: CDAWireObject, Sendable, Equatable {
         let optional = try featureList("supportedOptionalFeatures", max: 32)
         guard Set(optional).isDisjoint(with: core) else { throw r.fail("supportedOptionalFeatures") }
         supportedOptionalFeatures = Set(optional)
-        guard try featureList("formationProfiles", max: 1) == [CDAEdition.formationProfile] else {
+        guard try featureList("formationProfiles", max: 1) == [CirclePostEdition.formationProfile] else {
             throw r.fail("formationProfiles")
         }
 
@@ -225,8 +225,8 @@ public struct Capabilities: CDAWireObject, Sendable, Equatable {
                 }
                 let platforms = try set("platforms", ["apns", "fcm"])
                 let modes = try set("modes", ["generic-alert", "background-wakeup"])
-                guard try p.string("tokenProtectionProfile") == "cda-push-token-v1" else { throw p.fail("tokenProtectionProfile") }
-                guard try p.string("targetProfile") == "cda-native-target-v1" else { throw p.fail("targetProfile") }
+                guard try p.string("tokenProtectionProfile") == "circlepost-push-token-v1" else { throw p.fail("tokenProtectionProfile") }
+                guard try p.string("targetProfile") == "circlepost-native-target-v1" else { throw p.fail("targetProfile") }
                 push = PushCapability(platforms: platforms, modes: modes)
             } else {
                 guard p.members.count == 1 else { throw p.fail("supported") }
@@ -254,7 +254,7 @@ public struct Capabilities: CDAWireObject, Sendable, Equatable {
     }
 
     /// The part of the offer that is durably pinned per Circle before first
-    /// provision (CDA-0001 G.3). Namespace ceilings and optional features may
+    /// provision (CP-0001 G.3). Namespace ceilings and optional features may
     /// change compatibly and are not part of the pin.
     public var pinnedOffer: PinnedOffer { PinnedOffer(limits: limits) }
 }

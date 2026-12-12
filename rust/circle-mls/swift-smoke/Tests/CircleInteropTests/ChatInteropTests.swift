@@ -19,7 +19,7 @@ final class ChatInteropTests: XCTestCase {
         let transport = harness.transport
         let mesh = try await ChatMesh(
             count: 3, directory: dir,
-            makeClient: { origin in CDAClient(origin: try ProviderOrigin(origin), transport: transport, clock: { Int64(clock.now) }) },
+            makeClient: { origin in CirclePostClient(origin: try DeliveryOrigin(origin), transport: transport, clock: { Int64(clock.now) }) },
             clock: { clock.now })
         let records = try await mesh.form(labels: ["Anna", "Ben", "Cleo"], origin: harness.origin)
         let fid = records[0].formationID

@@ -1,5 +1,5 @@
 // Circle Chat: the demo chat for iOS (S13). Local development only: talks to
-// the local CDA provider on the Mac's loopback; no conformance claim.
+// the local CirclePost provider on the Mac's loopback; no conformance claim.
 import SwiftUI
 
 @main

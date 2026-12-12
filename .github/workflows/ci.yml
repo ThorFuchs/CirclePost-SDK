@@ -55,7 +55,7 @@ jobs:
       - run: cargo build --locked --manifest-path rust/circle-mls/Cargo.toml
       - name: UniFFI Swift and Kotlin bindings are current
         run: scripts/circle-mls-bindings.sh --check
-      # Kotlin SDK (kotlin/): CDA client, the circle-mls bindings over JNA
+      # Kotlin SDK (kotlin/): CirclePost client, the circle-mls bindings over JNA
       # against the library just built, and the session layer. Runner JDK.
       - name: Kotlin SDK tests (JVM)
         run: |

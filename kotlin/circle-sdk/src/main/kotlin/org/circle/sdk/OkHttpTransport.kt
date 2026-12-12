@@ -17,11 +17,11 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * [CdaTransport] over OkHttp, for the JVM and Android (CDA-AP-001 §14,
- * CDA-0001 G.2): no cache, no cookies, no authenticator, redirects refused,
+ * [CirclePostTransport] over OkHttp, for the JVM and Android (CP-AP-001 §14,
+ * CP-0001 G.2): no cache, no cookies, no authenticator, redirects refused,
  * no retry on connection failure, `Accept-Encoding: identity`, and the
  * response body is counted while streaming and abandoned once it exceeds the
- * CDA bound.
+ * CirclePost bound.
  *
  * The transport never retries. Retrying a signed request would replay its
  * nonce; callers re-sign with a fresh nonce instead. (This is why the SDK does
@@ -31,7 +31,7 @@ import kotlin.coroutines.resumeWithException
 public class OkHttpTransport private constructor(
     private val client: OkHttpClient,
     private val loopback: HttpUrl?,
-) : CdaTransport {
+) : CirclePostTransport {
     /** @param timeoutSeconds connect, read and write timeout; the whole call may take four times as long. */
     public constructor(timeoutSeconds: Long = 30) : this(baseClient(timeoutSeconds), null)
 

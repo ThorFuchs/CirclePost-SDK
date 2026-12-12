@@ -1,6 +1,6 @@
 import Foundation
 
-/// HTTP request content kinds used by CDA V1.
+/// HTTP request content kinds used by CirclePost V1.
 public enum RequestContent: Sendable, Equatable {
     case none
     case json(Data)
@@ -22,13 +22,13 @@ public enum RequestContent: Sendable, Equatable {
     }
 }
 
-/// The 12 core CDA V1 operations (CDA-0001 Appendix A, OpenAPI cda-v1.json).
+/// The 12 core CirclePost V1 operations (CP-0001 Appendix A, OpenAPI circlepost-v1.json).
 /// The three formation operations are addressed by the client-chosen
 /// FormationID (`/v1/formations/{formationID}`); every other protected
 /// operation by the Provider-assigned CircleID (`/v1/circles/{circleID}`).
-/// The optional CDA-CA-001 `issueAdmissionTokens` operation of the wire
+/// The optional CP-CA-001 `issueAdmissionTokens` operation of the wire
 /// contract is not implemented.
-public enum CDAOperation: Sendable, Equatable {
+public enum CirclePostOperation: Sendable, Equatable {
     case getCapabilities
     case provisionCircle(FormationID, body: Data)
     case confirmCircleActivation(FormationID, body: Data)
@@ -102,7 +102,7 @@ public enum CDAOperation: Sendable, Equatable {
         case let .fetchMessages(id, after, limit):
             var query = "after=\(CanonicalDecimal.format(after))"
             if let limit {
-                guard limit > 0 else { throw CDAEncodingError.invalidDecimal("limit 0") }
+                guard limit > 0 else { throw CirclePostEncodingError.invalidDecimal("limit 0") }
                 query += "&limit=\(CanonicalDecimal.format(limit))"
             }
             return try CanonicalTarget(path: circle(id, "/messages"), query: query)

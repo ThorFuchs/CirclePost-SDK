@@ -1,4 +1,4 @@
-//! circle-mls: the CDA-MLS-001 (circle-mls-v1) client engine facade over
+//! circle-mls: the CP-MLS-001 (circlepost-mls-v1) client engine facade over
 //! OpenMLS 0.9.2 (SDK-D01). It exposes only the operations of the Circle
 //! profile and keeps all engine state, cursor, outbox and app events in one
 //! SQLite database, changed by one transaction per operation.

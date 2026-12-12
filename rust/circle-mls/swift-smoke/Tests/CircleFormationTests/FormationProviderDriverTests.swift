@@ -1,7 +1,7 @@
 // End-to-end evidence for S03d on the Swift side: the real circle-mls core
-// schedules the CDA-FP-001 provider requests, FormationProviderDriver signs and
-// sends them through CDAClient, and an in-process fake provider answers on the
-// wire (status codes, headers, JSON bodies) the way CDA-FP-001 §6 describes.
+// schedules the CP-FP-001 provider requests, FormationProviderDriver signs and
+// sends them through CirclePostClient, and an in-process fake provider answers on the
+// wire (status codes, headers, JSON bodies) the way CP-FP-001 §6 describes.
 // It is not a conformance run against a real provider.
 import CircleFormation
 import CircleMLS
@@ -10,7 +10,7 @@ import Crypto
 import Foundation
 import XCTest
 
-let origin = "https://provider.example"
+let origin = "https://delivery.example"
 
 extension Data {
     var base64URL: String {
@@ -57,17 +57,17 @@ final class TestClock: @unchecked Sendable {
     func sleep(_ seconds: UInt64) { lock.withLock { value += seconds; sleeps.append(seconds) } }
 }
 
-/// One CDA provider in memory, answering on the wire: formation (§6), a
+/// One CirclePost provider in memory, answering on the wire: formation (§6), a
 /// minimal Core log (head, conditional Append with exact replay, Fetch) and
 /// lifecycle (Leave/closure with receipt replay, retention floor).
-final class FakeProvider: CDATransport, @unchecked Sendable {
+final class FakeProvider: CirclePostTransport, @unchecked Sendable {
     struct Circle {
         var descriptor: [String: Any]
         var confirmed: Set<String> = []
         var aborted = false
         /// (messageID, sender, atHead, payload) in sequence order.
         var log: [(id: String, sender: String, atHead: UInt64, payload: Data)] = []
-        /// Closure time; the head is then frozen (CDA-CL-001).
+        /// Closure time; the head is then frozen (CP-CL-001).
         var closedAt: UInt64?
         /// Departed Members and their exact receipts.
         var receipts: [String: [String: Any]] = [:]
@@ -100,7 +100,7 @@ final class FakeProvider: CDATransport, @unchecked Sendable {
 
     private func handle(_ request: SignedRequest) -> HTTPResponse {
         let path = String(request.targetURI.dropFirst(origin.count))
-        let member = request.headers.first { $0.name == "CDA-Member-ID" }?.value ?? ""
+        let member = request.headers.first { $0.name == "CirclePost-Member-ID" }?.value ?? ""
         let body = request.body ?? Data()
         seen.append(Seen(method: request.method, path: path, member: member, body: body))
         if !script.isEmpty { return script.removeFirst() }
@@ -113,7 +113,7 @@ final class FakeProvider: CDATransport, @unchecked Sendable {
         if parts.count >= 3, parts[0] == "v1", parts[1] == "formations" {
             return formation(request, fid: parts[2], action: parts.count > 3 ? parts[3] : nil, json: json, member: member)
         }
-        guard parts.count >= 3, parts[0] == "v1", parts[1] == "circles" else { return Self.problem(404, "cda.resource_not_found") }
+        guard parts.count >= 3, parts[0] == "v1", parts[1] == "circles" else { return Self.problem(404, "circlepost.resource_not_found") }
         let id = parts[2]
         if parts.count >= 7, parts[3] == "members", parts[5] == "authorization-key-rotations", var circle = circles[id] {
             return rotation(&circle, id: id, member: parts[4], newKey: parts[6], confirm: parts.count == 8,
@@ -122,14 +122,14 @@ final class FakeProvider: CDATransport, @unchecked Sendable {
         switch (request.method, parts.count > 3 ? parts[3] : nil) {
         case ("GET", "head"), ("GET", "messages"), ("POST", "messages"), ("POST", "leave"):
             guard var circle = circles[id], Self.roster(circle).contains(member) else {
-                return Self.problem(401, "cda.authentication_failed")
+                return Self.problem(401, "circlepost.authentication_failed")
             }
             if let active = circle.activeKeys[member], active != Self.keyID(request) {
-                return Self.problem(403, "cda.authorization_key_inactive")
+                return Self.problem(403, "circlepost.authorization_key_inactive")
             }
             let head = UInt64(circle.log.count)
             if let receipt = circle.receipts[member] {
-                return parts[3] == "leave" ? Self.json(200, receipt) : Self.problem(404, "cda.resource_not_found")
+                return parts[3] == "leave" ? Self.json(200, receipt) : Self.problem(404, "circlepost.resource_not_found")
             }
             var closure: [String: Any] = [:]
             if let closedAt = circle.closedAt { closure["closedAt"] = closedAt }
@@ -152,7 +152,7 @@ final class FakeProvider: CDATransport, @unchecked Sendable {
             if request.method == "GET" {
                 let after = UInt64(query.dropFirst("after=".count).prefix { $0.isNumber }) ?? 0
                 if after + 1 < circle.floor {
-                    let object: [String: Any] = ["type": "about:blank", "title": "problem", "status": 410, "code": "cda.cursor_expired",
+                    let object: [String: Any] = ["type": "about:blank", "title": "problem", "status": 410, "code": "circlepost.cursor_expired",
                                                  "requestedCursor": String(after), "retentionFloor": String(circle.floor), "head": String(head)]
                     return HTTPResponse(status: 410, headers: ["Cache-Control": "no-store", "Content-Type": "application/problem+json"],
                                         body: try! JSONSerialization.data(withJSONObject: object))
@@ -168,28 +168,28 @@ final class FakeProvider: CDATransport, @unchecked Sendable {
                                        "stateAtRead": state].merging(closure) { a, _ in a })
             }
             let atHead = UInt64(query.dropFirst("atHead=".count)) ?? .max
-            let messageID = request.headers.first { $0.name == "CDA-Message-ID" }?.value ?? ""
+            let messageID = request.headers.first { $0.name == "CirclePost-Message-ID" }?.value ?? ""
             if let i = circle.log.firstIndex(where: { $0.id == messageID }) {
                 let m = circle.log[i]
-                guard m.payload == body, m.atHead == atHead, m.sender == member else { return Self.problem(409, "cda.message_id_conflict") }
+                guard m.payload == body, m.atHead == atHead, m.sender == member else { return Self.problem(409, "circlepost.message_id_conflict") }
                 return Self.receipt(200, messageID, UInt64(i + 1), body)
             }
-            if circle.closedAt != nil { return Self.problem(410, "cda.circle_closed") }
+            if circle.closedAt != nil { return Self.problem(410, "circlepost.circle_closed") }
             if let hold = holdAppends, hold > 0 {
                 holdAppends = hold - 1
-                return Self.problem(503, "cda.provider_unavailable")
+                return Self.problem(503, "circlepost.delivery_service_unavailable")
             }
-            guard atHead == head else { return Self.problem(409, "cda.head_changed") }
+            guard atHead == head else { return Self.problem(409, "circlepost.head_changed") }
             var c = circle
             c.log.append((messageID, member, atHead, body))
             circles[id] = c
             return Self.receipt(201, messageID, head + 1, body)
         default:
-            return Self.problem(404, "cda.resource_not_found")
+            return Self.problem(404, "circlepost.resource_not_found")
         }
     }
 
-    /// CDA-FP-001 §6 under `/v1/formations/{formationID}`.
+    /// CP-FP-001 §6 under `/v1/formations/{formationID}`.
     private func formation(_ request: SignedRequest, fid: String, action: String?, json: [String: Any], member: String) -> HTTPResponse {
         switch (request.method, action) {
         case ("PUT", nil):
@@ -205,30 +205,30 @@ final class FakeProvider: CDATransport, @unchecked Sendable {
             circles[id] = Circle(descriptor: json)
             return Self.status(201, id, circles[id]!)
         case ("POST", "activation"), ("POST", "formation-abort"):
-            guard let id = formations[fid], var circle = circles[id] else { return Self.problem(401, "cda.authentication_failed") }
+            guard let id = formations[fid], var circle = circles[id] else { return Self.problem(401, "circlepost.authentication_failed") }
             XCTAssertEqual(json.count, 2)
             guard json["formationID"] as? String == circle.descriptor["formationID"] as? String,
                   json["rosterCommitment"] as? String == circle.descriptor["rosterCommitment"] as? String
-            else { return Self.problem(409, "cda.roster_commitment_conflict") }
+            else { return Self.problem(409, "circlepost.roster_commitment_conflict") }
             if action == "formation-abort" {
-                guard circle.confirmed.count < Self.size(circle) else { return Self.problem(409, "cda.formation_already_active") }
+                guard circle.confirmed.count < Self.size(circle) else { return Self.problem(409, "circlepost.formation_already_active") }
                 circle.aborted = true
                 circles[id] = circle
                 return Self.status(200, id, circle)
             }
-            if circle.aborted { return Self.problem(410, "cda.formation_aborted") }
+            if circle.aborted { return Self.problem(410, "circlepost.formation_aborted") }
             circle.confirmed.insert(member)
             circles[id] = circle
             return Self.status(circle.confirmed.count == Self.size(circle) ? 200 : 202, id, circle)
         default:
-            return Self.problem(404, "cda.resource_not_found")
+            return Self.problem(404, "circlepost.resource_not_found")
         }
     }
 
     /// The CircleID the provider assigned to a formation.
     func circleID(formation fid: String) -> String? { lock.withLock { formations[fid] } }
 
-    /// CDA-KL-001, without expiry: Phase 1 signed by the active key
+    /// CP-KL-001, without expiry: Phase 1 signed by the active key
     /// registers, the confirmation signed by the new key retires the old.
     private func rotation(_ circle: inout Circle, id: String, member: String, newKey: String, confirm: Bool,
                           signingKey: String) -> HTTPResponse {
@@ -242,15 +242,15 @@ final class FakeProvider: CDATransport, @unchecked Sendable {
         }
         if !confirm {
             if let active = circle.activeKeys[member], active != signingKey {
-                return Self.problem(403, "cda.authorization_key_inactive")
+                return Self.problem(403, "circlepost.authorization_key_inactive")
             }
-            if circle.rotations[newKey] != nil { return Self.problem(409, "cda.authorization_key_rotation_conflict") }
+            if circle.rotations[newKey] != nil { return Self.problem(409, "circlepost.authorization_key_rotation_conflict") }
             let r = (member: member, old: signingKey, confirmed: false)
             circle.rotations[newKey] = r
             return status(r, 201)
         }
         guard var r = circle.rotations[newKey], r.member == member, signingKey == newKey else {
-            return Self.problem(404, "cda.resource_not_found")
+            return Self.problem(404, "circlepost.resource_not_found")
         }
         r.confirmed = true
         circle.rotations[newKey] = r
@@ -334,7 +334,7 @@ final class FormationProviderDriverTests: XCTestCase {
         let a = try CircleMls.openInMemory()
         let b = try CircleMls.openInMemory()
         let created = try a.formationCreate(
-            providerOrigin: origin, ownLabel: "Anna", otherLabels: ["Eva"], authorizationKey: creatorKey, now: h)
+            deliveryOrigin: origin, ownLabel: "Anna", otherLabels: ["Eva"], authorizationKey: creatorKey, now: h)
         let slot = try XCTUnwrap(created.slots.first { !$0.own })
         let q1 = try a.formationPairingQr(formationId: created.formationId, slotId: slot.slotId, now: h)
         let scan = try b.formationScanInvitation(qrText: q1, authorizationKey: inviteeKey, now: h)
@@ -365,7 +365,7 @@ final class FormationProviderDriverTests: XCTestCase {
     func driver(_ d: Device, _ provider: FakeProvider, _ clock: TestClock, maxWait: UInt64 = 60) throws -> FormationProviderDriver {
         FormationProviderDriver(
             engine: d.engine,
-            client: CDAClient(origin: try ProviderOrigin(origin), transport: provider),
+            client: CirclePostClient(origin: try DeliveryOrigin(origin), transport: provider),
             credential: d.credential,
             maxWait: maxWait,
             clock: { clock.now },
@@ -389,7 +389,7 @@ final class FormationProviderDriverTests: XCTestCase {
         XCTAssertNil(try b.engine.formationStatus(formationId: b.formationID).circleId, "a 401 pins nothing")
 
         // The first provision meets a 503 with Retry-After: the run waits it out.
-        provider.script = [FakeProvider.problem(503, "cda.provider_unavailable", retryAfter: 7)]
+        provider.script = [FakeProvider.problem(503, "circlepost.delivery_service_unavailable", retryAfter: 7)]
         let creatorRun = try await driver(a, provider, clock, maxWait: 10).run(formationID: a.formationID)
         XCTAssertTrue(clock.sleeps.contains(7), "Retry-After is honoured: \(clock.sleeps)")
         let provisions = provider.seen.filter { $0.method == "PUT" }

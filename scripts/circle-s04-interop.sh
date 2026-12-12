@@ -25,7 +25,7 @@ ds="$(cd "${1:?path to a CirclePost-Cloudflare or CirclePost-Server checkout}" &
 shift
 filters=("$@")
 root="$(cd "$(dirname "$0")/.." && pwd)"
-origin="https://provider.example:8443"
+origin="https://delivery.example:8443"
 kind="${CIRCLE_INTEROP_PROVIDER:-node}"
 scratch="$(mktemp -d)"
 stage=""
@@ -102,8 +102,8 @@ elif [ -n "$destination" ]; then
   xcodebuild build-for-testing "${xcflags[@]}" -quiet
   # xcodebuild hands its own TEST_RUNNER_* environment (prefix removed) to the
   # test process; as build-setting arguments they would not arrive.
-  run_test() { TEST_RUNNER_CDA_S04_PORT="$CDA_S04_PORT" TEST_RUNNER_CDA_S04_ORIGIN="$CDA_S04_ORIGIN" \
-    TEST_RUNNER_CDA_S04_CONTROL="$CDA_S04_CONTROL" \
+  run_test() { TEST_RUNNER_CDA_S04_PORT="$CIRCLEPOST_S04_PORT" TEST_RUNNER_CDA_S04_ORIGIN="$CIRCLEPOST_S04_ORIGIN" \
+    TEST_RUNNER_CDA_S04_CONTROL="$CIRCLEPOST_S04_CONTROL" \
     xcodebuild test-without-building "${xcflags[@]}" -only-testing:"CircleInteropTests/$1"; }
 else
   crate="$root/rust/circle-mls"
@@ -129,13 +129,13 @@ for test in "${tests[@]}"; do
   start_provider "$scratch/$class-data" > "$log" 2>&1 &
   provider=$!
   for _ in $(seq 1 50); do grep -q '"listen"' "$log" 2>/dev/null && break; sleep 0.2; done
-  line="$(grep '"kind":"cda-s04-local-provider"' "$log" | head -1)"
+  line="$(grep '"kind":"circlepost-s04-local-provider"' "$log" | head -1)"
   [ -n "$line" ] || { echo "$class: the harness did not start within 10 s (log follows)" >&2; cat "$log" >&2; exit 1; }
-  export CDA_S04_ORIGIN="$origin"
-  CDA_S04_PORT="$(node -e 'console.log(new URL(JSON.parse(process.argv[1]).listen).port)' "$line")"
-  CDA_S04_CONTROL="$(node -e 'console.log(JSON.parse(process.argv[1]).control)' "$line")"
-  export CDA_S04_PORT CDA_S04_CONTROL
-  echo "== $class: harness on 127.0.0.1:$CDA_S04_PORT, control $CDA_S04_CONTROL"
+  export CIRCLEPOST_S04_ORIGIN="$origin"
+  CIRCLEPOST_S04_PORT="$(node -e 'console.log(new URL(JSON.parse(process.argv[1]).listen).port)' "$line")"
+  CIRCLEPOST_S04_CONTROL="$(node -e 'console.log(JSON.parse(process.argv[1]).control)' "$line")"
+  export CIRCLEPOST_S04_PORT CIRCLEPOST_S04_CONTROL
+  echo "== $class: harness on 127.0.0.1:$CIRCLEPOST_S04_PORT, control $CIRCLEPOST_S04_CONTROL"
   run_test "$test" || status=$?
   kill "$provider" 2>/dev/null || true
   wait "$provider" 2>/dev/null || true

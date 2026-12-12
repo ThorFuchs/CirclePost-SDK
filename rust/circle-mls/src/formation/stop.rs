@@ -1,4 +1,4 @@
-//! Advisory stop (CDA-FP-001 §5.2.1) and local custody of formation secrets
+//! Advisory stop (CP-FP-001 §5.2.1) and local custody of formation secrets
 //! (§5.5).
 //!
 //! A local abort records the sticky stop durably before any signed advisory

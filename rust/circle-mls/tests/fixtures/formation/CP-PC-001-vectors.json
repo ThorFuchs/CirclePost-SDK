@@ -1,0 +1,71 @@
+{
+  "status": "DESIGN_ONLY_SYNTHETIC_CPACE_INPUTS",
+  "profile": "circlepost-pair-code-v1",
+  "note": "ya, yb and isk are public test seeds, not CPace output. Q1/Q2 are the F02B design QR texts.",
+  "codeSyntax": {
+    "valid": [
+      {
+        "input": "K7M-4XQ2-9TBW",
+        "normalized": "K7M-4XQ2-9TBW",
+        "nameplate": 19700,
+        "nameplateText": "K7M",
+        "passwordOctets": "J24k6Xw"
+      },
+      {
+        "input": "k7m4xq29tbw",
+        "normalized": "K7M-4XQ2-9TBW",
+        "nameplate": 19700,
+        "nameplateText": "K7M",
+        "passwordOctets": "J24k6Xw"
+      },
+      {
+        "input": "K7M 4XQ2 9TBW",
+        "normalized": "K7M-4XQ2-9TBW",
+        "nameplate": 19700,
+        "nameplateText": "K7M",
+        "passwordOctets": "J24k6Xw"
+      },
+      {
+        "input": "k7m-4xq2-9tbw",
+        "normalized": "K7M-4XQ2-9TBW",
+        "nameplate": 19700,
+        "nameplateText": "K7M",
+        "passwordOctets": "J24k6Xw"
+      },
+      {
+        "input": "O0I-LLII-1111",
+        "normalized": "001-1111-1111",
+        "nameplate": 1,
+        "nameplateText": "001",
+        "passwordOctets": "CEIQhCE"
+      }
+    ],
+    "invalid": [
+      "K7M-4XQ2-9TB",
+      "K7M-4XQ2-9TBWX",
+      "K7M-4XQ2-9TBU",
+      "K7M_4XQ2_9TBW",
+      ""
+    ]
+  },
+  "channelIdentifierHex": "436972636c65506f73742f636f64652f312f6368616e6e656c4cf4",
+  "inputs": {
+    "code": "K7M-4XQ2-9TBW",
+    "codeSessionID": "AzRRglo1mLDXRvjM5dgc_w",
+    "ya": "Fpcbz0byKiHZw_XrP1sNzQS1jYk-ZnOiNaLK6pxg6ss",
+    "yb": "Z-Jz7qybpLwm4nGs1LuhyD8ck_aL9taSpXUgDBeNqr0",
+    "isk": "LHZuuWi_jN9Of7_pcX63P68Zu5UghfJMYKpBoB8KTpAk9JMKp4dBTK7sie45_wkQuvg7oy6SLujcMlR3nGJDXw",
+    "qr1Text": "CP1:eyJjcmVhdG9yTWVtYmVySUQiOiJtSHFPUDBVRHNCczljb1BYazR5dXlBIiwiZXhwaXJlc0F0IjoxNzk2MDQxODAwLCJmb3JtYXRpb25JRCI6InY5a2E4TEhiT3lCMzNYbGQwNS1MY1EiLCJmb3JtYXRpb25Qcm9maWxlIjoiY2lyY2xlcG9zdC1mb3JtYXRpb24tYXN5bmMtdjEiLCJmb3JtYXRpb25TaWduaW5nS2V5IjoidWYtbEkxZ2p5VE82aE1tTGpreDVRVUxCVEN3cnZkTy01UEUxeU5Xazc3USIsImludGVuZGVkTWFuaWZlc3RDb21taXRtZW50IjoibkdIN0Fhc0xfcmc2ZE1jN3BpVVFPN1FlOWdKV1BlUEgtTk5GS0tHT3BiNCIsImludml0YXRpb25Db21taXRtZW50IjoiaDdNZHM0RTRyUEJoVy1NZlNfVVRpM29Wcy1wcFQ1QlQ2OHJySlVkV2FfUSIsInJlY2lwaWVudEtleSI6ImgyTGZEU3VhcHdJeHI2aEUwLUNHVWtTSURQbHZ5VnB0TUtGUlFKVnNpVVUiLCJzZXNzaW9uSUQiOiJSMG1zaktXWG9WNGFnTkl5aDZEdlVRIiwic2xvdElEIjoiREVZUVQ5Q0R1bnNzU0FQT29NS3FndyIsInR5cGUiOiJwYWlyLXFyLWluaXQifQ",
+    "qr2Text": "CP1:eyJjcmVkZW50aWFsQ29tbWl0bWVudCI6Inltc2lLR0REeDlLWlczd1Q0dzFsa24yWDRRSWkxSXVjTDhhWEM5R3h5UlkiLCJmb3JtYXRpb25JRCI6InY5a2E4TEhiT3lCMzNYbGQwNS1MY1EiLCJmb3JtYXRpb25Qcm9maWxlIjoiY2lyY2xlcG9zdC1mb3JtYXRpb24tYXN5bmMtdjEiLCJmb3JtYXRpb25TaWduaW5nS2V5IjoiVmtvbGpYOEU0YkFRV2JuSm5ON192OEdqbkpETGNFVVVubGhOUmdxYXJFMCIsIm1lbWJlcklEIjoiM3dDdkdTOVZmVkkxZFpxUV9qWDZKQSIsInExQ29tbWl0bWVudCI6Imo2VkQ2ak1QSzczX3RZVXlGank1QlVzOEc5Vjc2V3JEdXk0amRWMEVKcFkiLCJyZWNpcGllbnRLZXkiOiIxY3g1cTdfeldRSElZRllLQS1YN21PNlZXcmw5Q0hQS1YxaWpuZ0NmMkhBIiwic2Vzc2lvbklEIjoiUjBtc2pLV1hvVjRhZ05JeWg2RHZVUSIsInNsb3RJRCI6IkRFWVFUOUNEdW5zc1NBUE9vTUtxZ3ciLCJ0eXBlIjoicGFpci1xci1yZXNwb25zZSJ9"
+  },
+  "expected": {
+    "kI": "IbVKmWlOnXgyFVXdAxt2zeXeMAEUX6VymU3Vk3CYn_Q",
+    "kV": "8fosCqKBesBTM0hsKOkqLLc_JmpY7vR1gtPBSSH8AfE",
+    "sas": "3890",
+    "t": "EE05PJi_mHypdfDSxzXyvDhNg3H_HOR0WNhfUs1oRQQ",
+    "tagI": "3561F2Fbwfg0WRGMWFrrXT8cRlKRkJ27wwVM5cAMeZg",
+    "tagV": "6Aa0veLAfrdli_IkKYDRQ8ftu_4dalvbW2giv0OUBCk",
+    "q": "iwC6XL-RThFtSrY4Omhd0oPZw4AbHCGI_Gr0QcjFEDY"
+  },
+  "qrModeQ": "d_sxpmdtJa82YqdOY8hqurRzZIvDPW3IsEXPOf8xeos"
+}

@@ -77,10 +77,13 @@ CREATE TABLE IF NOT EXISTS formation_input (
 ) STRICT;
 "#;
 
-/// Schema version (SQLite `user_version`). Version 2 is CDA edition
-/// 0.1.0-draft.22 (erratum E04): memberships are keyed by FormationID (the
-/// MLS group_id) and carry the provider-assigned CircleID once pinned.
-pub(crate) const SCHEMA_VERSION: i64 = 2;
+/// Schema version (SQLite `user_version`). Version 2 was CDA edition
+/// 0.1.0-draft.22 (erratum CDA-E04): memberships are keyed by FormationID
+/// (the MLS group_id) and carry the service-assigned CircleID once pinned.
+/// Version 3 is CirclePost edition 0.1.0-draft.23 (erratum CP-E01): the same
+/// tables, but every domain-separation and MLS-Exporter label changed, so
+/// state of an earlier edition cannot interoperate with draft.23 peers.
+pub(crate) const SCHEMA_VERSION: i64 = 3;
 
 pub(crate) fn open(conn: &Connection) -> Result<()> {
     conn.pragma_update(None, "journal_mode", "WAL")?;
@@ -92,11 +95,11 @@ pub(crate) fn open(conn: &Connection) -> Result<()> {
         (SCHEMA_VERSION, _) => {}
         (0, 0) => {}
         _ => {
-            // No migration: E04 changes group_id, records and routes, so
-            // earlier-edition state cannot interoperate (draft.20 data is
-            // discarded, CDA-E04 §3). Fail closed; the app decides.
+            // No migration: CP-E01 changes every label (and CDA-E04 changed
+            // group_id, records and routes), so earlier-edition state cannot
+            // interoperate. Fail closed; the app discards it.
             return Err(CircleMlsError::Storage(format!(
-                "database schema version {version} predates CDA edition 0.1.0-draft.22; it cannot be migrated"
+                "database schema version {version} predates CirclePost edition 0.1.0-draft.23; it cannot be migrated"
             )));
         }
     }
@@ -118,7 +121,7 @@ pub(crate) fn undec(s: &str) -> Result<u64> {
 
 /// One Circle membership's durable state.
 pub(crate) struct CircleRow {
-    /// Local key and raw MLS group_id (CDA-MLS-001 §2).
+    /// Local key and raw MLS group_id (CP-MLS-001 §2).
     pub formation_id: String,
     /// Provider-assigned CircleID once pinned (log AAD, provider routes).
     pub circle_id: Option<String>,
@@ -251,7 +254,7 @@ pub(crate) fn block(tx: &Transaction, formation_id: &str, reason: &str) -> Resul
     Ok(())
 }
 
-/// Durable leave intent (CDA-CL-001): sends, rotation and Push stay
+/// Durable leave intent (CP-CL-001): sends, rotation and Push stay
 /// suspended from before the first Leave transmission.
 pub(crate) fn leave_intended(tx: &Transaction, formation_id: &str) -> Result<bool> {
     Ok(tx
@@ -392,7 +395,7 @@ pub(crate) fn events(conn: &Connection, formation_id: &str) -> Result<Vec<Circle
     Ok(out)
 }
 
-// MARK: Formation (CDA-FP-001)
+// MARK: Formation (CP-FP-001)
 
 /// True when this database already holds a membership row or a formation
 /// attempt for the FormationID.
@@ -471,7 +474,7 @@ pub(crate) fn insert_formation_input(
     Ok(())
 }
 
-/// True when the Circle was formed through CDA-FP-001 and the attempt has not
+/// True when the Circle was formed through CP-FP-001 and the attempt has not
 /// recorded activation: no application or self-update records before then.
 pub(crate) fn formation_awaiting_activation(tx: &Transaction, formation_id: &str) -> Result<bool> {
     let state: Option<String> = tx

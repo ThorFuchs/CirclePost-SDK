@@ -1,7 +1,7 @@
 package org.circle.sdk
 
 /**
- * A raw HTTP response as received from the transport, before any CDA
+ * A raw HTTP response as received from the transport, before any CirclePost
  * interpretation. Header names are lowercased; repeated field lines arrive
  * combined with ", " (a combined security field is then rejected).
  */
@@ -24,14 +24,14 @@ public class HttpResponse(public val status: Int, headers: List<HeaderField>, pu
 }
 
 /**
- * Failures below the CDA layer. None of them is evidence of acceptance or
+ * Failures below the CirclePost layer. None of them is evidence of acceptance or
  * non-acceptance: for a mutating operation the outcome is unknown.
  */
 public sealed class TransportException(message: String) : Exception(message) {
     /** Connection, TLS, timeout or cancellation failure. */
     public class Network(public val reason: String) : TransportException("network: $reason")
 
-    /** The response body exceeded the applicable CDA byte bound; it was not read. */
+    /** The response body exceeded the applicable CirclePost byte bound; it was not read. */
     public class ResponseTooLarge(public val limit: Int) : TransportException("response exceeds $limit octets")
 
     /** The response header section exceeded 16384 name/value octets. */
@@ -42,37 +42,37 @@ public sealed class TransportException(message: String) : Exception(message) {
 }
 
 /**
- * Sends one prepared CDA request. Implementations MUST NOT follow redirects,
+ * Sends one prepared CirclePost request. Implementations MUST NOT follow redirects,
  * use caches or cookies, add credentials, retry, or decode content codings,
  * and MUST stop reading once [responseLimit] body octets are exceeded.
  * They throw only [TransportException].
  */
-public fun interface CdaTransport {
+public fun interface CirclePostTransport {
     public suspend fun send(request: SignedRequest, responseLimit: Int): HttpResponse
 }
 
 /**
- * The pinned canonical HTTPS provider origin (CDA-FP-001 `providerOrigin`),
- * e.g. `https://provider.example` or `https://provider.example:8443`.
+ * The pinned canonical HTTPS provider origin (CP-FP-001 `deliveryOrigin`),
+ * e.g. `https://delivery.example` or `https://delivery.example:8443`.
  */
-public class ProviderOrigin(public val text: String) {
+public class DeliveryOrigin(public val text: String) {
     init {
-        if (!text.startsWith("https://")) throw CdaEncodingException.InvalidOrigin(text)
+        if (!text.startsWith("https://")) throw CirclePostEncodingException.InvalidOrigin(text)
         val parts = text.removePrefix("https://").split(":")
         val host = parts[0]
         val hostOk = parts.size in 1..2 && host.isNotEmpty() &&
             host.all { it in 'a'..'z' || it in '0'..'9' || it == '-' || it == '.' } &&
             !host.startsWith(".") && !host.endsWith(".") && !host.contains("..")
-        if (!hostOk) throw CdaEncodingException.InvalidOrigin(text)
+        if (!hostOk) throw CirclePostEncodingException.InvalidOrigin(text)
         if (parts.size == 2) {
             val port = parts[1].toIntOrNull()
             if (port == null || port !in 1..65535 || port.toString() != parts[1] || port == 443) {
-                throw CdaEncodingException.InvalidOrigin(text)
+                throw CirclePostEncodingException.InvalidOrigin(text)
             }
         }
     }
 
-    override fun equals(other: Any?): Boolean = other is ProviderOrigin && text == other.text
+    override fun equals(other: Any?): Boolean = other is DeliveryOrigin && text == other.text
 
     override fun hashCode(): Int = text.hashCode()
 
@@ -80,7 +80,7 @@ public class ProviderOrigin(public val text: String) {
 }
 
 /**
- * An origin-form request target in the canonical CDA grammar (CDA-AP-001 §13):
+ * An origin-form request target in the canonical CirclePost grammar (CP-AP-001 §13):
  * path of ASCII letters, digits, `-`, `_` and `/` with no empty segments,
  * no trailing slash; optional nonempty query of letters, digits, `-`, `_`,
  * `=` and `&`. Clients always send exactly this form.
@@ -90,23 +90,23 @@ public data class CanonicalTarget(val path: String, val query: String? = null) {
         if (!path.startsWith("/") || path.length < 2 || path.endsWith("/") || !path.all { isUnreserved(it) || it == '/' } ||
             path.contains("//")
         ) {
-            throw CdaEncodingException.InvalidTarget(path)
+            throw CirclePostEncodingException.InvalidTarget(path)
         }
         if (query != null && (query.isEmpty() || !query.all { isUnreserved(it) || it == '=' || it == '&' })) {
-            throw CdaEncodingException.InvalidTarget("$path?$query")
+            throw CirclePostEncodingException.InvalidTarget("$path?$query")
         }
     }
 
     val originForm: String get() = if (query != null) "$path?$query" else path
 
-    public fun uri(origin: ProviderOrigin): String = origin.text + originForm
+    public fun uri(origin: DeliveryOrigin): String = origin.text + originForm
 
     private companion object {
         fun isUnreserved(c: Char) = c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' || c == '-' || c == '_'
     }
 }
 
-/** HTTP request content kinds used by CDA V1. */
+/** HTTP request content kinds used by CirclePost V1. */
 public sealed class RequestContent {
     public data object None : RequestContent()
     public data class Json(val body: Octets) : RequestContent()
@@ -128,36 +128,36 @@ public sealed class RequestContent {
 }
 
 /**
- * The 12 Core and Push operations of CDA V1 (CDA-0001 Appendix A, OpenAPI
- * cda-v1.json). The three formation operations are addressed by the
+ * The 12 Core and Push operations of CirclePost V1 (CP-0001 Appendix A, OpenAPI
+ * circlepost-v1.json). The three formation operations are addressed by the
  * client-chosen FormationID under `/v1/formations/{formationID}`; every other
  * operation by the Provider-assigned CircleID under `/v1/circles/{circleID}`.
- * The optional client admission issuance (`issueAdmissionTokens`, CDA-CA-001)
+ * The optional client admission issuance (`issueAdmissionTokens`, CP-CA-001)
  * is in [WireContract] but not implemented by this SDK.
  */
-public sealed class CdaOperation {
-    public data object GetCapabilities : CdaOperation()
-    public data class ProvisionCircle(val formationId: FormationId, val body: Octets) : CdaOperation()
-    public data class ConfirmCircleActivation(val formationId: FormationId, val body: Octets) : CdaOperation()
-    public data class GetCircleHead(val circleId: CircleId) : CdaOperation()
+public sealed class CirclePostOperation {
+    public data object GetCapabilities : CirclePostOperation()
+    public data class ProvisionCircle(val formationId: FormationId, val body: Octets) : CirclePostOperation()
+    public data class ConfirmCircleActivation(val formationId: FormationId, val body: Octets) : CirclePostOperation()
+    public data class GetCircleHead(val circleId: CircleId) : CirclePostOperation()
     public data class AppendMessage(
         val circleId: CircleId,
         val atHead: ULong,
         override val messageId: MessageId,
         val payload: Octets,
-    ) : CdaOperation()
-    public data class FetchMessages(val circleId: CircleId, val after: ULong, val limit: ULong? = null) : CdaOperation()
-    public data class LeaveCircle(val circleId: CircleId) : CdaOperation()
-    public data class RegisterPushSubscription(val circleId: CircleId, val subscriptionId: Identifier16, val body: Octets) : CdaOperation()
-    public data class UnregisterPushSubscription(val circleId: CircleId, val subscriptionId: Identifier16) : CdaOperation()
+    ) : CirclePostOperation()
+    public data class FetchMessages(val circleId: CircleId, val after: ULong, val limit: ULong? = null) : CirclePostOperation()
+    public data class LeaveCircle(val circleId: CircleId) : CirclePostOperation()
+    public data class RegisterPushSubscription(val circleId: CircleId, val subscriptionId: Identifier16, val body: Octets) : CirclePostOperation()
+    public data class UnregisterPushSubscription(val circleId: CircleId, val subscriptionId: Identifier16) : CirclePostOperation()
     public data class RegisterAuthorizationKeyRotation(
         val circleId: CircleId,
         val memberId: MemberId,
         val newKeyId: KeyId,
         val body: Octets,
-    ) : CdaOperation()
-    public data class ConfirmAuthorizationKeyRotation(val circleId: CircleId, val memberId: MemberId, val newKeyId: KeyId) : CdaOperation()
-    public data class AbortCircleFormation(val formationId: FormationId, val body: Octets) : CdaOperation()
+    ) : CirclePostOperation()
+    public data class ConfirmAuthorizationKeyRotation(val circleId: CircleId, val memberId: MemberId, val newKeyId: KeyId) : CirclePostOperation()
+    public data class AbortCircleFormation(val formationId: FormationId, val body: Octets) : CirclePostOperation()
 
     public val method: String
         get() = when (this) {
@@ -207,7 +207,7 @@ public sealed class CdaOperation {
             is FetchMessages -> {
                 var query = "after=${CanonicalDecimal.format(after)}"
                 if (limit != null) {
-                    if (limit == 0uL) throw CdaEncodingException.InvalidDecimal("limit 0")
+                    if (limit == 0uL) throw CirclePostEncodingException.InvalidDecimal("limit 0")
                     query += "&limit=${CanonicalDecimal.format(limit)}"
                 }
                 CanonicalTarget(circle(circleId, "/messages"), query)

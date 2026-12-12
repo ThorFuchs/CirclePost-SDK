@@ -90,7 +90,7 @@ public actor CircleChat {
         try await store.apply([.setDelivery(id: intent, .failed)], circleID: circleID)
     }
 
-    /// Leaves the Circle (CDA-CL-001); the chat stays readable.
+    /// Leaves the Circle (CP-CL-001); the chat stays readable.
     public func leave() async throws -> LeaveOutcome {
         await acquire()
         defer { release() }

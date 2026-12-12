@@ -1,7 +1,7 @@
 package org.circle.sdk
 
 /**
- * The bounded CDA JSON value domain (CDA-0001 Appendix G): strict UTF-8,
+ * The bounded CirclePost JSON value domain (CP-0001 Appendix G): strict UTF-8,
  * no duplicate member names after unescaping, numbers are canonical
  * nonnegative integers up to 2^53-1, at most 16 nesting levels and at most
  * 128 members or items per container.
@@ -23,7 +23,7 @@ public sealed class JsonValue {
     }
 }
 
-/** Strict parser for the CDA JSON domain. */
+/** Strict parser for the CirclePost JSON domain. */
 public object StrictJson {
     public fun parse(bytes: ByteArray): JsonValue = Parser(bytes).parseDocument()
 
@@ -36,7 +36,7 @@ public object StrictJson {
 
         fun at(i: Int): Int = bytes[i].toInt() and 0xFF
 
-        fun fail(reason: String) = CdaEncodingException.InvalidJson("$reason at $index")
+        fun fail(reason: String) = CirclePostEncodingException.InvalidJson("$reason at $index")
 
         fun parseDocument(): JsonValue {
             if (bytes.size >= 3 && at(0) == 0xEF && at(1) == 0xBB && at(2) == 0xBF) throw fail("byte order mark")
@@ -197,7 +197,7 @@ public object StrictJson {
     }
 }
 
-/** RFC 8785 JSON Canonicalization Scheme for the CDA JSON domain (integers only). */
+/** RFC 8785 JSON Canonicalization Scheme for the CirclePost JSON domain (integers only). */
 public object Jcs {
     public fun canonicalize(value: JsonValue): ByteArray =
         StringBuilder().also { write(value, it) }.toString().encodeToByteArray()

@@ -1,14 +1,14 @@
 import Crypto
 import Foundation
 
-/// RFC 9530 `Content-Digest` with the single `sha-256` member (CDA-AP-001 §7).
+/// RFC 9530 `Content-Digest` with the single `sha-256` member (CP-AP-001 §7).
 public enum ContentDigest {
     public static func fieldValue(for content: Data) -> String {
         "sha-256=:" + Data(SHA256.hash(data: content)).base64EncodedString() + ":"
     }
 }
 
-/// A Circle-membership HTTP authorization key (CDA-AP-001 §2–3). The private
+/// A Circle-membership HTTP authorization key (CP-AP-001 §2–3). The private
 /// key never leaves the endpoint; it is separate from the MLS signing key.
 public struct AuthorizationKey: Sendable {
     public let keyID: KeyID
@@ -28,7 +28,7 @@ public struct AuthorizationKey: Sendable {
     public var publicKeyBase64URL: String { Base64URL.encode(privateKey.publicKey.rawRepresentation) }
 }
 
-/// A signed, ready-to-send CDA request. Headers are in a fixed order with
+/// A signed, ready-to-send CirclePost request. Headers are in a fixed order with
 /// exactly one occurrence each.
 public struct SignedRequest: Sendable, Equatable {
     public let method: String
@@ -56,21 +56,21 @@ public enum SigningError: Error, Equatable, Sendable {
     case unexpectedMessageID
 }
 
-/// RFC 9421 HTTP Message Signatures for CDA V1 (CDA-AP-001 §4–8): Ed25519,
-/// no `alg` parameter, fixed component and parameter order, `tag="cda-v1"`.
+/// RFC 9421 HTTP Message Signatures for CirclePost V1 (CP-AP-001 §4–8): Ed25519,
+/// no `alg` parameter, fixed component and parameter order, `tag="circlepost-v1"`.
 public struct RequestSigner: Sendable {
-    public static let tag = "cda-v1"
+    public static let tag = "circlepost-v1"
     public static let maxLifetimeSeconds: Int64 = 300
 
     /// Signature dictionary label. Not interpreted by verifiers.
     public var label: String
 
-    public init(label: String = "cda") {
+    public init(label: String = "sig") {
         self.label = label
     }
 
     /// Low-level signing over an explicit target URI and header values.
-    /// `memberID` is the raw `CDA-Member-ID` field value.
+    /// `memberID` is the raw `CirclePost-Member-ID` field value.
     public func sign(
         method: String,
         targetURI: String,
@@ -91,9 +91,9 @@ public struct RequestSigner: Sendable {
         var components: [(id: String, value: String)] = [
             ("\"@method\"", method),
             ("\"@target-uri\"", targetURI),
-            ("\"cda-member-id\"", memberID),
+            ("\"circlepost-member-id\"", memberID),
         ]
-        var headers: [(name: String, value: String)] = [("CDA-Member-ID", memberID)]
+        var headers: [(name: String, value: String)] = [("CirclePost-Member-ID", memberID)]
 
         if let bytes = content.bytes, let mediaType = content.mediaType {
             let digest = ContentDigest.fieldValue(for: bytes)
@@ -103,8 +103,8 @@ public struct RequestSigner: Sendable {
             headers.append(("Content-Digest", digest))
         }
         if let messageID {
-            components.append(("\"cda-message-id\"", messageID))
-            headers.append(("CDA-Message-ID", messageID))
+            components.append(("\"circlepost-message-id\"", messageID))
+            headers.append(("CirclePost-Message-ID", messageID))
         }
 
         let params = "(" + components.map(\.id).joined(separator: " ") + ")"
@@ -120,10 +120,10 @@ public struct RequestSigner: Sendable {
         return SignedRequest(method: method, targetURI: targetURI, headers: headers, body: content.bytes, signatureBase: base)
     }
 
-    /// Signs one of the 12 CDA operations at the pinned origin.
+    /// Signs one of the 12 CirclePost operations at the pinned origin.
     public func sign(
-        _ operation: CDAOperation,
-        origin: ProviderOrigin,
+        _ operation: CirclePostOperation,
+        origin: DeliveryOrigin,
         memberID: MemberID,
         key: AuthorizationKey,
         now: Int64,

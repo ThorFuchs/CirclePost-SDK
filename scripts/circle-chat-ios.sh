@@ -49,7 +49,7 @@ case "${1:-build}" in
     stage="$("$cda/local-provider/stage.sh")"
     mkdir -p "$shared/provider"
     node --experimental-transform-types --no-warnings "$stage/local-provider/server.mjs" \
-      --origin https://provider.example:8443 --port 8787 --dir "$shared/provider" > "$shared/provider.log" 2>&1 &
+      --origin https://delivery.example:8443 --port 8787 --dir "$shared/provider" > "$shared/provider.log" 2>&1 &
     provider=$!
     trap 'kill "$provider" 2>/dev/null; rm -rf "$stage"' EXIT
     for _ in $(seq 50); do grep -q '"listen"' "$shared/provider.log" && break; sleep 0.2; done

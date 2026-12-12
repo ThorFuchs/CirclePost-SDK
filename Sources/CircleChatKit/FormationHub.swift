@@ -1,9 +1,9 @@
-// One device's formation side (CDA-FP-001 §3, §5) for a chat app: it calls
+// One device's formation side (CP-FP-001 §3, §5) for a chat app: it calls
 // the circle-mls core for every step and hands each protected envelope the
 // core produces to a carrier, and every envelope a carrier brings back to the
 // core. The core decides everything: admission, order, replay, deadlines.
 //
-// The carrier only moves opaque cir-oob-v1 bytes. It may deliver an envelope
+// The carrier only moves opaque circlepost-oob-v1 bytes. It may deliver an envelope
 // to every device it reaches: a device without the recipient key reports
 // `.notForThisDevice` and nothing changes. An envelope that arrives before
 // its prerequisites (`(deferred)` from the core) is held here, bounded, and
@@ -56,10 +56,10 @@ public actor FormationHub {
     /// Starts a formation for the intended roster (own label first). The
     /// caller stores `key` under the returned FormationID before anything else.
     public func create(
-        providerOrigin: String, ownLabel: String, otherLabels: [String], key: CircleSDK.AuthorizationKey
+        deliveryOrigin: String, ownLabel: String, otherLabels: [String], key: CircleSDK.AuthorizationKey
     ) throws -> FormationStatus {
         try engine.formationCreate(
-            providerOrigin: providerOrigin, ownLabel: ownLabel, otherLabels: otherLabels,
+            deliveryOrigin: deliveryOrigin, ownLabel: ownLabel, otherLabels: otherLabels,
             authorizationKey: Self.public(key), now: clock())
     }
 

@@ -1,7 +1,7 @@
 {
-  "formationProfile": "cda-formation-async-v1",
+  "formationProfile": "circlepost-formation-async-v1",
   "formationID": "v9ka8LHbOyB33Xld05-LcQ",
-  "providerOrigin": "https://provider.example",
+  "deliveryOrigin": "https://delivery.example",
   "creatorMemberID": "mHqOP0UDsBs9coPXk4yuyA",
   "issuedAt": 1796212800,
   "expiresAt": 1796299200,
@@ -23,6 +23,6 @@
       }
     }
   ],
-  "formationContextCommitment": "izaiZ8BxDRZLZfUWw410Z9SbjRCN4NZu2U1s8lIGHlQ",
-  "rosterCommitment": "f4kkkfnmzW5_nCtcSk2s9NsfCOuQ-onqkXYYWkO0-k0"
+  "formationContextCommitment": "mepHtPxgQseJhOW4bsyVxFzL15UlgAJ1imTpadsj0lI",
+  "rosterCommitment": "aJg_Gv9pL0ss6SdchGnqfQl5bISvDzInlqXZ4fTyWAA"
 }

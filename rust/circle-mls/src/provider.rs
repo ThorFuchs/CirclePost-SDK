@@ -1,7 +1,7 @@
 //! Per-Circle OpenMLS provider whose whole storage is one deterministic
 //! snapshot. The snapshot is written in the same SQLite transaction as the
 //! cursor, outbox and app-visible events, which gives the atomic transition
-//! CDA-MLS-001 §5/§6 requires without a second store.
+//! CP-MLS-001 §5/§6 requires without a second store.
 
 use std::collections::HashMap;
 use std::sync::RwLock;

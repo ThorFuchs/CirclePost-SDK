@@ -25,8 +25,8 @@ class EncodingTest {
     fun identifier16() {
         val id = Identifier16.parse("TRjm85alm3_OKH87tozdHg")
         assertEquals(16, id.bytes.size)
-        assertThrows<CdaEncodingException> { Identifier16.parse("TRjm85alm3_OKH87tozdHh") }
-        assertThrows<CdaEncodingException> { Identifier16.parse("TRjm85alm3_OKH87tozdH") }
+        assertThrows<CirclePostEncodingException> { Identifier16.parse("TRjm85alm3_OKH87tozdHh") }
+        assertThrows<CirclePostEncodingException> { Identifier16.parse("TRjm85alm3_OKH87tozdH") }
         assertEquals(22, Identifier16.random().text.length)
         assertNotEquals(Identifier16.random(), Identifier16.random())
     }
@@ -36,7 +36,7 @@ class EncodingTest {
         assertEquals(0uL, CanonicalDecimal.parse("0"))
         assertEquals(ULong.MAX_VALUE, CanonicalDecimal.parse("18446744073709551615"))
         for (bad in listOf("", "01", "+1", "-1", " 1", "1.0", "18446744073709551616", "1e3")) {
-            assertThrows<CdaEncodingException>(bad) { CanonicalDecimal.parse(bad) }
+            assertThrows<CirclePostEncodingException>(bad) { CanonicalDecimal.parse(bad) }
         }
     }
 
@@ -49,7 +49,7 @@ class EncodingTest {
             "m2.1.AAAAAAAAAAAAAAAAAAAAAA", "m1.01.AAAAAAAAAAAAAAAAAAAAAA",
             "m1.1000000000000.AAAAAAAAAAAAAAAAAAAAAA", "m1.1.AAAAAAAAAAAAAAAAAAAAAB",
         )) {
-            assertThrows<CdaEncodingException>(bad) { MessageId.parse(bad) }
+            assertThrows<CirclePostEncodingException>(bad) { MessageId.parse(bad) }
         }
     }
 
@@ -57,22 +57,22 @@ class EncodingTest {
     fun canonicalTargetGrammar() {
         assertEquals("/v1/circles/abc_-1/messages?after=0&limit=5", CanonicalTarget("/v1/circles/abc_-1/messages", "after=0&limit=5").originForm)
         for (bad in listOf("v1/x", "/", "/v1//x", "/v1/x/", "/v1/./x", "/v1/%41", "/v1/x y", "/v1/ä", "/v1\\x")) {
-            assertThrows<CdaEncodingException>(bad) { CanonicalTarget(bad) }
+            assertThrows<CirclePostEncodingException>(bad) { CanonicalTarget(bad) }
         }
-        assertThrows<CdaEncodingException> { CanonicalTarget("/v1/x", "") }
-        assertThrows<CdaEncodingException> { CanonicalTarget("/v1/x", "a=b?c") }
-        assertThrows<CdaEncodingException> { CanonicalTarget("/v1/x", "a=%20") }
+        assertThrows<CirclePostEncodingException> { CanonicalTarget("/v1/x", "") }
+        assertThrows<CirclePostEncodingException> { CanonicalTarget("/v1/x", "a=b?c") }
+        assertThrows<CirclePostEncodingException> { CanonicalTarget("/v1/x", "a=%20") }
     }
 
     @Test
-    fun providerOrigin() {
-        assertDoesNotThrow { ProviderOrigin("https://provider.example") }
-        assertDoesNotThrow { ProviderOrigin("https://provider.example:8443") }
+    fun deliveryOrigin() {
+        assertDoesNotThrow { DeliveryOrigin("https://delivery.example") }
+        assertDoesNotThrow { DeliveryOrigin("https://delivery.example:8443") }
         for (bad in listOf(
-            "http://provider.example", "https://Provider.example", "https://provider.example/", "https://provider.example:443",
-            "https://provider.example:08443", "https://user@provider.example", "https://",
+            "http://delivery.example", "https://Delivery.example", "https://delivery.example/", "https://delivery.example:443",
+            "https://delivery.example:08443", "https://user@delivery.example", "https://",
         )) {
-            assertThrows<CdaEncodingException>(bad) { ProviderOrigin(bad) }
+            assertThrows<CirclePostEncodingException>(bad) { DeliveryOrigin(bad) }
         }
     }
 
@@ -84,23 +84,23 @@ class EncodingTest {
         val k = KeyId.parse("0bnwbok6fz9vBeKOnjKjXQ")
         val empty = "{}".octets()
         val cases = listOf(
-            Triple(CdaOperation.GetCapabilities, "GET", "/v1/capabilities"),
-            Triple(CdaOperation.ProvisionCircle(f, empty), "PUT", "/v1/formations/$f"),
-            Triple(CdaOperation.ConfirmCircleActivation(f, empty), "POST", "/v1/formations/$f/activation"),
-            Triple(CdaOperation.GetCircleHead(c), "GET", "/v1/circles/$c/head"),
-            Triple(CdaOperation.FetchMessages(c, 0uL), "GET", "/v1/circles/$c/messages?after=0"),
-            Triple(CdaOperation.FetchMessages(c, 41uL, 100uL), "GET", "/v1/circles/$c/messages?after=41&limit=100"),
-            Triple(CdaOperation.LeaveCircle(c), "POST", "/v1/circles/$c/leave"),
-            Triple(CdaOperation.UnregisterPushSubscription(c, k), "DELETE", "/v1/circles/$c/push-subscriptions/$k"),
-            Triple(CdaOperation.RegisterAuthorizationKeyRotation(c, m, k, empty), "PUT", "/v1/circles/$c/members/$m/authorization-key-rotations/$k"),
-            Triple(CdaOperation.ConfirmAuthorizationKeyRotation(c, m, k), "POST", "/v1/circles/$c/members/$m/authorization-key-rotations/$k/confirm"),
-            Triple(CdaOperation.AbortCircleFormation(f, empty), "POST", "/v1/formations/$f/formation-abort"),
+            Triple(CirclePostOperation.GetCapabilities, "GET", "/v1/capabilities"),
+            Triple(CirclePostOperation.ProvisionCircle(f, empty), "PUT", "/v1/formations/$f"),
+            Triple(CirclePostOperation.ConfirmCircleActivation(f, empty), "POST", "/v1/formations/$f/activation"),
+            Triple(CirclePostOperation.GetCircleHead(c), "GET", "/v1/circles/$c/head"),
+            Triple(CirclePostOperation.FetchMessages(c, 0uL), "GET", "/v1/circles/$c/messages?after=0"),
+            Triple(CirclePostOperation.FetchMessages(c, 41uL, 100uL), "GET", "/v1/circles/$c/messages?after=41&limit=100"),
+            Triple(CirclePostOperation.LeaveCircle(c), "POST", "/v1/circles/$c/leave"),
+            Triple(CirclePostOperation.UnregisterPushSubscription(c, k), "DELETE", "/v1/circles/$c/push-subscriptions/$k"),
+            Triple(CirclePostOperation.RegisterAuthorizationKeyRotation(c, m, k, empty), "PUT", "/v1/circles/$c/members/$m/authorization-key-rotations/$k"),
+            Triple(CirclePostOperation.ConfirmAuthorizationKeyRotation(c, m, k), "POST", "/v1/circles/$c/members/$m/authorization-key-rotations/$k/confirm"),
+            Triple(CirclePostOperation.AbortCircleFormation(f, empty), "POST", "/v1/formations/$f/formation-abort"),
         )
         for ((op, method, target) in cases) {
             assertEquals(method, op.method)
             assertEquals(target, op.target().originForm)
         }
-        assertThrows<CdaEncodingException> { CdaOperation.FetchMessages(c, 0uL, 0uL).target() }
+        assertThrows<CirclePostEncodingException> { CirclePostOperation.FetchMessages(c, 0uL, 0uL).target() }
     }
 }
 
@@ -134,7 +134,7 @@ class JsonTest {
             """{"a":"\ud800"}""", """{"a":"\udc00"}""", "\uFEFF{}", """{"a":1} x""", """{"a":"x""",
             "[".repeat(17) + "]".repeat(17),
         )
-        for (text in bad) assertThrows<CdaEncodingException>(text) { StrictJson.parse(text) }
+        for (text in bad) assertThrows<CirclePostEncodingException>(text) { StrictJson.parse(text) }
         assertDoesNotThrow { StrictJson.parse("[".repeat(16) + "]".repeat(16)) }
         assertEquals(JsonValue.Integer(JsonValue.MAX_SAFE_INTEGER), StrictJson.parse("9007199254740991"))
     }

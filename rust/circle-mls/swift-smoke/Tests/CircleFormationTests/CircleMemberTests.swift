@@ -56,8 +56,8 @@ extension FormationProviderDriverTests {
         do {
             _ = try await sa.pull()
             XCTFail("the old key is retired")
-        } catch let CDAError.problem(problem, _) {
-            XCTAssertEqual(problem.code, "cda.authorization_key_inactive")
+        } catch let CirclePostError.problem(problem, _) {
+            XCTAssertEqual(problem.code, "circlepost.authorization_key_inactive")
         }
     }
 
@@ -109,8 +109,8 @@ extension FormationProviderDriverTests {
         let spent = CircleSDK.AuthorizationKey.generate()
         try keys.save(spent, formationID: a.formationID, slot: .pending)
         provider.script = [
-            FakeProvider.problem(409, "cda.authorization_key_rotation_conflict"),
-            FakeProvider.problem(410, "cda.authorization_key_rotation_expired"),
+            FakeProvider.problem(409, "circlepost.authorization_key_rotation_conflict"),
+            FakeProvider.problem(410, "circlepost.authorization_key_rotation_expired"),
         ]
         do {
             try await a.recover()

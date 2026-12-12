@@ -23,7 +23,7 @@ final class FormationHubTests: XCTestCase {
             let saved = try XCTUnwrap(all.first)
             XCTAssertEqual(Set(saved.labels.values), ["Anna", "Ben", "Cleo"])
             XCTAssertEqual(saved.ownLabel, ["Anna", "Ben", "Cleo"][records.firstIndex(of: record)!])
-            XCTAssertEqual(saved.providerOrigin, "https://provider.circle.test")
+            XCTAssertEqual(saved.deliveryOrigin, "https://provider.circle.test")
             XCTAssertFalse(saved.activated)
             let value1 = try await device.formingIDs()
             XCTAssertEqual(value1, [record.formationID])
@@ -55,7 +55,7 @@ final class FormationHubTests: XCTestCase {
         let dir = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
         let mesh = try await ChatMesh(count: 2, directory: dir)
-        let created = try await mesh.devices[0].createCircle(ownLabel: "Anna", otherLabels: ["Ben"], providerOrigin: "https://provider.circle.test")
+        let created = try await mesh.devices[0].createCircle(ownLabel: "Anna", otherLabels: ["Ben"], deliveryOrigin: "https://provider.circle.test")
         let slots = try await mesh.devices[0].status(created.formationID).slots
         let slot = try XCTUnwrap(slots.first { !$0.own })
         let q1 = try await mesh.devices[0].hub.pairingQR(formationID: created.formationID, slotID: slot.slotId)
