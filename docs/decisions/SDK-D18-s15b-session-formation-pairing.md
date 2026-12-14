@@ -1,6 +1,6 @@
 # SDK-D18 — S15b: session and formation in `circlepost-core`, code pairing
 
-**Status:** ACCEPTED — owner decision 2026-12-14: all recommendations of §Open questions approved. S15b-1 DONE for Linux (§S15b-1 result); S15b-2 waits for the CPace erratum (question 2).
+**Status:** ACCEPTED — owner decision 2026-12-14: all recommendations of §Open questions approved. S15b-1 DONE for Linux (§S15b-1 result); S15b-2 done in [SDK-D19](SDK-D19-cpace-admission-code-pairing.md) (CP-E03 in force, CP-E04 in force).
 **Date:** 2026-12-14
 **Baseline:** CirclePost `0.1.0-draft.23`, frozen baseline F2 (CP-E02 in force). Parts 1 and 2 change no wire format, no CirclePost document and no CP-FP-001 transcript. Part 3 may need a CirclePost erratum (question 2).
 **Implements:** [SDK-D16](SDK-D16-rust-sdk-architecture.md) §10 step S15b: "Session and formation in `circlepost-core` (from `circle-mls` and the Swift layer); code pairing CP-PC-001 (was S16)". Follows [SDK-D17](SDK-D17-s15a-rust-workspace-and-core.md) §Open.

@@ -63,6 +63,10 @@ pub struct CreatorSession {
     /// Last prepared outbound envelopes of this session (for exact retry).
     pub outbound: Vec<String>,
     pub retired: bool,
+    /// Code mode (CP-PC-001): Q1 goes over the carrier under a code, never as
+    /// a QR observation, and Q binds the code transcript (PC-13, PC-14).
+    #[serde(default)]
+    pub code: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -75,6 +79,9 @@ pub struct CreatorSlot {
     pub session: Option<CreatorSession>,
     /// {invitation, acceptance, attestation} once bound.
     pub binding: Option<Value>,
+    /// Failed code runs since the user last chose to continue (PC-5).
+    #[serde(default)]
+    pub code_failures: u32,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -302,9 +309,10 @@ pub fn create(c: NewCreator) -> Result<FormationState> {
         invitation: None,
         session: None,
         binding: None,
+        code_failures: 0,
     }];
     for label in c.other_labels {
-        slots.push(CreatorSlot { slot_id: random_id()?, label: label.clone(), own: false, invitation: None, session: None, binding: None });
+        slots.push(CreatorSlot { slot_id: random_id()?, label: label.clone(), own: false, invitation: None, session: None, binding: None, code_failures: 0 });
     }
     slots.sort_by(|a, b| a.slot_id.cmp(&b.slot_id));
     let manifest = json!({
@@ -395,6 +403,13 @@ impl FormationState {
     /// unchanged; an expired or abandoned one is retired durably and the slot
     /// gets a fresh invitation generation and session (§3.5).
     pub fn pairing_qr(&mut self, slot_id: &str, now: u64) -> Result<String> {
+        self.open_session(slot_id, now, false)
+    }
+
+    /// Q1 text of a pairing session in QR or code mode. A code always gets a
+    /// fresh session (PC-1, PC-4), and a session never changes its mode
+    /// (PC-13): switching retires the unpinned session of the other mode.
+    pub(super) fn open_session(&mut self, slot_id: &str, now: u64, code: bool) -> Result<String> {
         self.require_role(Role::Creator)?;
         let h_end = self.h().expect("creator manifest") + HUMAN_WINDOW;
         let me = self.clone();
@@ -404,8 +419,11 @@ impl FormationState {
         }
         if let Some(session) = &slot.session {
             let live = !session.retired && now < q1_expires(&session.q1) && now - session.started_at < PAIR_WINDOW;
-            if live {
+            if live && !code && !session.code {
                 return qr::encode(&session.q1);
+            }
+            if live && session.q2.is_some() {
+                return Err(not_permitted("a pairing is in progress for this slot"));
             }
         }
         if slot.session.is_some() {
@@ -446,6 +464,7 @@ impl FormationState {
             steps: vec![],
             outbound: vec![],
             retired: false,
+            code,
         });
         Ok(text)
     }
@@ -457,13 +476,22 @@ impl FormationState {
         if kind != QrKind::Response {
             return Err(invalid("expected a pair-qr-response"));
         }
+        self.pin_response(q2, None, now)
+    }
+
+    /// Pins Q2, from a QR observation (`code_transcript` None) or a verified
+    /// code run (the code transcript T), and sends the encrypted challenge.
+    pub(super) fn pin_response(&mut self, q2: Value, code_transcript: Option<&str>, now: u64) -> Result<Output> {
+        self.require_role(Role::Creator)?;
         let manifest = self.manifest.clone().expect("creator manifest");
         let invitation_keys = self.bound_and_pinned_keys(&q2["sessionID"]);
         let me = self.clone();
         let slot = self
             .slots
             .iter_mut()
-            .find(|s| s.session.as_ref().is_some_and(|x| !x.retired && x.q1["sessionID"] == q2["sessionID"]))
+            .find(|s| {
+                s.session.as_ref().is_some_and(|x| !x.retired && x.q1["sessionID"] == q2["sessionID"] && x.code == code_transcript.is_some())
+            })
             .ok_or_else(|| not_permitted("no live pairing session for this QR"))?;
         let session = slot.session.as_mut().expect("session");
         if let Some(pinned) = &session.q2 {
@@ -489,7 +517,10 @@ impl FormationState {
             return Err(formation_error("Q2 reuses a key already pinned in this formation"));
         }
         let challenge = encode_b64url(&random_bytes::<32>()?);
-        let q = qr::pair_commitment(q1, &q2)?;
+        let q = match code_transcript {
+            None => qr::pair_commitment(q1, &q2)?,
+            Some(t) => super::code::pair_code_commitment(q1, &q2, t)?,
+        };
         let payload = json!({"qrCommitment": q, "challenge": challenge, "manifest": manifest,
                              "invitation": slot.invitation.clone().expect("invitation")});
         let (record, bytes) = me.emit("pair-challenge", payload, member, q2["recipientKey"].as_str().expect("checked"), q1_expires(q1), now)?;
@@ -589,6 +620,13 @@ pub fn scan_invitation(n: NewInvitee) -> Result<(FormationState, String)> {
     if kind != QrKind::Init {
         return Err(invalid("expected a pair-qr-init"));
     }
+    let (state, q2) = enter_invitation(n, q1, None)?;
+    Ok((state, qr::encode(&q2)?))
+}
+
+/// Invitee: admits Q1, from a QR observation (`code_transcript` None) or a
+/// verified code run (the code transcript T), and returns the state and Q2.
+pub(super) fn enter_invitation(n: NewInvitee, q1: Value, code_transcript: Option<&str>) -> Result<(FormationState, Value)> {
     if n.now >= q1_expires(&q1) {
         return Err(not_permitted("pairing QR expired"));
     }
@@ -645,11 +683,13 @@ pub fn scan_invitation(n: NewInvitee) -> Result<(FormationState, String)> {
         "recipientKey": state.own_recipient_key()?,
         "credentialCommitment": credential,
     });
-    let text = qr::encode(&q2)?;
-    let q = qr::pair_commitment(&q1, &q2)?;
+    let q = match code_transcript {
+        None => qr::pair_commitment(&q1, &q2)?,
+        Some(t) => super::code::pair_code_commitment(&q1, &q2, t)?,
+    };
     state.invitee = Some(InviteeSession {
         q1,
-        q2,
+        q2: q2.clone(),
         q,
         entered_at: n.now,
         invitation: None,
@@ -659,7 +699,7 @@ pub fn scan_invitation(n: NewInvitee) -> Result<(FormationState, String)> {
         attestation: None,
         outbound: vec![],
     });
-    Ok((state, text))
+    Ok((state, q2))
 }
 
 impl FormationState {
