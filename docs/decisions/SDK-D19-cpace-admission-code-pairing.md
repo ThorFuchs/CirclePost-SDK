@@ -1,8 +1,8 @@
 # SDK-D19 — S15b-2: CPace library admission and code pairing in `circlepost-core`
 
-**Status:** ACCEPTED — owner decision 2026-12-14 ("pakery + Initiator-Responder"): admit `pakery-cpace` 0.6.2; CPace runs in the initiator-responder setting with the invitee as party A. The CirclePost text for the mode is erratum [CP-E04](https://github.com/ThorFuchs/circlepost-spec/blob/main/spec/errata/CP-E04-cpace-roles.md) (PROPOSED until the owner accepts it).
+**Status:** ACCEPTED — owner decision 2026-12-14 ("pakery + Initiator-Responder"): admit `pakery-cpace` 0.6.2; CPace runs in the initiator-responder setting with the invitee as party A. The CirclePost text for the mode is erratum [CP-E04](https://github.com/ThorFuchs/circlepost-spec/blob/main/spec/errata/CP-E04-cpace-roles.md) (IN FORCE 2026-12-14, edition draft.23 unchanged).
 **Date:** 2026-12-14
-**Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 (in force) and CP-E04 (proposed).
+**Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 and CP-E04 (both in force).
 **Implements:** [SDK-D18](SDK-D18-s15b-session-formation-pairing.md) §3 and question 2 (a): "admit `pakery-cpace` or `pake-cpace` after running the draft-21 B.3 vectors in this repo".
 
 ## 1. Library admission (CP-PC-001 PC-6)
