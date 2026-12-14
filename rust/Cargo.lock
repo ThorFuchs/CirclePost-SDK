@@ -369,6 +369,8 @@ version = "0.1.0"
 dependencies = [
  "circlepost-core",
  "circlepost-mls",
+ "sha2 0.10.9",
+ "thiserror",
  "uniffi",
 ]
 

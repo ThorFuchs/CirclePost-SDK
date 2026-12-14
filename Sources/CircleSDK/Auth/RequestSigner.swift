@@ -44,6 +44,17 @@ public struct SignedRequest: Sendable, Equatable {
             && lhs.headers.map { "\($0.name):\($0.value)" } == rhs.headers.map { "\($0.name):\($0.value)" }
     }
 
+    /// A request prepared and signed elsewhere (the Rust core over the FFI,
+    /// SDK-D21 §3), passed to a `CirclePostTransport` unchanged.
+    /// `signatureBase` is for diagnostics only.
+    public init(method: String, targetURI: String, headers: [(name: String, value: String)], body: Data?, signatureBase: String = "") {
+        self.method = method
+        self.targetURI = targetURI
+        self.headers = headers
+        self.body = body
+        self.signatureBase = signatureBase
+    }
+
     public func header(_ name: String) -> String? {
         headers.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }?.value
     }

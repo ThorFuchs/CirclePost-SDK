@@ -15,8 +15,12 @@ crate-type = ["lib", "staticlib", "cdylib"]
 [dependencies]
 circlepost-core = { path = "../circlepost-core" }
 circlepost-mls = { path = "../circlepost-mls" }
+thiserror = "2"
 uniffi = { version = "=0.33.0", features = ["cli"] }
 
 [[bin]]
 name = "uniffi-bindgen"
 path = "uniffi-bindgen.rs"
+
+[dev-dependencies]
+sha2 = "0.10"
