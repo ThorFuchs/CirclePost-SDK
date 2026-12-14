@@ -1,0 +1,8 @@
+module circlepost_ffiFFI {
+    header "circlepost_ffiFFI.h"
+    header "circlepost_mlsFFI.h"
+    export *
+    use "Darwin"
+    use "_Builtin_stdbool"
+    use "_Builtin_stdint"
+}

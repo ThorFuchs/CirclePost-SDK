@@ -97,22 +97,22 @@ Since S15b the formation module lives in `circlepost-core` and is re-exported he
 
 ## Swift bindings
 
-The crate exports its API with UniFFI 0.33 (`#[uniffi::export]`). The generated Swift bindings are committed in `bindings/swift` (`circlepost_mls.swift`, `circlepost_mlsFFI.h`, `circlepost_mlsFFI.modulemap`).
+The crate exports its API with UniFFI 0.33 (`#[uniffi::export]`, namespace `circlepost_mls`). Since S16b-1 it is no longer a library of its own for the platforms: it ships inside `libcirclepost_ffi` ([`rust/circlepost-ffi`](../circlepost-ffi), [SDK-D21](../../docs/decisions/SDK-D21-s16b-circlepost-ffi.md)). The generated bindings of both namespaces are committed in `rust/circlepost-ffi/bindings`.
 
 ```bash
-cargo build --manifest-path rust/Cargo.toml -p circlepost-mls
+cargo build --manifest-path rust/Cargo.toml -p circlepost-ffi
 ```
 
 ```bash
-scripts/circlepost-mls-bindings.sh          # regenerate
+scripts/circlepost-ffi-bindings.sh          # regenerate
 ```
 
 ```bash
-scripts/circlepost-mls-bindings.sh --check  # CI: committed bindings match the interface
+scripts/circlepost-ffi-bindings.sh --check  # CI: committed bindings match the interface
 ```
 
 ```bash
-scripts/circlepost-mls-swift-smoke.sh       # Swift smoke tests against the static library
+scripts/circlepost-ffi-swift-smoke.sh       # Swift smoke tests against the static library
 ```
 
 ```bash
@@ -120,10 +120,10 @@ scripts/circle-s04-interop.sh ../CirclePost-Cloudflare   # S04–S06: interop ag
 ```
 
 ```bash
-scripts/build-xcframework.sh            # macOS only: CircleMLSFFI.xcframework + zip checksum
+scripts/build-xcframework.sh            # macOS only: CirclePostFFI.xcframework + zip checksum
 ```
 
-The XCFramework holds static libraries for `aarch64-apple-ios`, the iOS simulator (`arm64` + `x86_64`) and macOS (`arm64` + `x86_64`). Deployment targets are iOS 17 and macOS 14, matching `Package.swift`. The first build ran on 2026-12-09 on macOS 27.3 with Xcode 27.2 and rustc 1.94.1. The 86 MB zip is not committed. The root `Package.swift` picks it up from `build/xcframework` as the binary target `CircleMLSFFI` behind the `CircleMLS` product. A hosted, checksummed zip replaces the local path once distribution is decided.
+The XCFramework holds static libraries for `aarch64-apple-ios`, the iOS simulator (`arm64` + `x86_64`) and macOS (`arm64` + `x86_64`). Deployment targets are iOS 17 and macOS 14, matching `Package.swift`. The first build ran on 2026-12-09 on macOS 27.3 with Xcode 27.2 and rustc 1.94.1. The 86 MB zip is not committed. The root `Package.swift` picks it up from `build/xcframework` as the binary target `CirclePostFFI` behind the `CircleMLS` product. The first build of `CirclePostFFI.xcframework` (S16b-1) still has to run on a Mac. A hosted, checksummed zip replaces the local path once distribution is decided.
 
 ## Evidence
 

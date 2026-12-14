@@ -6,8 +6,9 @@ license = "Apache-2.0"
 publish = false
 description = "CP-MLS-001 (circlepost-mls-v1) client engine facade over OpenMLS"
 
+# Linked by the platforms only through circlepost-ffi (SDK-D21).
 [lib]
-crate-type = ["lib", "staticlib", "cdylib"]
+crate-type = ["lib"]
 
 [dependencies]
 # Formation (CP-FP-001) lives in the sans-I/O core since S15b (SDK-D18).
@@ -23,7 +24,7 @@ serde_json = "1"
 base64 = "0.22"
 thiserror = "2"
 sha2 = "0.10"
-uniffi = { version = "=0.33.0", features = ["cli"] }
+uniffi = "=0.33.0"
 # CP-FP-001 formation primitives (same versions OpenMLS already uses).
 ed25519-dalek = "=2.2.0"
 curve25519-dalek = "=4.1.3"
@@ -34,7 +35,3 @@ zeroize = "1"
 # (Privacy Pass token type 2). Evaluated in SDK-D15 against RFC 9474 A.3
 # and RFC 9578 A.2 vectors (tests/admission.rs).
 blind-rsa-signatures = { version = "=0.19.0", default-features = false }
-
-[[bin]]
-name = "uniffi-bindgen"
-path = "uniffi-bindgen.rs"
