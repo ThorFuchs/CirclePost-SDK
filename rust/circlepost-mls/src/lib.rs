@@ -11,6 +11,7 @@ mod formation_api;
 pub use circlepost_core::formation;
 pub mod profile;
 mod provider;
+pub mod session_engine;
 mod store;
 mod types;
 
