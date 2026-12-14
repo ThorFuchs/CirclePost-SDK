@@ -45,7 +45,8 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
         // Carries the core's CP-FP-001 provider requests over CirclePostClient.
         .target(name: "CircleFormation", dependencies: ["CircleSDK", "CircleMLS"]),
         // Core/Pull session for an active Circle: Append, Fetch, ordered receive.
-        .target(name: "CircleCore", dependencies: ["CircleSDK", "CircleMLS"]),
+        // CoreSessionDriver runs the same session in the Rust core (SDK-D21 §3).
+        .target(name: "CircleCore", dependencies: ["CircleSDK", "CircleMLS", .product(name: "Crypto", package: "swift-crypto")]),
         // Demo chat logic (S13): formation over a nearby carrier, archive, chat.
         .target(
             name: "CircleChatKit",

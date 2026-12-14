@@ -1,6 +1,6 @@
 # SDK-D21 — S16b: `circlepost-ffi`, Swift onto the FFI
 
-**Status:** §1 and §2 ACCEPTED — owner decisions 2026-12-14: continue with S16b ("Lass uns genauso weiterbauen") and cut it into three steps ("Drei Schritte (b-1, b-2, b-3)"); S16b-1 is implemented. §3 and §4 are PROPOSED for S16b-2 and S16b-3 and need the owner's decision before implementation.
+**Status:** §1 and §2 ACCEPTED — owner decisions 2026-12-14: continue with S16b ("Lass uns genauso weiterbauen") and cut it into three steps ("Drei Schritte (b-1, b-2, b-3)"); S16b-1 is implemented. §3 item 1 ACCEPTED — owner decision 2026-12-14 ("Swift-Callback (Schlüssel bleibt)"); §3.5 records the first part of S16b-2 as implemented. §3.6 and §4 are PROPOSED.
 **Date:** 2026-12-14
 **Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 and CP-E04 (both in force). This record changes no wire format, no CirclePost document and no transcript.
 **Implements:** [SDK-D16](SDK-D16-rust-sdk-architecture.md) §10 step S16 after [SDK-D20](SDK-D20-s16a-code-pairing-ffi-formation-rng.md) (S16a).
@@ -50,9 +50,33 @@ Kept on purpose:
 3. **Retirement rule.** Swift `CircleSDK`, `CircleCore` (session) and `CircleFormation` retire only when the interop suite passes through the FFI with identical per-status and per-code request tables against both servers (SDK-D16 item 8). Until then both paths exist and the suite compares them.
 4. **Product.** One Swift product `CirclePost` (module `CirclePost`) over `CirclePostFFI`; `CirclePostChat` and `CirclePostChatSQLite` for the chat libraries (SDK-D16 owner decision 2).
 
+### 3.5 S16b-2a (implemented)
+
+- `circlepost-ffi` exports `CoreSession` (namespace `circlepost_ffi`): one Member's core `Session` for one Circle over a `CircleMls` engine, pinned to a participant-approved delivery origin. `start(command, signer, next, now)` and `on_response(id, result, signer, next, now)` return a `SessionStep`: `Send { id, request }` (send exactly once), `Done { completion }` or `Ignored`. Commands: `Pull`, `Send`, `SelfUpdate`, `ResumePending`, `Leave`, `RotateKey`. Errors are `SessionException` (the core's `SessionError`, the CirclePost problem code and whether the outcome is unknown). One command runs at a time (`Busy`).
+- `AuthorizationSigner` is a UniFFI callback interface (`key_id()`, `sign(message)`); the core builds the RFC 9421 base and asks the platform to sign it. A refusing key store (`SignerError.KeyStore`) ends the command before anything is sent.
+- HTTP crosses as plain records (`CoreHttpRequest`, `CoreHttpResponse`, `CoreHttpResult`, `CoreTransportFailure`); response checks stay in the core.
+- Swift: `CoreSessionDriver` (module `CircleCore`) sends each prepared request once over any `CirclePostTransport` (`URLSessionTransport` in apps) and feeds the raw answer back; `AuthorizationKeySigner` signs with the Swift `AuthorizationKey` (Keychain or in-memory store). `SignedRequest` got a public initializer for requests prepared by the core. `CircleSession` stays until §3.6.
+- Local parity: one scripted run (sends, paged Pull, outcome-unknown 503 with exact resend, self-update, Leave, drained Pull) gives the same outcomes and the same request table (method, path with `after`/`atHead`, Member) through `CoreSessionDriver` and through `CircleSession` against the in-process fake provider.
+
+### 3.6 S16b-2b (proposal)
+
+1. Run the interop suite (`scripts/circle-s04-interop.sh`, SDK-D16 item 8) through both paths against both servers (`circlepost-server`, `circlepost-cloudflare`) and compare per-status and per-code request tables, key rotation included.
+2. If they match: retire Swift `CircleSession` and the request signing and checks in `CircleSDK` that only it uses; move `FormationDeliveryDriver` onto the same pattern.
+3. One Swift product `CirclePost` (module `CirclePost`) over `CirclePostFFI`, plus `CirclePostChat` and `CirclePostChatSQLite` (item 4).
+
 ## 4. S16b-3 (proposal)
 
 The iOS demo app (`demo/ios`) on `CirclePost` and `CirclePostFFI.xcframework`, with code pairing in its formation screens (show code, type code, compare the four-digit sas before consent). Built and tested on a Mac; the container has no Xcode.
+
+## Verification of S16b-2a (Linux container, 2026-12-14)
+
+| Check | Result |
+|---|---|
+| `cargo clippy --workspace --all-targets -- -D warnings` | clean |
+| `cargo test --workspace` | all pass; new `circlepost-ffi/tests/session.rs` (4: send and pull of two members, busy and stale answers, refusing key store, malformed input) |
+| `scripts/circlepost-ffi-bindings.sh --check` | bindings up to date |
+| `scripts/circlepost-ffi-swift-smoke.sh` (Swift 6.4.3, Linux) | all pass; new `CoreSessionDriverTests` (3, incl. the request-table comparison with `CircleSession`) |
+| Kotlin JVM tests | new `coreSessionRefusesMalformedInputAtTheBoundary`; run by CI (Maven Central answers 429 in the container) |
 
 ## Verification of S16b-1 (Linux container, 2026-12-14)
 

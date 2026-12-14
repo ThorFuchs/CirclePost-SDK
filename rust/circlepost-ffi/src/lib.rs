@@ -20,6 +20,9 @@ use circlepost_core::formation::code::{Code, Message};
 
 uniffi::setup_scaffolding!();
 
+mod session;
+pub use session::*;
+
 /// The four CP-PC-001 carrier messages.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum CodeMessageKind {
