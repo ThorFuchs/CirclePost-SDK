@@ -9,6 +9,8 @@
 //! lifecycle belong to the state machine in `pairing` (SDK-D02).
 
 pub mod code;
+pub mod code_session;
+pub mod cpace;
 pub mod commitment;
 pub mod util;
 pub mod envelope;
