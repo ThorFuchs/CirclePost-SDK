@@ -5,8 +5,8 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::jcs::canonical;
-use crate::error::{CircleMlsError, Result};
-use crate::profile::encode_b64url;
+use crate::engine::{EngineError, Result};
+use super::util::encode_b64url;
 
 pub const INTENDED_MANIFEST: &str = "CirclePost/formation/1/intended-manifest";
 pub const INVITATION: &str = "CirclePost/formation/1/invitation";
@@ -53,6 +53,6 @@ pub fn signing_input(body: &Value) -> Result<Vec<u8>> {
         .get("type")
         .and_then(Value::as_str)
         .filter(|t| SIGNED_TYPES.contains(t))
-        .ok_or_else(|| CircleMlsError::InvalidInput("unknown signed record type".into()))?;
+        .ok_or_else(|| EngineError::InvalidInput("unknown signed record type".into()))?;
     preimage(&format!("CirclePost/formation/1/sign/{kind}"), body)
 }

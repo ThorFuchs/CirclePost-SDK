@@ -22,18 +22,18 @@ use super::records::{
     HUMAN_WINDOW, MAX_GENERATION, PAIR_WINDOW,
 };
 use super::{invalid, PROFILE};
-use crate::error::{CircleMlsError, Result};
-use crate::profile::{decode_b64url, encode_b64url};
+use crate::engine::{EngineError, Result};
+use super::util::{decode_b64url, encode_b64url};
 
 /// Accepted distinct envelope IDs per local attempt (§5.1).
 pub const MAX_ADMITTED_ENVELOPES: u64 = 1024;
 
-fn not_permitted(reason: impl Into<String>) -> CircleMlsError {
-    CircleMlsError::NotPermitted(reason.into())
+fn not_permitted(reason: impl Into<String>) -> EngineError {
+    EngineError::NotPermitted(reason.into())
 }
 
-fn formation_error(reason: impl Into<String>) -> CircleMlsError {
-    CircleMlsError::Formation(reason.into())
+fn formation_error(reason: impl Into<String>) -> EngineError {
+    EngineError::Formation(reason.into())
 }
 
 fn random_id() -> Result<String> {
@@ -45,14 +45,14 @@ fn time_of(record: &Value, field: &str) -> u64 {
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Role {
+pub enum Role {
     Creator,
     Invitee,
 }
 
 /// Creator view of one direct pairing session (one invitation generation).
 #[derive(Serialize, Deserialize, Clone)]
-pub(crate) struct CreatorSession {
+pub struct CreatorSession {
     pub q1: Value,
     pub started_at: u64,
     pub q2: Option<Value>,
@@ -66,7 +66,7 @@ pub(crate) struct CreatorSession {
 }
 
 #[derive(Serialize, Deserialize, Clone)]
-pub(crate) struct CreatorSlot {
+pub struct CreatorSlot {
     pub slot_id: String,
     pub label: String,
     pub own: bool,
@@ -78,7 +78,7 @@ pub(crate) struct CreatorSlot {
 }
 
 #[derive(Serialize, Deserialize, Clone)]
-pub(crate) struct InviteeSession {
+pub struct InviteeSession {
     pub q1: Value,
     pub q2: Value,
     pub q: String,
@@ -92,7 +92,7 @@ pub(crate) struct InviteeSession {
 }
 
 #[derive(Serialize, Deserialize, Clone)]
-pub(crate) struct FormationState {
+pub struct FormationState {
     pub role: Role,
     pub formation_id: String,
     pub member_id: String,
@@ -132,13 +132,13 @@ pub(crate) struct FormationState {
 }
 
 /// Effect of one admitted input or local action.
-pub(crate) enum Disposition {
+pub enum Disposition {
     Accepted,
     Duplicate,
     Conflict,
 }
 
-pub(crate) struct Output {
+pub struct Output {
     pub disposition: Disposition,
     pub outbound: Vec<Vec<u8>>,
 }
@@ -150,10 +150,10 @@ impl Output {
 }
 
 /// Lookup of an admitted envelope ID: (digest, cached response, response expiry).
-pub(crate) type SeenLookup<'a> = dyn Fn(&str) -> Result<Option<(String, String, u64)>> + 'a;
+pub type SeenLookup<'a> = dyn Fn(&str) -> Result<Option<(String, String, u64)>> + 'a;
 
 /// A replay fact to persist with the state change (§5.3.1).
-pub(crate) struct InputFact {
+pub struct InputFact {
     pub envelope_id: String,
     pub digest: String,
     pub semantic_key: String,
@@ -162,7 +162,7 @@ pub(crate) struct InputFact {
 }
 
 impl FormationState {
-    pub(crate) fn signer(&self) -> Result<FormationSigner> {
+    pub fn signer(&self) -> Result<FormationSigner> {
         if self.keys_erased {
             return Err(not_permitted("formation keys erased"));
         }
@@ -170,14 +170,14 @@ impl FormationState {
         FormationSigner::from_seed(&seed.try_into().expect("32"))
     }
 
-    pub(crate) fn recipient_secret(&self) -> Result<[u8; 32]> {
+    pub fn recipient_secret(&self) -> Result<[u8; 32]> {
         if self.keys_erased {
             return Err(not_permitted("formation keys erased"));
         }
         Ok(decode_b64url(&self.recipient_secret, 32)?.try_into().expect("32"))
     }
 
-    pub(crate) fn recipient_key_digest(&self) -> Result<String> {
+    pub fn recipient_key_digest(&self) -> Result<String> {
         envelope::recipient_key_digest(&x25519_public(&self.recipient_secret()?))
     }
 
@@ -194,7 +194,7 @@ impl FormationState {
     }
 
     /// Advances the nonregressing clock; fails closed on regression.
-    pub(crate) fn tick(&mut self, now: u64) -> Result<()> {
+    pub fn tick(&mut self, now: u64) -> Result<()> {
         if now < self.clock {
             return Err(not_permitted("trusted clock regressed; formation fails closed"));
         }
@@ -206,7 +206,7 @@ impl FormationState {
         Ok(())
     }
 
-    pub(crate) fn check_live(&self) -> Result<()> {
+    pub fn check_live(&self) -> Result<()> {
         match &self.stopped {
             Some(reason) => Err(not_permitted(format!("formation stopped: {reason}"))),
             None => Ok(()),
@@ -222,7 +222,7 @@ impl FormationState {
     }
 
     /// One signed transfer sealed to `recipient_key`, as exact envelope bytes.
-    pub(crate) fn emit(&self, kind: &str, payload: Value, recipient: &str, recipient_key: &str, expires_at: u64, now: u64) -> Result<(Value, Vec<u8>)> {
+    pub fn emit(&self, kind: &str, payload: Value, recipient: &str, recipient_key: &str, expires_at: u64, now: u64) -> Result<(Value, Vec<u8>)> {
         let key = decode_b64url(recipient_key, 32)?;
         let body = json!({
             "type": "transfer",
@@ -246,7 +246,7 @@ impl FormationState {
 
 // MARK: Creator
 
-pub(crate) struct NewCreator<'a> {
+pub struct NewCreator<'a> {
     pub origin: &'a str,
     pub own_label: &'a str,
     pub other_labels: &'a [String],
@@ -259,7 +259,7 @@ pub(crate) struct NewCreator<'a> {
 
 /// Freeze: fresh scope and keys, manifest M, generation-1 invitations and the
 /// creator's own null-invitation binding, all at H = now.
-pub(crate) fn create(c: NewCreator) -> Result<FormationState> {
+pub fn create(c: NewCreator) -> Result<FormationState> {
     check_human_window(c.now)?;
     check_label(c.own_label)?;
     c.other_labels.iter().try_for_each(|l| check_label(l))?;
@@ -394,7 +394,7 @@ impl FormationState {
     /// Creator: Q1 for one unbound slot. A live session is shown again
     /// unchanged; an expired or abandoned one is retired durably and the slot
     /// gets a fresh invitation generation and session (§3.5).
-    pub(crate) fn pairing_qr(&mut self, slot_id: &str, now: u64) -> Result<String> {
+    pub fn pairing_qr(&mut self, slot_id: &str, now: u64) -> Result<String> {
         self.require_role(Role::Creator)?;
         let h_end = self.h().expect("creator manifest") + HUMAN_WINDOW;
         let me = self.clone();
@@ -451,7 +451,7 @@ impl FormationState {
     }
 
     /// Creator: pins the directly scanned Q2 and sends the encrypted challenge.
-    pub(crate) fn scan_response(&mut self, text: &str, now: u64) -> Result<Output> {
+    pub fn scan_response(&mut self, text: &str, now: u64) -> Result<Output> {
         self.require_role(Role::Creator)?;
         let (kind, q2) = qr::decode(text)?;
         if kind != QrKind::Response {
@@ -535,7 +535,7 @@ impl FormationState {
     }
 
     /// The bound roster object B once every slot is bound (G01 input).
-    pub(crate) fn bound_roster(&self) -> Option<Value> {
+    pub fn bound_roster(&self) -> Option<Value> {
         if self.role != Role::Creator || self.slots.iter().any(|s| s.binding.is_none()) {
             return None;
         }
@@ -543,7 +543,7 @@ impl FormationState {
         Some(json!({"intendedManifestCommitment": self.intended, "bindings": bindings}))
     }
 
-    pub(crate) fn bound_roster_commitment(&self) -> Result<Option<String>> {
+    pub fn bound_roster_commitment(&self) -> Result<Option<String>> {
         self.bound_roster().map(|b| commit(BOUND_ROSTER, &b)).transpose()
     }
 }
@@ -574,7 +574,7 @@ fn check_distinct_keys(keys: &[&Value]) -> Result<()> {
 
 // MARK: Invitee
 
-pub(crate) struct NewInvitee<'a> {
+pub struct NewInvitee<'a> {
     pub q1_text: &'a str,
     pub authorization_key: Value,
     pub mls_signature_key: &'a [u8],
@@ -584,7 +584,7 @@ pub(crate) struct NewInvitee<'a> {
 
 /// Invitee: admits a directly scanned Q1, generates fresh per-attempt keys and
 /// returns the state plus the Q2 text to show back to the creator.
-pub(crate) fn scan_invitation(n: NewInvitee) -> Result<(FormationState, String)> {
+pub fn scan_invitation(n: NewInvitee) -> Result<(FormationState, String)> {
     let (kind, q1) = qr::decode(n.q1_text)?;
     if kind != QrKind::Init {
         return Err(invalid("expected a pair-qr-init"));
@@ -669,7 +669,7 @@ impl FormationState {
 
     /// Invitee: explicit human consent after a verified step 3. Signs and
     /// sends the acceptance (step 4).
-    pub(crate) fn consent(&mut self, now: u64) -> Result<Output> {
+    pub fn consent(&mut self, now: u64) -> Result<Output> {
         self.require_role(Role::Invitee)?;
         let s = self.session()?.clone();
         if s.steps.len() != 3 || s.acceptance.is_some() {
@@ -700,7 +700,7 @@ impl FormationState {
     }
 
     /// Exact prepared outbound envelopes that may still be retransmitted.
-    pub(crate) fn retransmittable(&self, now: u64) -> Vec<Vec<u8>> {
+    pub fn retransmittable(&self, now: u64) -> Vec<Vec<u8>> {
         if self.stopped.is_some() {
             // Only the already prepared advisory stops, until their expiry.
             if now < self.abort_expires {
@@ -735,7 +735,7 @@ impl FormationState {
 /// Decrypts and authenticates one envelope for this attempt, applies the
 /// replay rules of §5.3.1 and, for a new input, the phase transition.
 /// Returns the output and, for a newly admitted input, the replay fact.
-pub(crate) fn receive(
+pub fn receive(
     state: &mut FormationState,
     bytes: &[u8],
     now: u64,
@@ -771,7 +771,7 @@ pub(crate) fn receive(
             state.stopped = Some(format!("conflict: envelope {envelope_id} reused with different bytes"));
             return Ok((Output { disposition: Disposition::Conflict, outbound: vec![] }, None));
         }
-        let cached: Vec<String> = serde_json::from_str(&response).map_err(|e| CircleMlsError::Storage(e.to_string()))?;
+        let cached: Vec<String> = serde_json::from_str(&response).map_err(|e| EngineError::Storage(e.to_string()))?;
         let outbound = if now < expires && state.stopped.is_none() { cached.into_iter().map(String::into_bytes).collect() } else { vec![] };
         return Ok((Output { disposition: Disposition::Duplicate, outbound }, None));
     }
@@ -1059,7 +1059,7 @@ impl FormationState {
 }
 
 /// Parses envelope bytes just far enough to read the routing hint.
-pub(crate) fn recipient_hint(bytes: &[u8]) -> Result<String> {
+pub fn recipient_hint(bytes: &[u8]) -> Result<String> {
     let env = parse_exact(bytes, envelope::MAX_ENVELOPE_BYTES)?;
     let hint = env.get("recipientKeyDigest").and_then(Value::as_str).ok_or_else(|| invalid("envelope routing hint"))?;
     decode_b64url(hint, 32)?;

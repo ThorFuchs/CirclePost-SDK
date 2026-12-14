@@ -91,7 +91,9 @@ Engine work (KeyPackage, group creation, Welcome, exporter) runs in the same SQL
 
 Every call is one IMMEDIATE transaction: state, replay facts (envelope ID, digest, semantic key, cached response) and prepared envelopes are durable before the call returns. The app passes a trusted UTC `now`; a regressing clock fails closed.
 
-`tests/pairing.rs` and `tests/finalization.rs` run real devices end to end (2, 3 and 8 members up to G03); `src/formation_api_tests.rs` sends authentic but deviating transfers signed with real device keys. The tests in `tests/formation.rs` port the draft.23 F02A and F02B recipes and compare every vector value, the two-member formation and provision fixtures byte for byte, and the Q1/Q2 texts and QR-mode Q of the CP-PC-001 vectors. The code-pairing derivations of CP-PC-001 (CPace, SAS, tags) are not implemented here (S16). The copied vectors are in `tests/fixtures/formation`.
+`tests/pairing.rs` and `tests/finalization.rs` run real devices end to end (2, 3 and 8 members up to G03); `src/formation_api_tests.rs` sends authentic but deviating transfers signed with real device keys. The tests in `circlepost-core/tests/formation.rs` (moved there in S15b, [SDK-D18](../../docs/decisions/SDK-D18-s15b-session-formation-pairing.md)) port the draft.23 F02A and F02B recipes and compare every vector value, the two-member formation and provision fixtures byte for byte, and the Q1/Q2 texts and QR-mode Q of the CP-PC-001 vectors. The code-pairing derivations of CP-PC-001 (CPace, SAS, tags) follow in S15b-2. The copied vectors are in `circlepost-core/tests/fixtures/formation`.
+
+Since S15b the formation module lives in `circlepost-core` and is re-exported here as `circlepost_mls::formation`; this crate implements the core's `MlsEngine` and `SessionEngine` (`session_engine.rs`) and keeps the UniFFI functions unchanged until S16/S17.
 
 ## Swift bindings
 
@@ -126,7 +128,7 @@ The XCFramework holds static libraries for `aarch64-apple-ios`, the iOS simulato
 ## Evidence
 
 The evidence is:
-- the Rust tests: 20 facade (`tests/facade.rs`), 14 formation (`tests/formation.rs`), 18 pairing (`tests/pairing.rs`), 8 finalization (`tests/finalization.rs`), 12 provider (`tests/provider.rs`) and 6 OpenMLS spike (`tests/openmls_profile_spike.rs`), plus 8 unit tests (draft.23, run on Linux with cargo 1.97.0 on 2026-12-12);
+- the Rust tests: 20 facade (`tests/facade.rs`), 2 session over `circlepost-core` (`tests/session.rs`), 18 pairing (`tests/pairing.rs`), 8 finalization (`tests/finalization.rs`), 12 provider (`tests/provider.rs`) and 6 OpenMLS spike (`tests/openmls_profile_spike.rs`), plus 8 unit tests (draft.23, run on Linux with cargo 1.97.0 on 2026-12-14); the 14 formation-vector tests moved to `circlepost-core`;
 - the Swift smoke package: 5 binding tests, 6 driver and session tests against an in-process fake provider (leave/closure, retention gap and rotation expiry included), and 10 interop tests that run only with `scripts/circle-s04-interop.sh`. On draft.23 they pass 10/10 against the Node harness of CirclePost-Cloudflare and against CirclePost-Server ([SDK-D14](../../docs/decisions/SDK-D14-cp-e01-draft23.md)).
 
 The binding tests ran on Linux, and the first three also on macOS. Everything else ran on Linux only. This is local evidence only. It is not CirclePost conformance or iPhone-device evidence.

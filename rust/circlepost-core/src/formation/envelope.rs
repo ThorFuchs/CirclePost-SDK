@@ -16,8 +16,8 @@ use super::commitment::{digest, preimage, HPKE_INFO};
 use super::jcs::{canonical, parse_exact};
 use super::keys::{admit_x25519_public, random_bytes, verify_record, x25519_public};
 use super::{decode_b64url_range, invalid, Closed, PROFILE};
-use crate::error::{CircleMlsError, Result};
-use crate::profile::{decode_b64url, encode_b64url};
+use crate::engine::{EngineError, Result};
+use super::util::{decode_b64url, encode_b64url};
 
 pub const FORMAT: &str = "circlepost-oob-v1";
 /// Signed transfer plaintext ceiling.
@@ -153,7 +153,7 @@ pub fn seal(record: &Value, recipient_key: &[u8], scope: &Scope) -> Result<Value
     let info = hpke_info(scope, field("recipientMemberID"), &hint, envelope_id)?;
     let (enc, ciphertext) = hpke()
         .seal(&HpkePublicKey::new(recipient_key.to_vec()), &info, &[], &plaintext, None, None, None)
-        .map_err(|_| CircleMlsError::Engine("HPKE seal failed".into()))?;
+        .map_err(|_| EngineError::Engine("HPKE seal failed".into()))?;
     // Our own ephemeral key must pass the same admission the recipient applies.
     admit_x25519_public(&enc)?;
     Ok(json!({

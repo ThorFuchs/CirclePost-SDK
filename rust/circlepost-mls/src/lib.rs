@@ -7,9 +7,11 @@ pub mod admission;
 mod circle;
 mod error;
 mod formation_api;
-pub mod formation;
+/// CP-FP-001 formation, now in `circlepost-core` (SDK-D18).
+pub use circlepost_core::formation;
 pub mod profile;
 mod provider;
+pub mod session_engine;
 mod store;
 mod types;
 
