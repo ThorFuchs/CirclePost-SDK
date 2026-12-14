@@ -147,7 +147,7 @@ mod e2e {
     use circlepost_core::formation::pairing::{create, receive, FormationState, NewCreator, Output};
     use circlepost_core::formation::util::encode_b64url;
     use circlepost_core::formation::code::Message;
-    use circlepost_core::rng::OsRng;
+    use circlepost_core::rng::{CountingRng, OsRng, Rng};
     use serde_json::{json, Value};
     use sha2::{Digest, Sha256};
 
@@ -184,6 +184,10 @@ mod e2e {
     }
 
     fn creator() -> (FormationState, String) {
+        creator_with(&mut OsRng)
+    }
+
+    fn creator_with(rng: &mut dyn Rng) -> (FormationState, String) {
         let mls = key("creator/mls");
         let state = create(NewCreator {
             origin: "https://delivery.example",
@@ -194,7 +198,7 @@ mod e2e {
             formation_id: id("formation"),
             member_id: id("creator"),
             now: NOW,
-        })
+        }, rng)
         .unwrap();
         let slot = state.slots.iter().find(|s| !s.own).unwrap().slot_id.clone();
         (state, slot)
@@ -206,8 +210,34 @@ mod e2e {
 
     /// One admitted envelope, with in-memory replay custody.
     fn deliver(state: &mut FormationState, bytes: &[u8], now: u64) -> Output {
-        let (out, _) = receive(state, bytes, now, &|_| Ok(None), &|_| Ok(false), 0, &mut NoMls).unwrap();
+        let (out, _) = receive(state, bytes, now, &|_| Ok(None), &|_| Ok(false), 0, &mut NoMls, &mut OsRng).unwrap();
         out
+    }
+
+    /// SDK-D20 §1: every formation key, identifier, challenge, code and
+    /// CPace scalar comes from the injected `Rng`, so the same source gives
+    /// the same formation, code and sas (the HPKE ephemeral key of an
+    /// envelope stays inside hpke-rs and is not compared).
+    #[test]
+    fn formation_randomness_comes_from_the_injected_rng() {
+        fn run(seed: u8) -> (String, String, Vec<u8>, String) {
+            let rng = &mut CountingRng::starting_at(seed);
+            let (mut creator, slot) = creator_with(rng);
+            let state = serde_json::to_string(&creator).unwrap();
+            let mut offer = creator.offer_code(&slot, NOW, rng).unwrap();
+            let mut entry = CodeEntry::start(&offer.code(), &offer.announce().unwrap(), rng).unwrap();
+            let c2 = offer.on_c1(entry.c1(), NOW + 5, rng).unwrap().unwrap();
+            let mls = key("invitee/mls");
+            let InviteeOutcome::Joined { sas, .. } = entry.on_c2(&c2, invitee_keys(&mls), rng).unwrap() else {
+                panic!("right code must verify")
+            };
+            (state, offer.code().to_string(), c2, sas)
+        }
+        assert_eq!(run(1), run(1));
+        let (a, b) = (run(1), run(2));
+        assert_ne!(a.0, b.0);
+        assert_ne!(a.1, b.1);
+        assert_ne!(a.2, b.2);
     }
 
     #[test]
@@ -225,7 +255,7 @@ mod e2e {
         assert!(offer.on_c1(other.c1(), NOW + 6, rng).unwrap().is_none());
 
         let mls = key("invitee/mls");
-        let InviteeOutcome::Joined { state: mut invitee, c3, sas: invitee_sas } = entry.on_c2(&c2, invitee_keys(&mls)).unwrap() else {
+        let InviteeOutcome::Joined { state: mut invitee, c3, sas: invitee_sas } = entry.on_c2(&c2, invitee_keys(&mls), &mut OsRng).unwrap() else {
             panic!("right code must verify")
         };
         let InitiatorOutcome::Verified(verified) = offer.on_c3(&mut creator, &c3, NOW + 15).unwrap() else {
@@ -236,11 +266,11 @@ mod e2e {
 
         // The code-mode session never accepts a QR observation (PC-13).
         let q2_text = circlepost_core::formation::qr::encode(&invitee.invitee.as_ref().unwrap().q2).unwrap();
-        assert!(creator.scan_response(&q2_text, NOW + 16).is_err());
+        assert!(creator.scan_response(&q2_text, NOW + 16, &mut OsRng).is_err());
 
         // Both sides use the code-mode Q (PC-14), so the CP-FP-001 exchange
         // runs through to the attestation.
-        let challenge = creator.confirm_code(verified, NOW + 20).unwrap().outbound;
+        let challenge = creator.confirm_code(verified, NOW + 20, &mut OsRng).unwrap().outbound;
         assert_eq!(challenge.len(), 1);
         let session = creator.slots.iter().find(|s| s.slot_id == slot).unwrap().session.clone().unwrap();
         assert!(session.code);
@@ -249,7 +279,7 @@ mod e2e {
         let response = deliver(&mut invitee, &challenge[0], NOW + 21).outbound;
         let confirm = deliver(&mut creator, &response[0], NOW + 22).outbound;
         assert!(deliver(&mut invitee, &confirm[0], NOW + 23).outbound.is_empty());
-        let acceptance = invitee.consent(NOW + 24).unwrap().outbound;
+        let acceptance = invitee.consent(NOW + 24, &mut OsRng).unwrap().outbound;
         let attestation = deliver(&mut creator, &acceptance[0], NOW + 25).outbound;
         deliver(&mut invitee, &attestation[0], NOW + 26);
         assert!(invitee.invitee.as_ref().unwrap().attestation.is_some());
@@ -270,8 +300,8 @@ mod e2e {
             let c2 = offer.on_c1(entry.c1(), NOW + u64::from(run), rng).unwrap().unwrap();
             let mls = key("invitee/mls");
             // PC-11: the invitee detects it and sends no C3.
-            assert!(matches!(entry.on_c2(&c2, invitee_keys(&mls)).unwrap(), InviteeOutcome::WrongCode));
-            assert!(entry.on_c2(&c2, invitee_keys(&mls)).is_err(), "the run is over");
+            assert!(matches!(entry.on_c2(&c2, invitee_keys(&mls), &mut OsRng).unwrap(), InviteeOutcome::WrongCode));
+            assert!(entry.on_c2(&c2, invitee_keys(&mls), &mut OsRng).is_err(), "the run is over");
         }
     }
 

@@ -17,6 +17,8 @@ final class ChatMesh: @unchecked Sendable {
     private(set) var delivered = 0
     private(set) var notForThisDevice = 0
     private(set) var deferred = 0
+    /// Code-pairing events by device, in delivery order.
+    private(set) var codeEvents: [(device: Int, event: CodeEvent)] = []
 
     init(count: Int, directory: URL, makeClient: @escaping @Sendable (String) throws -> CirclePostClient = { _ in throw URLError(.notConnectedToInternet) },
          clock: @escaping @Sendable () -> UInt64 = { UInt64(Date().timeIntervalSince1970) }) async throws {
@@ -49,6 +51,7 @@ final class ChatMesh: @unchecked Sendable {
                 case .accepted, .duplicate: delivered += 1
                 case .notForThisDevice: notForThisDevice += 1
                 case .deferred: deferred += 1
+                case let .code(event): codeEvents.append((i, event))
                 case let other: XCTFail("device \(i): \(other)")
                 }
             }

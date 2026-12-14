@@ -101,7 +101,7 @@ impl FormationState {
                 "code pairing stopped for this slot after failed attempts: someone may have used a wrong or overheard code",
             ));
         }
-        let q1_text = self.open_session(slot_id, now, true)?;
+        let q1_text = self.open_session(slot_id, now, true, rng)?;
         let (kind, q1) = qr::decode(&q1_text)?;
         debug_assert_eq!(kind, QrKind::Init);
         let code = Code::generate(rng);
@@ -121,10 +121,10 @@ impl FormationState {
 
     /// Creator: both screens show the same sas. Pins Q2 with the code-mode Q
     /// and sends the CP-FP-001 challenge.
-    pub fn confirm_code(&mut self, verified: VerifiedCode, now: u64) -> Result<Output> {
+    pub fn confirm_code(&mut self, verified: VerifiedCode, now: u64, rng: &mut dyn Rng) -> Result<Output> {
         self.tick(now)?;
         self.check_live()?;
-        self.pin_response(verified.q2.clone(), Some(&verified.transcript), now)
+        self.pin_response(verified.q2.clone(), Some(&verified.transcript), now, rng)
     }
 
     /// Creator: the sas differs. Counts as a failed run and retires the
@@ -290,7 +290,7 @@ impl CodeEntry {
 
     /// C2 → C3. A C2 for another code session is an error and leaves the run
     /// open; otherwise the run ends here.
-    pub fn on_c2(&mut self, bytes: &[u8], n: NewCodeInvitee) -> Result<InviteeOutcome> {
+    pub fn on_c2(&mut self, bytes: &[u8], n: NewCodeInvitee, rng: &mut dyn Rng) -> Result<InviteeOutcome> {
         if self.party.is_none() {
             return Err(not_permitted("pair-code-2 already processed"));
         }
@@ -316,7 +316,7 @@ impl CodeEntry {
             member_id: n.member_id,
             now: n.now,
         };
-        let (state, q2) = enter_invitation(invitee, q1.clone(), Some(&t))?;
+        let (state, q2) = enter_invitation(invitee, q1.clone(), Some(&t), rng)?;
         let tag_v = keys.tag_invitee(&t, &q1, &q2)?;
         let c3 = Message::Three { code_session_id: self.sid_text.clone(), q2: qr::encode(&q2)?, tag_v }.encode()?;
         Ok(InviteeOutcome::Joined { state: Box::new(state), c3, sas: keys.sas.clone() })

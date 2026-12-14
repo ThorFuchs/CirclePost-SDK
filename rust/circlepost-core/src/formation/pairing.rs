@@ -23,6 +23,7 @@ use super::records::{
 };
 use super::{invalid, PROFILE};
 use crate::engine::{EngineError, Result};
+use crate::rng::Rng;
 use super::util::{decode_b64url, encode_b64url};
 
 /// Accepted distinct envelope IDs per local attempt (§5.1).
@@ -36,8 +37,8 @@ fn formation_error(reason: impl Into<String>) -> EngineError {
     EngineError::Formation(reason.into())
 }
 
-fn random_id() -> Result<String> {
-    Ok(encode_b64url(&random_bytes::<16>()?))
+fn random_id(rng: &mut dyn Rng) -> String {
+    encode_b64url(&random_bytes::<16>(rng))
 }
 
 fn time_of(record: &Value, field: &str) -> u64 {
@@ -229,7 +230,10 @@ impl FormationState {
     }
 
     /// One signed transfer sealed to `recipient_key`, as exact envelope bytes.
-    pub fn emit(&self, kind: &str, payload: Value, recipient: &str, recipient_key: &str, expires_at: u64, now: u64) -> Result<(Value, Vec<u8>)> {
+    /// The envelope ID comes from `rng`; the HPKE ephemeral key is drawn by
+    /// hpke-rs itself (SDK-D20 §1).
+    #[allow(clippy::too_many_arguments)]
+    pub fn emit(&self, kind: &str, payload: Value, recipient: &str, recipient_key: &str, expires_at: u64, now: u64, rng: &mut dyn Rng) -> Result<(Value, Vec<u8>)> {
         let key = decode_b64url(recipient_key, 32)?;
         let body = json!({
             "type": "transfer",
@@ -238,7 +242,7 @@ impl FormationState {
             "signerMemberID": self.member_id,
             "recipientMemberID": recipient,
             "recipientKeyDigest": envelope::recipient_key_digest(&key)?,
-            "envelopeID": envelope::new_envelope_id()?,
+            "envelopeID": envelope::new_envelope_id(rng),
             "intendedManifestCommitment": self.intended()?,
             "issuedAt": now,
             "expiresAt": expires_at,
@@ -266,7 +270,7 @@ pub struct NewCreator<'a> {
 
 /// Freeze: fresh scope and keys, manifest M, generation-1 invitations and the
 /// creator's own null-invitation binding, all at H = now.
-pub fn create(c: NewCreator) -> Result<FormationState> {
+pub fn create(c: NewCreator, rng: &mut dyn Rng) -> Result<FormationState> {
     check_human_window(c.now)?;
     check_label(c.own_label)?;
     c.other_labels.iter().try_for_each(|l| check_label(l))?;
@@ -276,8 +280,8 @@ pub fn create(c: NewCreator) -> Result<FormationState> {
     check_authorization_key(&c.authorization_key)?;
     admit_ed25519_public(c.mls_signature_key)?;
     let h = c.now;
-    let signer = FormationSigner::generate()?;
-    let recipient_secret = random_bytes::<32>()?;
+    let signer = FormationSigner::generate(rng)?;
+    let recipient_secret = random_bytes::<32>(rng);
     let mut state = FormationState {
         role: Role::Creator,
         formation_id: c.formation_id,
@@ -301,7 +305,7 @@ pub fn create(c: NewCreator) -> Result<FormationState> {
         circle_id: None,
     };
     check_distinct_keys(&[&state.authorization_key["publicKey"], &json!(state.mls_signature_key), &json!(state.own_formation_key()?)])?;
-    let own_slot = random_id()?;
+    let own_slot = random_id(rng);
     let mut slots = vec![CreatorSlot {
         slot_id: own_slot.clone(),
         label: c.own_label.into(),
@@ -312,7 +316,7 @@ pub fn create(c: NewCreator) -> Result<FormationState> {
         code_failures: 0,
     }];
     for label in c.other_labels {
-        slots.push(CreatorSlot { slot_id: random_id()?, label: label.clone(), own: false, invitation: None, session: None, binding: None, code_failures: 0 });
+        slots.push(CreatorSlot { slot_id: random_id(rng), label: label.clone(), own: false, invitation: None, session: None, binding: None, code_failures: 0 });
     }
     slots.sort_by(|a, b| a.slot_id.cmp(&b.slot_id));
     let manifest = json!({
@@ -338,7 +342,7 @@ pub fn create(c: NewCreator) -> Result<FormationState> {
         if slot.own {
             continue;
         }
-        slot.invitation = Some(state.invitation(&slot.slot_id, 1, h)?);
+        slot.invitation = Some(state.invitation(&slot.slot_id, 1, h, rng)?);
     }
     // Own slot: explicit null-invitation acceptance and attestation.
     let accept = signer.sign_record(state.accept_body(&own_slot, Value::Null, Value::Null, h)?)?;
@@ -366,11 +370,11 @@ impl FormationState {
         base
     }
 
-    fn invitation(&self, slot_id: &str, generation: u64, issued_at: u64) -> Result<Value> {
+    fn invitation(&self, slot_id: &str, generation: u64, issued_at: u64, rng: &mut dyn Rng) -> Result<Value> {
         let h_end = self.h().expect("creator manifest") + HUMAN_WINDOW;
         let body = Self::with(
             self.base("invite"),
-            json!({"intendedManifestCommitment": self.intended()?, "slotID": slot_id, "invitationID": random_id()?,
+            json!({"intendedManifestCommitment": self.intended()?, "slotID": slot_id, "invitationID": random_id(rng),
                    "generation": generation, "issuedAt": issued_at, "expiresAt": h_end}),
         );
         self.signer()?.sign_record(body)
@@ -402,14 +406,14 @@ impl FormationState {
     /// Creator: Q1 for one unbound slot. A live session is shown again
     /// unchanged; an expired or abandoned one is retired durably and the slot
     /// gets a fresh invitation generation and session (§3.5).
-    pub fn pairing_qr(&mut self, slot_id: &str, now: u64) -> Result<String> {
-        self.open_session(slot_id, now, false)
+    pub fn pairing_qr(&mut self, slot_id: &str, now: u64, rng: &mut dyn Rng) -> Result<String> {
+        self.open_session(slot_id, now, false, rng)
     }
 
     /// Q1 text of a pairing session in QR or code mode. A code always gets a
     /// fresh session (PC-1, PC-4), and a session never changes its mode
     /// (PC-13): switching retires the unpinned session of the other mode.
-    pub(super) fn open_session(&mut self, slot_id: &str, now: u64, code: bool) -> Result<String> {
+    pub(super) fn open_session(&mut self, slot_id: &str, now: u64, code: bool, rng: &mut dyn Rng) -> Result<String> {
         self.require_role(Role::Creator)?;
         let h_end = self.h().expect("creator manifest") + HUMAN_WINDOW;
         let me = self.clone();
@@ -434,7 +438,7 @@ impl FormationState {
             if now >= h_end {
                 return Err(not_permitted("human formation window expired"));
             }
-            slot.invitation = Some(me.invitation(slot_id, generation + 1, now)?);
+            slot.invitation = Some(me.invitation(slot_id, generation + 1, now, rng)?);
         }
         let invitation = slot.invitation.clone().expect("invitation");
         let (issued, expires) = (time_of(&invitation, "issuedAt"), time_of(&invitation, "expiresAt"));
@@ -445,7 +449,7 @@ impl FormationState {
             "type": "pair-qr-init",
             "formationProfile": PROFILE,
             "formationID": me.formation_id,
-            "sessionID": random_id()?,
+            "sessionID": random_id(rng),
             "slotID": slot_id,
             "intendedManifestCommitment": me.intended()?,
             "invitationCommitment": commit(INVITATION, &invitation)?,
@@ -470,18 +474,18 @@ impl FormationState {
     }
 
     /// Creator: pins the directly scanned Q2 and sends the encrypted challenge.
-    pub fn scan_response(&mut self, text: &str, now: u64) -> Result<Output> {
+    pub fn scan_response(&mut self, text: &str, now: u64, rng: &mut dyn Rng) -> Result<Output> {
         self.require_role(Role::Creator)?;
         let (kind, q2) = qr::decode(text)?;
         if kind != QrKind::Response {
             return Err(invalid("expected a pair-qr-response"));
         }
-        self.pin_response(q2, None, now)
+        self.pin_response(q2, None, now, rng)
     }
 
     /// Pins Q2, from a QR observation (`code_transcript` None) or a verified
     /// code run (the code transcript T), and sends the encrypted challenge.
-    pub(super) fn pin_response(&mut self, q2: Value, code_transcript: Option<&str>, now: u64) -> Result<Output> {
+    pub(super) fn pin_response(&mut self, q2: Value, code_transcript: Option<&str>, now: u64, rng: &mut dyn Rng) -> Result<Output> {
         self.require_role(Role::Creator)?;
         let manifest = self.manifest.clone().expect("creator manifest");
         let invitation_keys = self.bound_and_pinned_keys(&q2["sessionID"]);
@@ -516,14 +520,14 @@ impl FormationState {
         if signing.iter().any(|k| *k == q2["formationSigningKey"]) || recipients.iter().any(|k| *k == q2["recipientKey"]) {
             return Err(formation_error("Q2 reuses a key already pinned in this formation"));
         }
-        let challenge = encode_b64url(&random_bytes::<32>()?);
+        let challenge = encode_b64url(&random_bytes::<32>(rng));
         let q = match code_transcript {
             None => qr::pair_commitment(q1, &q2)?,
             Some(t) => super::code::pair_code_commitment(q1, &q2, t)?,
         };
         let payload = json!({"qrCommitment": q, "challenge": challenge, "manifest": manifest,
                              "invitation": slot.invitation.clone().expect("invitation")});
-        let (record, bytes) = me.emit("pair-challenge", payload, member, q2["recipientKey"].as_str().expect("checked"), q1_expires(q1), now)?;
+        let (record, bytes) = me.emit("pair-challenge", payload, member, q2["recipientKey"].as_str().expect("checked"), q1_expires(q1), now, rng)?;
         session.q2 = Some(q2);
         session.q = Some(q);
         session.challenge = Some(challenge);
@@ -615,25 +619,25 @@ pub struct NewInvitee<'a> {
 
 /// Invitee: admits a directly scanned Q1, generates fresh per-attempt keys and
 /// returns the state plus the Q2 text to show back to the creator.
-pub fn scan_invitation(n: NewInvitee) -> Result<(FormationState, String)> {
+pub fn scan_invitation(n: NewInvitee, rng: &mut dyn Rng) -> Result<(FormationState, String)> {
     let (kind, q1) = qr::decode(n.q1_text)?;
     if kind != QrKind::Init {
         return Err(invalid("expected a pair-qr-init"));
     }
-    let (state, q2) = enter_invitation(n, q1, None)?;
+    let (state, q2) = enter_invitation(n, q1, None, rng)?;
     Ok((state, qr::encode(&q2)?))
 }
 
 /// Invitee: admits Q1, from a QR observation (`code_transcript` None) or a
 /// verified code run (the code transcript T), and returns the state and Q2.
-pub(super) fn enter_invitation(n: NewInvitee, q1: Value, code_transcript: Option<&str>) -> Result<(FormationState, Value)> {
+pub(super) fn enter_invitation(n: NewInvitee, q1: Value, code_transcript: Option<&str>, rng: &mut dyn Rng) -> Result<(FormationState, Value)> {
     if n.now >= q1_expires(&q1) {
         return Err(not_permitted("pairing QR expired"));
     }
     check_authorization_key(&n.authorization_key)?;
     admit_ed25519_public(n.mls_signature_key)?;
-    let signer = FormationSigner::generate()?;
-    let recipient_secret = random_bytes::<32>()?;
+    let signer = FormationSigner::generate(rng)?;
+    let recipient_secret = random_bytes::<32>(rng);
     let mut state = FormationState {
         role: Role::Invitee,
         formation_id: q1["formationID"].as_str().expect("checked").into(),
@@ -709,7 +713,7 @@ impl FormationState {
 
     /// Invitee: explicit human consent after a verified step 3. Signs and
     /// sends the acceptance (step 4).
-    pub fn consent(&mut self, now: u64) -> Result<Output> {
+    pub fn consent(&mut self, now: u64, rng: &mut dyn Rng) -> Result<Output> {
         self.require_role(Role::Invitee)?;
         let s = self.session()?.clone();
         if s.steps.len() != 3 || s.acceptance.is_some() {
@@ -732,6 +736,7 @@ impl FormationState {
             s.q1["recipientKey"].as_str().expect("checked"),
             q1_expires(&s.q1),
             now,
+            rng,
         )?;
         let session = self.invitee.as_mut().expect("session");
         session.acceptance = Some(acceptance);
@@ -775,6 +780,7 @@ impl FormationState {
 /// Decrypts and authenticates one envelope for this attempt, applies the
 /// replay rules of §5.3.1 and, for a new input, the phase transition.
 /// Returns the output and, for a newly admitted input, the replay fact.
+#[allow(clippy::too_many_arguments)]
 pub fn receive(
     state: &mut FormationState,
     bytes: &[u8],
@@ -783,6 +789,7 @@ pub fn receive(
     semantic_seen: &dyn Fn(&str) -> Result<bool>,
     admitted: u64,
     engine: &mut dyn Engine,
+    rng: &mut dyn Rng,
 ) -> Result<(Output, Option<InputFact>)> {
     let secret = state.recipient_secret()?;
     let record = envelope::open(bytes, &state.scope(), &Recipient { member_id: &state.member_id, private_key: &secret })?;
@@ -830,7 +837,7 @@ pub fn receive(
     }
 
     let Some((q1, started_at)) = pairing else {
-        let step = state.on_finalization(&record, now, engine)?;
+        let step = state.on_finalization(&record, now, engine, rng)?;
         let (disposition, outbound) = match step {
             Step::Out(out) => (Disposition::Accepted, out),
             Step::Same => (Disposition::Duplicate, vec![]),
@@ -857,9 +864,9 @@ pub fn receive(
     }
 
     let outbound = match (state.role, kind.as_str()) {
-        (Role::Creator, "pair-response") => state.creator_on_response(&record, now)?,
-        (Role::Creator, "acceptance") => state.creator_on_acceptance(&record, now)?,
-        (Role::Invitee, "pair-challenge") => state.invitee_on_challenge(&record, now)?,
+        (Role::Creator, "pair-response") => state.creator_on_response(&record, now, rng)?,
+        (Role::Creator, "acceptance") => state.creator_on_acceptance(&record, now, rng)?,
+        (Role::Invitee, "pair-challenge") => state.invitee_on_challenge(&record, now, rng)?,
         (Role::Invitee, "pair-confirm") => state.invitee_on_confirm(&record)?,
         (Role::Invitee, "attestation") => state.invitee_on_attestation(&record)?,
         _ => return Err(not_permitted(format!("transfer kind {kind} not expected now"))),
@@ -911,7 +918,7 @@ impl FormationState {
     }
 
     /// Step 2 → step 3: verify challenge link and echo, send the confirmation.
-    fn creator_on_response(&mut self, record: &Value, now: u64) -> Result<Vec<Vec<u8>>> {
+    fn creator_on_response(&mut self, record: &Value, now: u64, rng: &mut dyn Rng) -> Result<Vec<Vec<u8>>> {
         let body = &record["body"];
         let me = self.clone();
         let slot = self.creator_session_of(body["signerMemberID"].as_str().expect("checked"))?;
@@ -927,7 +934,7 @@ impl FormationState {
         }
         let q2 = s.q2.clone().expect("pinned");
         let payload = json!({"qrCommitment": s.q, "responseCommitment": commit(TRANSFER, record)?, "echo": p["challenge"]});
-        let (confirm, bytes) = me.emit("pair-confirm", payload, q2["memberID"].as_str().expect("checked"), q2["recipientKey"].as_str().expect("checked"), q1_expires(&s.q1), now)?;
+        let (confirm, bytes) = me.emit("pair-confirm", payload, q2["memberID"].as_str().expect("checked"), q2["recipientKey"].as_str().expect("checked"), q1_expires(&s.q1), now, rng)?;
         s.steps.push(record.clone());
         s.steps.push(confirm);
         s.outbound = vec![String::from_utf8(bytes.clone()).expect("JSON")];
@@ -936,7 +943,7 @@ impl FormationState {
 
     /// Step 4 → step 5: verify the acceptance against Q2, the transcript and
     /// all uniqueness rules, bind the slot atomically and send the attestation.
-    fn creator_on_acceptance(&mut self, record: &Value, now: u64) -> Result<Vec<Vec<u8>>> {
+    fn creator_on_acceptance(&mut self, record: &Value, now: u64, rng: &mut dyn Rng) -> Result<Vec<Vec<u8>>> {
         let body = &record["body"];
         let signer = body["signerMemberID"].as_str().expect("checked").to_string();
         let me = self.clone();
@@ -989,7 +996,7 @@ impl FormationState {
         check_distinct_keys(&signing.iter().collect::<Vec<_>>())?;
 
         let attest = me.signer()?.sign_record(me.attest_body(&slot.slot_id, &signer, accept, now)?)?;
-        let (_, bytes) = me.emit("attestation", attest.clone(), &signer, q2["recipientKey"].as_str().expect("checked"), cutoff, now)?;
+        let (_, bytes) = me.emit("attestation", attest.clone(), &signer, q2["recipientKey"].as_str().expect("checked"), cutoff, now, rng)?;
         let slot = &mut self.slots[slot_index];
         slot.binding = Some(json!({"invitation": invitation, "acceptance": accept, "attestation": attest}));
         let s = slot.session.as_mut().expect("session");
@@ -999,7 +1006,7 @@ impl FormationState {
 
     /// Step 1 → step 2: admit M and the signed invitation for the own slot,
     /// then answer with an encrypted fresh challenge.
-    fn invitee_on_challenge(&mut self, record: &Value, now: u64) -> Result<Vec<Vec<u8>>> {
+    fn invitee_on_challenge(&mut self, record: &Value, now: u64, rng: &mut dyn Rng) -> Result<Vec<Vec<u8>>> {
         let s = self.session()?.clone();
         if !s.steps.is_empty() {
             return Err(not_permitted("pair-challenge not expected now"));
@@ -1044,11 +1051,11 @@ impl FormationState {
         if !invitation_ok {
             return Err(formation_error("invitation or its times not admitted"));
         }
-        let challenge = encode_b64url(&random_bytes::<32>()?);
+        let challenge = encode_b64url(&random_bytes::<32>(rng));
         self.manifest = Some(m.clone());
         self.intended = Some(q1["intendedManifestCommitment"].as_str().expect("checked").into());
         let payload = json!({"qrCommitment": s.q, "challengeCommitment": commit(TRANSFER, record)?, "echo": p["challenge"], "challenge": challenge});
-        let (response, bytes) = self.emit("pair-response", payload, q1["creatorMemberID"].as_str().expect("checked"), q1["recipientKey"].as_str().expect("checked"), q1_expires(q1), now)?;
+        let (response, bytes) = self.emit("pair-response", payload, q1["creatorMemberID"].as_str().expect("checked"), q1["recipientKey"].as_str().expect("checked"), q1_expires(q1), now, rng)?;
         let session = self.invitee.as_mut().expect("session");
         session.invitation = Some(inv.clone());
         session.challenge = Some(challenge);

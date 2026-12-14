@@ -17,6 +17,7 @@ use super::jcs::{canonical, parse_exact};
 use super::keys::{admit_x25519_public, random_bytes, verify_record, x25519_public};
 use super::{decode_b64url_range, invalid, Closed, PROFILE};
 use crate::engine::{EngineError, Result};
+use crate::rng::Rng;
 use super::util::{decode_b64url, encode_b64url};
 
 pub const FORMAT: &str = "circlepost-oob-v1";
@@ -110,8 +111,8 @@ pub fn hpke_info(scope: &Scope, recipient_member_id: &str, recipient_key_digest:
 }
 
 /// A fresh 16-octet envelope identifier.
-pub fn new_envelope_id() -> Result<String> {
-    Ok(encode_b64url(&random_bytes::<16>()?))
+pub fn new_envelope_id(rng: &mut dyn Rng) -> String {
+    encode_b64url(&random_bytes::<16>(rng))
 }
 
 /// Checks the closed transfer record shape: `{body, signature}` with the
