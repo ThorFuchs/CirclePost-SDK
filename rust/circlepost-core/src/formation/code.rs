@@ -2,10 +2,10 @@
 //! CPace inputs, the derivations from the CPace ISK, the carrier messages and
 //! the code-mode qrCommitment (SDK-D18 §3, CirclePost erratum CP-E03).
 //!
-//! The PAKE itself (CPace-Ristretto255-SHA512, PC-6) sits behind [`Pake`].
-//! No implementation is admitted yet: the library has to pass the draft's
-//! ristretto255 test vectors first. Everything defined by CirclePost starts at
-//! the ISK and is checked here byte-exact against `CP-PC-001-vectors.json`.
+//! The PAKE itself (CPace-Ristretto255-SHA512, PC-6) is in [`super::cpace`];
+//! the runs of both roles are in [`super::code_session`]. Everything defined
+//! by CirclePost starts at the ISK and is checked byte-exact against
+//! `CP-PC-001-vectors.json`.
 
 use hkdf::Hkdf;
 use hmac::{Hmac, Mac};
@@ -193,20 +193,6 @@ pub fn transcript(nameplate: &str, code_session_id: &str, ya: &str, yb: &str) ->
 /// The code-mode qrCommitment Q (PC-14).
 pub fn pair_code_commitment(q1: &Value, q2: &Value, t: &str) -> Result<String> {
     commit(PAIR_CODE, &json!({"q1": q1, "q2": q2, "codeTranscript": t}))
-}
-
-/// The balanced PAKE of PC-6, one side of one run. An implementation wraps
-/// an admitted CPace-Ristretto255-SHA512 library.
-pub trait Pake {
-    /// Initiator: our share `ya` (sent in C2).
-    fn initiator_start(&mut self, password: &[u8], ci: &[u8], sid: &[u8; 16], rng: &mut dyn Rng) -> Result<[u8; SHARE_BYTES]>;
-    /// Initiator: the ISK from the invitee's share `yb`. Fails for a share
-    /// that is not canonical or is the identity (CP-E03).
-    fn initiator_finish(&mut self, yb: &[u8; SHARE_BYTES]) -> Result<Zeroizing<Vec<u8>>>;
-    /// Invitee: our share `yb` (sent in C1).
-    fn invitee_start(&mut self, password: &[u8], ci: &[u8], sid: &[u8; 16], rng: &mut dyn Rng) -> Result<[u8; SHARE_BYTES]>;
-    /// Invitee: the ISK from the initiator's share `ya`.
-    fn invitee_finish(&mut self, ya: &[u8; SHARE_BYTES]) -> Result<Zeroizing<Vec<u8>>>;
 }
 
 /// The four carrier messages (§4). Unknown or missing fields are rejected.
