@@ -15,6 +15,7 @@ use hpke_rs::rustcrypto::HpkeRustCrypto;
 use hpke_rs::{Hpke, HpkePrivateKey, Mode};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use circlepost_core::rng::OsRng;
 
 const F02A: &str = include_str!("fixtures/formation/CIR-F02A-vectors.json");
 const F02B: &str = include_str!("fixtures/formation/CIR-F02B-vectors.json");
@@ -632,7 +633,7 @@ fn production_seal_roundtrips_with_fresh_randomness() {
     let ka = signer("formation-sign", 0);
     let skb = seed("recipient", 1);
     let mut body = p.records[2]["body"].clone();
-    body["envelopeID"] = json!(envelope::new_envelope_id().unwrap());
+    body["envelopeID"] = json!(envelope::new_envelope_id(&mut OsRng));
     let record = ka.sign_record(body).unwrap();
     let pkb = x25519_public(&skb);
     let first = envelope::seal(&record, &pkb, &p.scope).unwrap();

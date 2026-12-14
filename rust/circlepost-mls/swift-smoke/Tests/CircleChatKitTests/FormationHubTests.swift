@@ -68,4 +68,79 @@ final class FormationHubTests: XCTestCase {
         let value6 = try await mesh.devices[1].formingIDs()
         XCTAssertEqual(value6, [])
     }
+
+    /// CP-PC-001 over the mesh (SDK-D20): the creator shows a code, the
+    /// invitee types it before the announce arrives, the four code messages
+    /// run over the same carrier as the envelopes, both screens show the same
+    /// sas, and the code-bound Circle reaches readiness.
+    func testTwoDevicesFormByCodeOverTheMesh() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let mesh = try await ChatMesh(count: 2, directory: dir)
+        let (creator, invitee) = (mesh.devices[0], mesh.devices[1])
+        let created = try await creator.createCircle(ownLabel: "Anna", otherLabels: ["Ben"], deliveryOrigin: "https://provider.circle.test")
+        let slots = try await creator.status(created.formationID).slots
+        let slot = try XCTUnwrap(slots.first { !$0.own })
+        let offer = try await creator.hub.offerCode(formationID: created.formationID, slotID: slot.slotId)
+        XCTAssertEqual(Rendezvous.tag(nameplate: offer.nameplate), Rendezvous.tag(nameplate: String(offer.code.prefix(3))))
+
+        let startedAtOnce = try await invitee.enterCode(offer.code.lowercased())
+        XCTAssertFalse(startedAtOnce, "the announce is still on the carrier")
+        try await mesh.pump()
+
+        let events = mesh.codeEvents
+        XCTAssertEqual(events.count, 4, "\(events)")
+        guard case .started = events[0].event, events[0].device == 1,
+              case .answered(slot.slotId) = events[1].event, events[1].device == 0,
+              case let .joined(formationID, inviteeSAS) = events[2].event, events[2].device == 1,
+              case let .verified(slot.slotId, creatorSAS) = events[3].event, events[3].device == 0
+        else { return XCTFail("\(events)") }
+        XCTAssertEqual(inviteeSAS, creatorSAS)
+        XCTAssertEqual(creatorSAS.count, 4)
+        XCTAssertEqual(formationID, created.formationID)
+
+        let record = try await invitee.codeJoined(formationID)
+        XCTAssertFalse(record.creator)
+        try await creator.hub.confirmCode(slotID: slot.slotId)
+        try await mesh.pump()
+        let waiting = try await invitee.status(formationID).stage
+        XCTAssertEqual(waiting, .awaitingConsent)
+        try await invitee.hub.consent(formationID: formationID)
+        try await mesh.pump()
+        let bound = try await creator.status(created.formationID).stage
+        XCTAssertEqual(bound, .allBound)
+        try await creator.hub.finalize(formationID: created.formationID)
+        try await mesh.pump()
+        for device in mesh.devices {
+            let stage = try await device.status(created.formationID).stage
+            XCTAssertEqual(stage, .readinessComplete)
+        }
+    }
+
+    func testAWrongCodeIsSeenByTheInviteeAndNothingIsStored() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let mesh = try await ChatMesh(count: 2, directory: dir)
+        let (creator, invitee) = (mesh.devices[0], mesh.devices[1])
+        let created = try await creator.createCircle(ownLabel: "Anna", otherLabels: ["Ben"], deliveryOrigin: "https://provider.circle.test")
+        let slots = try await creator.status(created.formationID).slots
+        let slot = try XCTUnwrap(slots.first { !$0.own })
+        let offer = try await creator.hub.offerCode(formationID: created.formationID, slotID: slot.slotId)
+        try await mesh.pump()
+        let last: Character = offer.code.hasSuffix("0") ? "1" : "0"
+        let started = try await invitee.enterCode(String(offer.code.dropLast()) + String(last))
+        XCTAssertTrue(started, "the announce was already remembered")
+        try await mesh.pump()
+        guard case .wrongCode(nil, nil) = mesh.codeEvents.last?.event else { return XCTFail("\(mesh.codeEvents)") }
+        let records = try await invitee.records()
+        XCTAssertEqual(records, [])
+        await XCTAssertThrowsErrorAsync(try await creator.hub.confirmCode(slotID: slot.slotId))
+    }
+}
+
+private func XCTAssertThrowsErrorAsync<T>(_ expression: @autoclosure () async throws -> T, file: StaticString = #filePath, line: UInt = #line) async {
+    do {
+        _ = try await expression()
+        XCTFail("no error", file: file, line: line)
+    } catch {}
 }

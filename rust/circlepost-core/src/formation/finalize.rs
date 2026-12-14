@@ -19,6 +19,7 @@ use super::pairing::{FormationState, Role};
 use super::records::{check_human_window, verify_signed, FINALIZATION_WINDOW, HUMAN_WINDOW};
 use super::{decode_b64url_range, invalid, Closed, MAX_TIME, PROFILE};
 use crate::engine::{EngineError, Result};
+use crate::rng::Rng;
 use super::util::{decode_b64url, encode_b64url};
 use crate::engine::{FormationResult, RosterEntry};
 
@@ -248,7 +249,7 @@ impl FormationState {
 
     /// Creator: fixes the one FStart at F = now and sends B and the signed
     /// start to every bound member (§3.2).
-    pub fn finalize(&mut self, now: u64) -> Result<Vec<Vec<u8>>> {
+    pub fn finalize(&mut self, now: u64, rng: &mut dyn Rng) -> Result<Vec<Vec<u8>>> {
         if self.role != Role::Creator {
             return Err(not_permitted("only the creator starts finalization"));
         }
@@ -286,7 +287,7 @@ impl FormationState {
         let mut out = vec![];
         for x in members.iter().filter(|x| x.member_id != self.member_id) {
             let payload = json!({"boundRoster": bound, "start": start});
-            out.push(self.emit("finalization-start", payload, &x.member_id, &x.recipient_key, e, now)?.1);
+            out.push(self.emit("finalization-start", payload, &x.member_id, &x.recipient_key, e, now, rng)?.1);
         }
         self.remember(&out);
         Ok(out)
@@ -313,7 +314,7 @@ impl FormationState {
     }
 
     /// Dispatch of an authenticated finalization transfer.
-    pub fn on_finalization(&mut self, record: &Value, now: u64, engine: &mut dyn Engine) -> Result<Step> {
+    pub fn on_finalization(&mut self, record: &Value, now: u64, engine: &mut dyn Engine, rng: &mut dyn Rng) -> Result<Step> {
         let body = &record["body"];
         let kind = body["kind"].as_str().unwrap_or_default();
         let issued = t(record, "issuedAt");
@@ -324,7 +325,7 @@ impl FormationState {
             return self.on_abort(record, now);
         }
         if kind == "finalization-start" {
-            return self.on_start(record, now, engine);
+            return self.on_start(record, now, engine, rng);
         }
         let fin = self.fin()?;
         let (f, e) = (fin.f(), fin.e());
@@ -332,8 +333,8 @@ impl FormationState {
             return Err(not_permitted("finalization transfer outside F..E"));
         }
         match (self.role, kind) {
-            (Role::Creator, "keypackage-offer") => self.on_offer(record, now, engine),
-            (Role::Invitee, "initial-group") => self.on_initial_group(record, now, engine),
+            (Role::Creator, "keypackage-offer") => self.on_offer(record, now, engine, rng),
+            (Role::Invitee, "initial-group") => self.on_initial_group(record, now, engine, rng),
             (_, "readiness") => self.on_readiness(record, engine),
             _ => Err(not_permitted(format!("transfer kind {kind} not expected now"))),
         }
@@ -341,7 +342,7 @@ impl FormationState {
 
     /// Noncreator: admits B and FStart, then creates its one KeyPackage and
     /// signed offer (revision 1) and sends them to the creator.
-    fn on_start(&mut self, record: &Value, now: u64, engine: &mut dyn Engine) -> Result<Step> {
+    fn on_start(&mut self, record: &Value, now: u64, engine: &mut dyn Engine, rng: &mut dyn Rng) -> Result<Step> {
         if self.role != Role::Invitee || self.finalization.is_some() {
             return Err(not_permitted("finalization-start not expected now"));
         }
@@ -414,6 +415,7 @@ impl FormationState {
             m["initiatorRecipientKey"].as_str().unwrap_or_default(),
             e,
             now,
+            rng,
         )?;
         self.remember(std::slice::from_ref(&bytes));
         Ok(Step::Out(vec![bytes]))
@@ -442,7 +444,7 @@ impl FormationState {
 
     /// Creator: one revision-1 offer per noncreator. The last one locks the
     /// selection and creates the one initial group in the same transaction.
-    fn on_offer(&mut self, record: &Value, now: u64, engine: &mut dyn Engine) -> Result<Step> {
+    fn on_offer(&mut self, record: &Value, now: u64, engine: &mut dyn Engine, rng: &mut dyn Rng) -> Result<Step> {
         let fin = self.fin()?.clone();
         if fin.transcript.is_some() {
             return Err(not_permitted("selection already locked"));
@@ -466,10 +468,10 @@ impl FormationState {
         if fin.offers.len() + 1 < all.len() {
             return Ok(Step::Out(vec![]));
         }
-        self.create_initial_group(&all, now, engine).map(Step::Out)
+        self.create_initial_group(&all, now, engine, rng).map(Step::Out)
     }
 
-    fn create_initial_group(&mut self, all: &[Member], now: u64, engine: &mut dyn Engine) -> Result<Vec<Vec<u8>>> {
+    fn create_initial_group(&mut self, all: &[Member], now: u64, engine: &mut dyn Engine, rng: &mut dyn Rng) -> Result<Vec<Vec<u8>>> {
         let fin = self.fin()?.clone();
         // Exact ordered selection: ASCII MemberID order, no creator entry.
         let selected: Vec<(&String, &(Value, String))> = fin.offers.iter().collect();
@@ -492,8 +494,8 @@ impl FormationState {
         });
         let mut out = vec![];
         for x in all.iter().filter(|x| x.member_id != self.member_id) {
-            out.push(self.emit("initial-group", payload.clone(), &x.member_id, &x.recipient_key, fin.e(), now)?.1);
-            out.push(self.emit("readiness", ready.clone(), &x.member_id, &x.recipient_key, fin.e(), now)?.1);
+            out.push(self.emit("initial-group", payload.clone(), &x.member_id, &x.recipient_key, fin.e(), now, rng)?.1);
+            out.push(self.emit("readiness", ready.clone(), &x.member_id, &x.recipient_key, fin.e(), now, rng)?.1);
         }
         let own = self.member_id.clone();
         let f = self.finalization.as_mut().expect("started");
@@ -554,7 +556,7 @@ impl FormationState {
     /// Noncreator: verifies the selection (own exact offer included), joins
     /// through the Welcome, derives T/C/R locally and compares the claims,
     /// then signs and sends its own readiness to every other member.
-    fn on_initial_group(&mut self, record: &Value, now: u64, engine: &mut dyn Engine) -> Result<Step> {
+    fn on_initial_group(&mut self, record: &Value, now: u64, engine: &mut dyn Engine, rng: &mut dyn Rng) -> Result<Step> {
         let fin = self.fin()?.clone();
         if fin.transcript.is_some() {
             return Err(not_permitted("initial group already integrated"));
@@ -598,7 +600,7 @@ impl FormationState {
         let ready = self.own_ready(&r, &transcript, now, engine)?;
         let mut out = vec![];
         for x in all.iter().filter(|x| x.member_id != self.member_id) {
-            out.push(self.emit("readiness", ready.clone(), &x.member_id, &x.recipient_key, fin.e(), now)?.1);
+            out.push(self.emit("readiness", ready.clone(), &x.member_id, &x.recipient_key, fin.e(), now, rng)?.1);
         }
         let own = self.member_id.clone();
         let f = self.finalization.as_mut().expect("started");

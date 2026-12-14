@@ -179,6 +179,49 @@ class CircleMlsSmokeTest {
         return created to attestation
     }
 
+    /**
+     * CP-PC-001 code pairing across the FFI (SDK-D20): the four carrier
+     * messages are opaque bytes, routed by [codeMessageInfo]; both sides
+     * show the same sas, and the CP-FP-001 exchange continues as after a scan.
+     */
+    @Test
+    fun codePairingAcrossFfi() {
+        val t = 1_796_040_000uL
+        CircleMls.openInMemory().use { a ->
+            CircleMls.openInMemory().use { b ->
+                val created = a.formationCreate(ORIGIN, "Anna", listOf("Eva"), creatorKey, t)
+                val slot = created.slots.first { !it.own }
+                a.formationOfferCode(created.formationId, slot.slotId, t).use { offer ->
+                    val code = offer.code()
+                    val announce = offer.announce()
+                    val info = codeMessageInfo(announce)
+                    assertEquals(CodeMessageKind.ANNOUNCE, info.kind)
+                    assertEquals(codeNameplate(code.lowercase()), info.nameplate)
+                    FormationCodeEntry(code, announce).use { entry ->
+                        val c1 = entry.c1()
+                        assertEquals(CodeMessageKind.ONE, codeMessageInfo(c1).kind)
+                        val c2 = requireNotNull(offer.onC1(c1, t + 1uL))
+                        assertEquals(CodeMessageKind.TWO, codeMessageInfo(c2).kind)
+                        val joined = b.formationCodeJoin(entry, c2, inviteeKey, t + 2uL) as CodeJoin.Joined
+                        assertEquals(FormationStage.AWAITING_CHALLENGE, joined.status.stage)
+                        val check = a.formationCodeCheck(offer, joined.c3, t + 3uL) as CodeCheck.Verified
+                        assertEquals(joined.sas, check.sas)
+                        assertEquals(4, check.sas.length)
+                        val challenge = a.formationConfirmCode(offer, t + 4uL)
+                        val response = b.formationReceive(challenge.outbound.first(), t + 5uL)
+                        val confirm = a.formationReceive(response.outbound.first(), t + 6uL)
+                        assertEquals(FormationStage.AWAITING_CONSENT, b.formationReceive(confirm.outbound.first(), t + 7uL).status.stage)
+                        val acceptance = b.formationConsent(joined.status.formationId, t + 8uL)
+                        val attestation = a.formationReceive(acceptance.outbound.first(), t + 9uL)
+                        assertEquals(FormationStage.ALL_BOUND, attestation.status.stage)
+                        assertEquals(FormationStage.BOUND, b.formationReceive(attestation.outbound.first(), t + 10uL).status.stage)
+                    }
+                }
+                assertThrows<CircleMlsException.InvalidInput> { codeMessageInfo("{}".encodeToByteArray()) }
+            }
+        }
+    }
+
     /** CP-FP-001 direct pairing across the FFI: QR texts and opaque envelopes only. */
     @Test
     fun asynchronousPairingAcrossFfi() {

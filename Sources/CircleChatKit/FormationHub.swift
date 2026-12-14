@@ -9,6 +9,11 @@
 // its prerequisites (`(deferred)` from the core) is held here, bounded, and
 // offered again after the next accepted one; the sender can also re-present
 // it (`retransmit`).
+//
+// Direct code pairing (CP-PC-001, SDK-D20) uses the same carrier. Its four
+// messages (announce, C1, C2, C3) are opaque bytes as well; the hub tells
+// them from envelopes with `codeMessageInfo` and keeps the code runs, which
+// are not durable: a run lost with the process consumes its code (PC-4).
 import CircleMLS
 import CircleSDK
 import Foundation
@@ -26,6 +31,36 @@ public enum EnvelopeDisposition: Equatable, Sendable {
     case deferred
     /// The core refused it (invalid, expired, unauthorized or terminal).
     case rejected(String)
+    /// A code-pairing message for a code run on this device.
+    case code(CodeEvent)
+}
+
+/// What a code-pairing message did on this device (CP-PC-001, SDK-D20).
+public enum CodeEvent: Equatable, Sendable {
+    /// Invitee: the typed code was waiting for this announce; C1 went out.
+    case started(nameplate: String)
+    /// Creator: the first C1 for a code was answered with C2.
+    case answered(slotID: String)
+    /// Invitee: right code; C3 went out. Show `sas` before consent (PC-15)
+    /// and store the key under `formationID`.
+    case joined(formationID: String, sas: String)
+    /// Creator: the invitee proved the code. Show `sas` and let the person
+    /// compare it with the other screen: `confirmCode` or `rejectCode`.
+    case verified(slotID: String, sas: String)
+    /// Wrong code. The creator side counts the slot's failed runs; after
+    /// three, no code is offered until `continueCodePairing` (PC-5).
+    case wrongCode(slotID: String?, failures: UInt32?)
+}
+
+/// A code the creator shows to one person.
+public struct CodeOffer: Equatable, Sendable {
+    /// `NNN-PPPP-PPPP`. Show it only on this device's screen.
+    public let code: String
+    public let slotID: String
+    /// The code expires with its Q1 (PC-5).
+    public let expiresAt: UInt64
+    /// For `Rendezvous.tag(nameplate:)`.
+    public let nameplate: String
 }
 
 public actor FormationHub {
@@ -36,6 +71,17 @@ public actor FormationHub {
     private let clock: @Sendable () -> UInt64
     private var outbound: @Sendable ([Data]) -> Void = { _ in }
     private var deferred: [Data] = []
+    /// Most announces remembered for a code not typed yet.
+    public static let maxAnnounces = 16
+
+    /// Creator: live code offers by codeSessionID.
+    private var offers: [String: FormationCodeOffer] = [:]
+    /// Invitee: the typed code waiting for its announce.
+    private var typed: (code: String, nameplate: String, key: CircleMLS.AuthorizationKey)?
+    /// Invitee: running code entries by codeSessionID.
+    private var entries: [String: (entry: FormationCodeEntry, key: CircleMLS.AuthorizationKey)] = [:]
+    /// Invitee: the latest announce per nameplate, oldest first.
+    private var announces: [(nameplate: String, message: Data)] = []
 
     public init(engine: CircleMls, clock: @escaping @Sendable () -> UInt64 = { UInt64(Date().timeIntervalSince1970) }) {
         self.engine = engine
@@ -85,7 +131,73 @@ public actor FormationHub {
         return out.status
     }
 
+    /// A new code for one open slot (CP-PC-001). The announce goes out on
+    /// the carrier; show `code` to the person who joins. A new code for the
+    /// same slot replaces the previous one.
+    public func offerCode(formationID: String, slotID: String) throws -> CodeOffer {
+        let offer = try engine.formationOfferCode(formationId: formationID, slotId: slotID, now: clock())
+        let announce = try offer.announce()
+        let info = try codeMessageInfo(message: announce)
+        offers = offers.filter { (try? $0.value.slotId()) != slotID }
+        offers[info.codeSessionId] = offer
+        emit([announce])
+        return CodeOffer(code: try offer.code(), slotID: slotID, expiresAt: try offer.expiresAt(), nameplate: info.nameplate ?? "")
+    }
+
+    /// Both screens show the same sas: the encrypted challenge goes out, and
+    /// pairing continues as after `scanResponse`.
+    @discardableResult
+    public func confirmCode(slotID: String) throws -> FormationStatus {
+        let (sid, offer) = try verifiedOffer(slotID: slotID)
+        offers[sid] = nil
+        let out = try engine.formationConfirmCode(offer: offer, now: clock())
+        emit(out.outbound)
+        return out.status
+    }
+
+    /// The sas differs: the run counts as failed. Returns the slot's failed runs.
+    @discardableResult
+    public func rejectCode(slotID: String) throws -> UInt32 {
+        let (sid, offer) = try verifiedOffer(slotID: slotID)
+        offers[sid] = nil
+        return try engine.formationRejectCode(offer: offer)
+    }
+
+    /// The person explicitly continues code pairing after three failed runs.
+    @discardableResult
+    public func continueCodePairing(formationID: String, slotID: String) throws -> FormationStatus {
+        try engine.formationContinueCodePairing(formationId: formationID, slotId: slotID)
+    }
+
+    private func verifiedOffer(slotID: String) throws -> (String, FormationCodeOffer) {
+        guard let match = offers.first(where: { (try? $0.value.slotId()) == slotID }) else {
+            throw CircleMlsError.NotPermitted(message: "no code run for this slot")
+        }
+        return (match.key, match.value)
+    }
+
     // MARK: Invitee
+
+    /// The person typed a code. Starts at once if its announce has arrived,
+    /// otherwise when it arrives (`.code(.started)`). Returns whether C1 went out.
+    /// The caller stores `key` under the FormationID of `.code(.joined)`.
+    @discardableResult
+    public func enterCode(_ code: String, key: CircleSDK.AuthorizationKey) throws -> Bool {
+        let nameplate = try codeNameplate(code: code)
+        typed = (code, nameplate, Self.public(key))
+        guard let announce = announces.last(where: { $0.nameplate == nameplate }) else { return false }
+        try start(announce.message)
+        return true
+    }
+
+    private func start(_ announce: Data) throws {
+        guard let pending = typed else { return }
+        typed = nil
+        let entry = try FormationCodeEntry(code: pending.code, announce: announce)
+        let info = try codeMessageInfo(message: announce)
+        entries[info.codeSessionId] = (entry, pending.key)
+        emit([try entry.c1()])
+    }
 
     /// The invitee scanned Q1; show `responseQr` to the creator's device.
     /// The caller stores `key` under `status.formationId` before anything else.
@@ -134,11 +246,16 @@ public actor FormationHub {
                 emit(envelopes)
             }
         }
+        // Live codes are announced again; an invitee's C1 is sent again unchanged.
+        let now = clock()
+        emit(offers.values.filter { ((try? $0.expiresAt()) ?? 0) > now }.compactMap { try? $0.announce() })
+        emit(entries.values.compactMap { try? $0.entry.c1() })
     }
 
-    /// Hands one envelope from the carrier to the core.
+    /// Hands one envelope or code message from the carrier to the core.
     @discardableResult
     public func receive(_ envelope: Data) -> EnvelopeDisposition {
+        if let info = try? codeMessageInfo(message: envelope) { return code(envelope, info) }
         let disposition = admit(envelope)
         if disposition == .accepted { retryDeferred() }
         return disposition
@@ -163,6 +280,50 @@ public actor FormationHub {
                 deferred.append(envelope)
             }
             return .deferred
+        } catch {
+            return .rejected(String(describing: error))
+        }
+    }
+
+    /// One code message. A message for no run on this device is
+    /// `.notForThisDevice`, so a mesh forwards it like an envelope.
+    private func code(_ message: Data, _ info: CodeMessageInfo) -> EnvelopeDisposition {
+        let sid = info.codeSessionId
+        do {
+            switch info.kind {
+            case .announce:
+                let nameplate = info.nameplate ?? ""
+                announces.removeAll { $0.nameplate == nameplate }
+                if announces.count == Self.maxAnnounces { announces.removeFirst() }
+                announces.append((nameplate, message))
+                guard typed?.nameplate == nameplate else { return .notForThisDevice }
+                try start(message)
+                return .code(.started(nameplate: nameplate))
+            case .one:
+                guard let offer = offers[sid] else { return .notForThisDevice }
+                guard let c2 = try offer.onC1(c1: message, now: clock()) else { return .duplicate }
+                emit([c2])
+                return .code(.answered(slotID: try offer.slotId()))
+            case .two:
+                guard let run = entries.removeValue(forKey: sid) else { return .notForThisDevice }
+                switch try engine.formationCodeJoin(entry: run.entry, c2: message, authorizationKey: run.key, now: clock()) {
+                case let .joined(c3, sas, status):
+                    emit([c3])
+                    return .code(.joined(formationID: status.formationId, sas: sas))
+                case .wrongCode:
+                    return .code(.wrongCode(slotID: nil, failures: nil))
+                }
+            case .three:
+                guard let offer = offers[sid] else { return .notForThisDevice }
+                let slotID = try offer.slotId()
+                switch try engine.formationCodeCheck(offer: offer, c3: message, now: clock()) {
+                case let .verified(sas):
+                    return .code(.verified(slotID: slotID, sas: sas))
+                case let .wrongCode(failures):
+                    offers[sid] = nil
+                    return .code(.wrongCode(slotID: slotID, failures: failures))
+                }
+            }
         } catch {
             return .rejected(String(describing: error))
         }
