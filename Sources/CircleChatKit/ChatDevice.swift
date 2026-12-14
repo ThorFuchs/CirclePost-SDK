@@ -39,6 +39,8 @@ public actor ChatDevice {
     private let makeClient: @Sendable (String) throws -> CirclePostClient
     private let clock: @Sendable () -> UInt64
     private var chats: [String: CircleChat] = [:]
+    /// The key for a typed code, until its run reports `.code(.joined)`.
+    private var codeKey: CircleSDK.AuthorizationKey?
 
     /// Opens the engine in `directory/engine` and uses `store` for the app's
     /// records and messages; without one, the JSON ChatArchive in
@@ -89,6 +91,29 @@ public actor ChatDevice {
                                   createdAt: clock())
         try await store.save(record)
         return (record, scan.responseQr)
+    }
+
+    /// The invitee typed a code (CP-PC-001). The run continues on the carrier;
+    /// once the hub reports `.code(.joined)`, call `codeJoined`.
+    @discardableResult
+    public func enterCode(_ code: String) async throws -> Bool {
+        let key = CircleSDK.AuthorizationKey.generate()
+        codeKey = key
+        return try await hub.enterCode(code, key: key)
+    }
+
+    /// After `.code(.joined)`: stores the key and the record, as after a scan.
+    @discardableResult
+    public func codeJoined(_ formationID: String) async throws -> CircleRecord {
+        guard let key = codeKey else { throw ChatDeviceError.unknownFormation(formationID) }
+        codeKey = nil
+        try keys.save(key, formationID: try FormationID(formationID), slot: .active)
+        let status = try await hub.status(formationID: formationID)
+        let record = CircleRecord(formationID: formationID, circleID: status.circleId, memberID: status.memberId,
+                                  creator: false, deliveryOrigin: status.deliveryOrigin ?? "", labels: Self.labels(status),
+                                  createdAt: clock())
+        try await store.save(record)
+        return record
     }
 
     /// The core's status, with the record's labels, origin and stop refreshed.

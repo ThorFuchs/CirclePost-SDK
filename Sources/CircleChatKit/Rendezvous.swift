@@ -13,9 +13,21 @@ public enum Rendezvous {
 
     /// The tag of one formation attempt.
     public static func tag(formationID: String) -> String {
-        var input = Data("circle-chat/rendezvous/1".utf8)
+        tag(domain: "circle-chat/rendezvous/1", formationID)
+    }
+
+    /// The tag of a code (CP-PC-001): before the code run the invitee knows
+    /// no FormationID, only the code's nameplate, so both devices announce
+    /// this tag while the code is live. The nameplate is public anyway (it
+    /// travels in the announce); the password part never goes into a tag.
+    public static func tag(nameplate: String) -> String {
+        tag(domain: "circle-chat/rendezvous/code/1", nameplate)
+    }
+
+    private static func tag(domain: String, _ value: String) -> String {
+        var input = Data(domain.utf8)
         input.append(0)
-        input.append(Data(formationID.utf8))
+        input.append(Data(value.utf8))
         let digest = Data(SHA256.hash(data: input))
         let text = digest.base64EncodedString()
             .replacingOccurrences(of: "+", with: "-")
