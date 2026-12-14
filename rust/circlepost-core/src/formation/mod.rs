@@ -8,6 +8,7 @@
 //! decide no admission on their own: authorization, phase, time and
 //! lifecycle belong to the state machine in `pairing` (SDK-D02).
 
+pub mod code;
 pub mod commitment;
 pub mod util;
 pub mod envelope;
