@@ -7,8 +7,8 @@ import Foundation
 // Depending on the consumer's build setup, the low-level FFI code
 // might be in a separate module, or it might be compiled inline into
 // this module. This is a bit of light hackery to work with both.
-#if canImport(circlepost_mlsFFI)
-import circlepost_mlsFFI
+#if canImport(circlepost_ffiFFI)
+import circlepost_ffiFFI
 #endif
 
 fileprivate extension RustBuffer {
@@ -2345,79 +2345,6 @@ public func FfiConverterTypeCircleStatus_lift(_ buf: RustBuffer) throws -> Circl
 
 
 /**
- * Routing facts of one checked carrier message.
- */
-public struct CodeMessageInfo: Equatable, Hashable {
-    public var kind: CodeMessageKind
-    /**
-     * The 3-character nameplate (A and C1 only).
-     */
-    public var nameplate: String?
-    /**
-     * The codeSessionID of the run.
-     */
-    public var codeSessionId: String
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(kind: CodeMessageKind, 
-        /**
-         * The 3-character nameplate (A and C1 only).
-         */nameplate: String?, 
-        /**
-         * The codeSessionID of the run.
-         */codeSessionId: String) {
-        self.kind = kind
-        self.nameplate = nameplate
-        self.codeSessionId = codeSessionId
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension CodeMessageInfo: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeCodeMessageInfo: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CodeMessageInfo {
-        return
-            try CodeMessageInfo(
-                kind: FfiConverterTypeCodeMessageKind.read(from: &buf), 
-                nameplate: FfiConverterOptionString.read(from: &buf), 
-                codeSessionId: FfiConverterString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: CodeMessageInfo, into buf: inout [UInt8]) {
-        FfiConverterTypeCodeMessageKind.write(value.kind, into: &buf)
-        FfiConverterOptionString.write(value.nameplate, into: &buf)
-        FfiConverterString.write(value.codeSessionId, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeCodeMessageInfo_lift(_ buf: RustBuffer) throws -> CodeMessageInfo {
-    return try FfiConverterTypeCodeMessageInfo.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-@Sendable public func FfiConverterTypeCodeMessageInfo_lower(_ value: CodeMessageInfo) -> RustBuffer {
-    return FfiConverterTypeCodeMessageInfo.lower(value)
-}
-
-
-/**
  * What the app needs to activate the formed Circle at the CirclePost provider
  * (available after G03).
  */
@@ -3958,101 +3885,6 @@ public func FfiConverterTypeCodeJoin_lift(_ buf: RustBuffer) throws -> CodeJoin 
 #endif
 @Sendable public func FfiConverterTypeCodeJoin_lower(_ value: CodeJoin) -> RustBuffer {
     return FfiConverterTypeCodeJoin.lower(value)
-}
-
-
-
-/**
- * The four CP-PC-001 carrier messages.
- */
-
-public enum CodeMessageKind: Equatable, Hashable {
-    
-    /**
-     * A: initiator → broadcast (`pair-code-announce`).
-     */
-    case announce
-    /**
-     * C1: invitee → initiator (`pair-code-1`).
-     */
-    case one
-    /**
-     * C2: initiator → invitee (`pair-code-2`).
-     */
-    case two
-    /**
-     * C3: invitee → initiator (`pair-code-3`).
-     */
-    case three
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension CodeMessageKind: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeCodeMessageKind: FfiConverterRustBuffer {
-    typealias SwiftType = CodeMessageKind
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CodeMessageKind {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .announce
-        
-        case 2: return .one
-        
-        case 3: return .two
-        
-        case 4: return .three
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: CodeMessageKind, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case .announce:
-            writeInt(&buf, Int32(1))
-        
-        
-        case .one:
-            writeInt(&buf, Int32(2))
-        
-        
-        case .two:
-            writeInt(&buf, Int32(3))
-        
-        
-        case .three:
-            writeInt(&buf, Int32(4))
-        
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeCodeMessageKind_lift(_ buf: RustBuffer) throws -> CodeMessageKind {
-    return try FfiConverterTypeCodeMessageKind.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-@Sendable public func FfiConverterTypeCodeMessageKind_lower(_ value: CodeMessageKind) -> RustBuffer {
-    return FfiConverterTypeCodeMessageKind.lower(value)
 }
 
 
@@ -5605,30 +5437,6 @@ public func admissionVerifyToken(publicKeySpki: Data, originAuthority: String, t
 }
 }
 /**
- * What a carrier message is, or an error if it is not a well-formed
- * CP-PC-001 message (for example a circlepost-oob-v1 envelope).
- */
-public func codeMessageInfo(message: Data)throws  -> CodeMessageInfo  {
-    return try  FfiConverterTypeCodeMessageInfo_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
-        uniffiCallStatus in
-    uniffi_circlepost_mls_fn_func_code_message_info(
-        FfiConverterData.lower(message),uniffiCallStatus
-    )
-})
-}
-/**
- * The nameplate of a typed code (case-insensitive input), to find the
- * matching announce. Fails if the text is not a well-formed code.
- */
-public func codeNameplate(code: String)throws  -> String  {
-    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
-        uniffiCallStatus in
-    uniffi_circlepost_mls_fn_func_code_nameplate(
-        FfiConverterString.lower(code),uniffiCallStatus
-    )
-})
-}
-/**
  * [`CIRCLEPOST_EDITION`] for the bindings, so platform code can check that its own
  * discovery constant equals the core's.
  */
@@ -5680,12 +5488,6 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circlepost_mls_checksum_func_admission_verify_token() != 24624) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_circlepost_mls_checksum_func_code_message_info() != 25503) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_circlepost_mls_checksum_func_code_nameplate() != 12396) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circlepost_mls_checksum_func_circlepost_edition() != 22106) {

@@ -1,5 +1,5 @@
 // swift-tools-version:6.0
-// Linux smoke test of the generated circlepost-mls Swift bindings. It links the
+// Linux smoke test of the generated circlepost-ffi Swift bindings (both namespaces). It links the
 // static library built by `cargo build` (see README.md); it is not the
 // distribution package, which is the XCFramework from build-xcframework.sh.
 // CircleSDK and CircleFormation are the package's own sources (symlinked), so
@@ -16,12 +16,12 @@ let package = Package(
         .package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", from: "1.5.1"),
     ],
     targets: [
-        .systemLibrary(name: "circlepost_mlsFFI", path: "Sources/circlepost_mlsFFI"),
+        .systemLibrary(name: "circlepost_ffiFFI", path: "Sources/circlepost_ffiFFI"),
         .target(
             name: "CircleMLS",
-            dependencies: ["circlepost_mlsFFI"],
+            dependencies: ["circlepost_ffiFFI"],
             path: "Sources/CircleMLS",
-            linkerSettings: [.linkedLibrary("circlepost_mls")]
+            linkerSettings: [.linkedLibrary("circlepost_ffi")]
         ),
         .target(name: "CircleSDK", dependencies: [.product(name: "Crypto", package: "swift-crypto")]),
         .target(name: "CircleFormation", dependencies: ["CircleSDK", "CircleMLS"]),

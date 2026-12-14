@@ -5,6 +5,7 @@
 
 mod common;
 
+use circlepost_mls::formation::code::Message;
 use circlepost_mls::*;
 use common::*;
 
@@ -15,15 +16,14 @@ fn pair_by_code(creator: &CircleMls, fid: &str, slot: &str, invitee: usize, now:
     let code = offer.code().unwrap();
     let announce = offer.announce().unwrap();
 
-    // The carrier routes by the message facts, not by parsing JSON.
-    let info = code_message_info(announce.clone()).unwrap();
-    assert_eq!(info.kind, CodeMessageKind::Announce);
-    assert_eq!(info.nameplate.as_deref(), Some(code_nameplate(code.to_lowercase()).unwrap().as_str()));
+    // The announce names the code's nameplate (carrier routing: circlepost-ffi).
+    let Message::Announce { nameplate, .. } = Message::decode(&announce).unwrap() else { panic!("announce") };
+    assert_eq!(nameplate, code[..3]);
 
     let device = CircleMls::open_in_memory().unwrap();
     let entry = FormationCodeEntry::new(code.clone(), announce).unwrap();
     let c1 = entry.c1().unwrap();
-    assert_eq!(code_message_info(c1.clone()).unwrap().kind, CodeMessageKind::One);
+    assert!(matches!(Message::decode(&c1).unwrap(), Message::One { .. }));
     let c2 = offer.on_c1(c1, now + 1).unwrap().expect("first C1 gets C2");
     let CodeJoin::Joined { c3, sas: invitee_sas, status } = device.formation_code_join(entry, c2, auth(invitee), now + 2).unwrap() else {
         panic!("right code must verify")
@@ -123,20 +123,12 @@ fn a_rejected_sas_retires_the_session() {
     assert!(st.slots.iter().all(|s| s.own || s.state != SlotState::Bound));
 }
 
-#[test]
-fn envelopes_and_garbage_are_not_code_messages() {
-    assert!(code_message_info(b"{}".to_vec()).is_err());
-    assert!(code_message_info(b"not json".to_vec()).is_err());
-    assert!(code_nameplate("not a code".into()).is_err());
-}
-
 /// A well-formed C3 for the announced session with a wrong tag.
 fn forged_c3(announce: &[u8]) -> Vec<u8> {
-    use circlepost_mls::formation::code::Message;
-    let info = code_message_info(announce.to_vec()).unwrap();
+    let Message::Announce { code_session_id, .. } = Message::decode(announce).unwrap() else { panic!("announce") };
     let q2 = serde_json::from_str::<serde_json::Value>(include_str!("../../circlepost-core/tests/fixtures/formation/CP-PC-001-vectors.json"))
         .ok()
         .and_then(|v| v["inputs"]["qr2Text"].as_str().map(str::to_string))
         .expect("vector Q2");
-    Message::Three { code_session_id: info.code_session_id, q2, tag_v: profile::encode_b64url(&[7u8; 32]) }.encode().unwrap()
+    Message::Three { code_session_id, q2, tag_v: profile::encode_b64url(&[7u8; 32]) }.encode().unwrap()
 }

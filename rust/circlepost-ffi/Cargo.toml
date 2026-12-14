@@ -1,0 +1,22 @@
+[package]
+name = "circlepost-ffi"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "The one UniFFI library of the CirclePost SDK for Swift and Kotlin (SDK-D16 item 2, SDK-D21)"
+
+# The only static and shared library the platforms link. It carries the
+# circlepost-mls surface (namespace circlepost_mls) and its own surface over
+# circlepost-core (namespace circlepost_ffi).
+[lib]
+crate-type = ["lib", "staticlib", "cdylib"]
+
+[dependencies]
+circlepost-core = { path = "../circlepost-core" }
+circlepost-mls = { path = "../circlepost-mls" }
+uniffi = { version = "=0.33.0", features = ["cli"] }
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "uniffi-bindgen.rs"

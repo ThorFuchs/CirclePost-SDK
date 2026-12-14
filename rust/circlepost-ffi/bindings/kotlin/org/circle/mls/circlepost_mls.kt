@@ -450,7 +450,7 @@ private fun findLibraryName(componentName: String): String {
     if (libOverride != null) {
         return libOverride
     }
-    return "circlepost_mls"
+    return "circlepost_ffi"
 }
 
 // Define FFI callback types
@@ -751,10 +751,6 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_circlepost_mls_checksum_func_admission_verify_token(
     ): Int
-    external fun uniffi_circlepost_mls_checksum_func_code_message_info(
-    ): Int
-    external fun uniffi_circlepost_mls_checksum_func_code_nameplate(
-    ): Int
     external fun uniffi_circlepost_mls_checksum_func_circlepost_edition(
     ): Int
     external fun uniffi_circlepost_mls_checksum_method_circlemls_acknowledge_events(
@@ -1012,10 +1008,6 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_circlepost_mls_fn_func_admission_verify_token(`publicKeySpki`: RustBuffer.ByValue,`originAuthority`: RustBuffer.ByValue,`token`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_circlepost_mls_fn_func_code_message_info(`message`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
-    ): RustBuffer.ByValue
-    external fun uniffi_circlepost_mls_fn_func_code_nameplate(`code`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
-    ): RustBuffer.ByValue
     external fun uniffi_circlepost_mls_fn_func_circlepost_edition(uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_circlepost_mls_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
@@ -1162,12 +1154,6 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circlepost_mls_checksum_func_admission_verify_token() and 0xFFFF) != 24624) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_circlepost_mls_checksum_func_code_message_info() and 0xFFFF) != 25503) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_circlepost_mls_checksum_func_code_nameplate() and 0xFFFF) != 12396) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circlepost_mls_checksum_func_circlepost_edition() and 0xFFFF) != 22106) {
@@ -3970,58 +3956,6 @@ public object FfiConverterTypeCircleStatus: FfiConverterRustBuffer<CircleStatus>
 
 
 /**
- * Routing facts of one checked carrier message.
- */
-data class CodeMessageInfo (
-    var `kind`: CodeMessageKind
-    , 
-    /**
-     * The 3-character nameplate (A and C1 only).
-     */
-    var `nameplate`: kotlin.String?
-    , 
-    /**
-     * The codeSessionID of the run.
-     */
-    var `codeSessionId`: kotlin.String
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeCodeMessageInfo: FfiConverterRustBuffer<CodeMessageInfo> {
-    override fun read(buf: ByteBuffer): CodeMessageInfo {
-        return CodeMessageInfo(
-            FfiConverterTypeCodeMessageKind.read(buf),
-            FfiConverterOptionalString.read(buf),
-            FfiConverterString.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: CodeMessageInfo) = (
-            FfiConverterTypeCodeMessageKind.allocationSize(value.`kind`) +
-            FfiConverterOptionalString.allocationSize(value.`nameplate`) +
-            FfiConverterString.allocationSize(value.`codeSessionId`)
-    )
-
-    override fun write(value: CodeMessageInfo, buf: ByteBuffer) {
-            FfiConverterTypeCodeMessageKind.write(value.`kind`, buf)
-            FfiConverterOptionalString.write(value.`nameplate`, buf)
-            FfiConverterString.write(value.`codeSessionId`, buf)
-    }
-}
-
-
-
-/**
  * What the app needs to activate the formed Circle at the CirclePost provider
  * (available after G03).
  */
@@ -5223,57 +5157,6 @@ public object FfiConverterTypeCodeJoin : FfiConverterRustBuffer<CodeJoin>{
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
-    }
-}
-
-
-
-
-
-/**
- * The four CP-PC-001 carrier messages.
- */
-
-enum class CodeMessageKind {
-    
-    /**
-     * A: initiator → broadcast (`pair-code-announce`).
-     */
-    ANNOUNCE,
-    /**
-     * C1: invitee → initiator (`pair-code-1`).
-     */
-    ONE,
-    /**
-     * C2: initiator → invitee (`pair-code-2`).
-     */
-    TWO,
-    /**
-     * C3: invitee → initiator (`pair-code-3`).
-     */
-    THREE;
-
-    
-
-
-    companion object
-}
-
-
-/**
- * @suppress
- */
-public object FfiConverterTypeCodeMessageKind: FfiConverterRustBuffer<CodeMessageKind> {
-    override fun read(buf: ByteBuffer) = try {
-        CodeMessageKind.values()[buf.getInt() - 1]
-    } catch (e: IndexOutOfBoundsException) {
-        throw RuntimeException("invalid enum value, something is very wrong!!", e)
-    }
-
-    override fun allocationSize(value: CodeMessageKind) = 4UL
-
-    override fun write(value: CodeMessageKind, buf: ByteBuffer) {
-        buf.putInt(value.ordinal + 1)
     }
 }
 
@@ -6606,38 +6489,6 @@ public object FfiConverterSequenceTypeRosterEntry: FfiConverterRustBuffer<List<R
         FfiConverterByteArray.lower(`token`),_status)
 }
     
-    
-
-        /**
-         * What a carrier message is, or an error if it is not a well-formed
-         * CP-PC-001 message (for example a circlepost-oob-v1 envelope).
-         */
-    @Throws(CircleMlsException::class) fun `codeMessageInfo`(`message`: kotlin.ByteArray): CodeMessageInfo {
-            return FfiConverterTypeCodeMessageInfo.lift(
-    uniffiRustCallWithError(CircleMlsException) { _status ->
-    UniffiLib.uniffi_circlepost_mls_fn_func_code_message_info(
-    
-        
-        FfiConverterByteArray.lower(`message`),_status)
-}
-    )
-    }
-    
-
-        /**
-         * The nameplate of a typed code (case-insensitive input), to find the
-         * matching announce. Fails if the text is not a well-formed code.
-         */
-    @Throws(CircleMlsException::class) fun `codeNameplate`(`code`: kotlin.String): kotlin.String {
-            return FfiConverterString.lift(
-    uniffiRustCallWithError(CircleMlsException) { _status ->
-    UniffiLib.uniffi_circlepost_mls_fn_func_code_nameplate(
-    
-        
-        FfiConverterString.lower(`code`),_status)
-}
-    )
-    }
     
 
         /**
