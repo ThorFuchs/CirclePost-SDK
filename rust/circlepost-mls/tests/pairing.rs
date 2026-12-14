@@ -15,6 +15,7 @@ use circlepost_mls::profile::{decode_b64url, encode_b64url};
 use circlepost_mls::*;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use circlepost_core::rng::OsRng;
 
 const ORIGIN: &str = "https://delivery.example";
 const T0: u64 = 1_796_040_000;
@@ -262,7 +263,7 @@ impl Peer {
         let key = decode_b64url(to_key, 32).unwrap();
         let body = json!({"type": "transfer", "formationProfile": PROFILE,
             "formationID": self.scope.formation_id, "signerMemberID": self.member_id, "recipientMemberID": to,
-            "recipientKeyDigest": envelope::recipient_key_digest(&key).unwrap(), "envelopeID": envelope::new_envelope_id().unwrap(),
+            "recipientKeyDigest": envelope::recipient_key_digest(&key).unwrap(), "envelopeID": envelope::new_envelope_id(&mut OsRng),
             "intendedManifestCommitment": self.intended, "issuedAt": issued, "expiresAt": expires, "kind": kind, "payload": payload});
         let record = self.signer.sign_record(body).unwrap();
         let env = envelope::seal(&record, &key, &self.scope).unwrap();

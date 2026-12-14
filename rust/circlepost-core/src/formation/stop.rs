@@ -20,6 +20,7 @@ use super::delivery::Observation;
 use super::records::{FINALIZATION_WINDOW, HUMAN_WINDOW};
 use super::{invalid, Closed};
 use crate::engine::{EngineError, Result};
+use crate::rng::Rng;
 use super::util::decode_b64url;
 
 fn not_permitted(reason: impl Into<String>) -> EngineError {
@@ -86,7 +87,7 @@ impl FormationState {
     /// one advisory per bound counterpart for the contexts fixed so far. With
     /// `provider`, also asks for the provider formation-abort (needs F0 and R,
     /// before E).
-    pub fn abort(&mut self, reason: &str, provider: bool, now: u64) -> Result<Vec<Vec<u8>>> {
+    pub fn abort(&mut self, reason: &str, provider: bool, now: u64, rng: &mut dyn Rng) -> Result<Vec<Vec<u8>>> {
         if self.finalization.as_ref().is_some_and(|f| f.activated) {
             return Err(not_permitted("the Circle is locally active: use ordinary Leave"));
         }
@@ -122,7 +123,7 @@ impl FormationState {
         let mut out = vec![];
         for (member, key) in self.stop_recipients() {
             let payload = json!({"finalizationCommitment": f0, "rosterCommitment": r});
-            out.push(self.emit("abort", payload, &member, &key, expires, now)?.1);
+            out.push(self.emit("abort", payload, &member, &key, expires, now, rng)?.1);
         }
         self.abort_outbound = out.iter().map(|b| String::from_utf8(b.clone()).expect("JSON")).collect();
         self.abort_expires = expires;

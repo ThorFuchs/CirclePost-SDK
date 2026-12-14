@@ -21,6 +21,7 @@ use sha2::{Digest, Sha256};
 
 use crate::error::{CircleMlsError, Result};
 use crate::formation::jcs;
+use circlepost_core::rng::OsRng;
 
 type Brsa = BlindRsaSha384PSSDeterministic;
 type IssuerKey = PublicKey<
@@ -151,7 +152,7 @@ pub fn admission_blind(
     let digest = challenge_digest(&origin_authority)?;
     let mut out = Vec::with_capacity(count as usize);
     for _ in 0..count {
-        let nonce = crate::formation::keys::random_bytes::<32>()?;
+        let nonce = crate::formation::keys::random_bytes::<32>(&mut OsRng);
         let input = token_input(&nonce, &digest, &key_id);
         let blinding = key
             .blind(&mut DefaultRng, &input)
