@@ -14,12 +14,15 @@ pub mod client;
 pub mod contract;
 pub mod effect;
 pub mod encoding;
+pub mod engine;
+pub mod formation;
 pub mod http;
 pub mod json;
 pub mod model;
 pub mod operation;
 pub mod response;
 pub mod rng;
+pub mod session;
 pub mod signing;
 
 pub use client::{CirclePostClient, Credential, PreparedCall, Reply};

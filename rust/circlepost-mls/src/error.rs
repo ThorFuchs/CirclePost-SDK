@@ -37,3 +37,31 @@ impl From<rusqlite::Error> for CircleMlsError {
 pub(crate) fn engine<E: std::fmt::Debug>(e: E) -> CircleMlsError {
     CircleMlsError::Engine(format!("{e:?}"))
 }
+
+impl From<circlepost_core::engine::EngineError> for CircleMlsError {
+    fn from(e: circlepost_core::engine::EngineError) -> Self {
+        use circlepost_core::engine::EngineError as E;
+        match e {
+            E::InvalidInput(s) => CircleMlsError::InvalidInput(s),
+            E::NotPermitted(s) => CircleMlsError::NotPermitted(s),
+            E::Formation(s) => CircleMlsError::Formation(s),
+            E::UnknownCircle => CircleMlsError::UnknownCircle,
+            E::Engine(s) => CircleMlsError::Engine(s),
+            E::Storage(s) => CircleMlsError::Storage(s),
+        }
+    }
+}
+
+impl From<CircleMlsError> for circlepost_core::engine::EngineError {
+    fn from(e: CircleMlsError) -> Self {
+        use circlepost_core::engine::EngineError as E;
+        match e {
+            CircleMlsError::InvalidInput(s) => E::InvalidInput(s),
+            CircleMlsError::NotPermitted(s) => E::NotPermitted(s),
+            CircleMlsError::Formation(s) => E::Formation(s),
+            CircleMlsError::UnknownCircle => E::UnknownCircle,
+            CircleMlsError::Engine(s) => E::Engine(s),
+            CircleMlsError::Storage(s) => E::Storage(s),
+        }
+    }
+}

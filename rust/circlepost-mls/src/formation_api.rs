@@ -12,14 +12,15 @@ use serde_json::{json, Value};
 use crate::circle::{insert_forming, new_mls_identity};
 use crate::error::{CircleMlsError, Result};
 use crate::formation::finalize::{members, Engine};
-use crate::formation::provider::{self, Observation, Op};
+use crate::formation::delivery::{self as provider, Observation, Op};
 use crate::formation::stop::Discard;
 use crate::formation::pairing::{self, Disposition, FormationState, NewCreator, NewInvitee, Output, Role};
 use crate::formation::records::HUMAN_WINDOW;
 use crate::formation::keys::random_bytes;
 use crate::profile::{check_origin, encode_b64url};
 use crate::store;
-use crate::types::{FormationResult, RosterEntry};
+use crate::types::RosterEntry;
+use circlepost_core::engine::{FormationResult as CoreFormationResult, Result as CoreResult, RosterEntry as CoreRosterEntry};
 use crate::CircleMls;
 
 /// Engine operations on the attempt's membership (keyed by FormationID, the
@@ -30,20 +31,22 @@ struct TxEngine<'a> {
 }
 
 impl Engine for TxEngine<'_> {
-    fn key_package(&mut self, not_before: u64, not_after: u64) -> Result<Vec<u8>> {
-        CircleMls::create_key_package_tx(self.tx, &self.formation_id, not_before, not_after)
+    fn key_package(&mut self, not_before: u64, not_after: u64) -> CoreResult<Vec<u8>> {
+        Ok(CircleMls::create_key_package_tx(self.tx, &self.formation_id, not_before, not_after)?)
     }
-    fn check_key_package(&mut self, key_package: &[u8], member_id: &str, signature_key: &[u8], max_not_after: u64) -> Result<()> {
-        CircleMls::check_key_package_tx(self.tx, &self.formation_id, key_package, member_id, signature_key, max_not_after)
+    fn check_key_package(&mut self, key_package: &[u8], member_id: &str, signature_key: &[u8], max_not_after: u64) -> CoreResult<()> {
+        Ok(CircleMls::check_key_package_tx(self.tx, &self.formation_id, key_package, member_id, signature_key, max_not_after)?)
     }
-    fn create_group(&mut self, roster: Vec<RosterEntry>, key_packages: Vec<Vec<u8>>, max_not_after: u64) -> Result<FormationResult> {
-        CircleMls::create_group_tx(self.tx, &self.formation_id, roster, key_packages, Some(max_not_after))
+    fn create_group(&mut self, roster: Vec<CoreRosterEntry>, key_packages: Vec<Vec<u8>>, max_not_after: u64) -> CoreResult<CoreFormationResult> {
+        let roster = roster.into_iter().map(RosterEntry::from).collect();
+        Ok(CircleMls::create_group_tx(self.tx, &self.formation_id, roster, key_packages, Some(max_not_after))?.into())
     }
-    fn join_group(&mut self, roster: Vec<RosterEntry>, welcome: Vec<u8>) -> Result<FormationResult> {
-        CircleMls::join_group_tx(self.tx, &self.formation_id, roster, welcome)
+    fn join_group(&mut self, roster: Vec<CoreRosterEntry>, welcome: Vec<u8>) -> CoreResult<CoreFormationResult> {
+        let roster = roster.into_iter().map(RosterEntry::from).collect();
+        Ok(CircleMls::join_group_tx(self.tx, &self.formation_id, roster, welcome)?.into())
     }
-    fn exporter(&mut self, context: &[u8]) -> Result<Vec<u8>> {
-        CircleMls::readiness_exporter_tx(self.tx, &self.formation_id, context.to_vec())
+    fn exporter(&mut self, context: &[u8]) -> CoreResult<Vec<u8>> {
+        Ok(CircleMls::readiness_exporter_tx(self.tx, &self.formation_id, context.to_vec())?)
     }
 }
 
@@ -586,8 +589,8 @@ impl CircleMls {
                 &mut state,
                 &envelope,
                 now,
-                &|id| store::formation_input(tx, &formation_id, id),
-                &|key| store::formation_semantic_seen(tx, &formation_id, key),
+                &|id| Ok(store::formation_input(tx, &formation_id, id)?),
+                &|key| Ok(store::formation_semantic_seen(tx, &formation_id, key)?),
                 admitted,
                 &mut engine_ops,
             )?;

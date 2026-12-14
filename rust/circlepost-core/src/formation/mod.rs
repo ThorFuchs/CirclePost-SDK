@@ -8,14 +8,17 @@
 //! decide no admission on their own: authorization, phase, time and
 //! lifecycle belong to the state machine in `pairing` (SDK-D02).
 
+pub mod code;
 pub mod commitment;
+pub mod util;
 pub mod envelope;
-pub(crate) mod finalize;
+pub mod exchange;
+pub mod finalize;
 pub mod jcs;
 pub mod keys;
-pub(crate) mod pairing;
-pub(crate) mod provider;
-pub(crate) mod stop;
+pub mod pairing;
+pub mod delivery;
+pub mod stop;
 pub mod qr;
 pub mod records;
 
@@ -23,20 +26,20 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use serde_json::{Map, Value};
 
-use crate::error::{CircleMlsError, Result};
-use crate::profile::decode_b64url;
+use crate::engine::{EngineError, Result};
+use self::util::decode_b64url;
 
 /// The formation profile identifier.
 pub const PROFILE: &str = "circlepost-formation-async-v1";
 /// Largest admissible timestamp (9999-12-31T23:59:59Z).
 pub const MAX_TIME: u64 = 253_402_300_799;
 
-fn invalid(reason: impl Into<String>) -> CircleMlsError {
-    CircleMlsError::InvalidInput(reason.into())
+fn invalid(reason: impl Into<String>) -> EngineError {
+    EngineError::InvalidInput(reason.into())
 }
 
 /// Canonical unpadded base64url of any length within `min..=max` octets.
-pub(crate) fn decode_b64url_range(text: &str, min: usize, max: usize) -> Result<Vec<u8>> {
+pub fn decode_b64url_range(text: &str, min: usize, max: usize) -> Result<Vec<u8>> {
     if text.len() > max.div_ceil(3) * 4 {
         return Err(invalid("base64url value too long"));
     }
@@ -48,10 +51,10 @@ pub(crate) fn decode_b64url_range(text: &str, min: usize, max: usize) -> Result<
 }
 
 /// A closed JSON object: exactly the named fields, nothing else.
-pub(crate) struct Closed<'a>(&'a Map<String, Value>);
+pub struct Closed<'a>(&'a Map<String, Value>);
 
 impl<'a> Closed<'a> {
-    pub(crate) fn new(value: &'a Value, fields: &[&str]) -> Result<Self> {
+    pub fn new(value: &'a Value, fields: &[&str]) -> Result<Self> {
         let map = value.as_object().ok_or_else(|| invalid("expected object"))?;
         if map.len() != fields.len() || !fields.iter().all(|f| map.contains_key(*f)) {
             return Err(invalid("object fields are not the closed set"));
@@ -59,15 +62,15 @@ impl<'a> Closed<'a> {
         Ok(Self(map))
     }
 
-    pub(crate) fn get(&self, field: &str) -> &'a Value {
+    pub fn get(&self, field: &str) -> &'a Value {
         &self.0[field]
     }
 
-    pub(crate) fn str(&self, field: &str) -> Result<&'a str> {
+    pub fn str(&self, field: &str) -> Result<&'a str> {
         self.0[field].as_str().ok_or_else(|| invalid(format!("{field} is not a string")))
     }
 
-    pub(crate) fn constant(&self, field: &str, expected: &str) -> Result<()> {
+    pub fn constant(&self, field: &str, expected: &str) -> Result<()> {
         if self.str(field)? != expected {
             return Err(invalid(format!("unexpected {field}")));
         }
@@ -75,11 +78,11 @@ impl<'a> Closed<'a> {
     }
 
     /// A 16-octet identifier, 32-octet digest/key or 64-octet signature.
-    pub(crate) fn bytes(&self, field: &str, len: usize) -> Result<Vec<u8>> {
+    pub fn bytes(&self, field: &str, len: usize) -> Result<Vec<u8>> {
         decode_b64url(self.str(field)?, len)
     }
 
-    pub(crate) fn time(&self, field: &str) -> Result<u64> {
+    pub fn time(&self, field: &str) -> Result<u64> {
         self.0[field]
             .as_u64()
             .filter(|t| *t <= MAX_TIME)

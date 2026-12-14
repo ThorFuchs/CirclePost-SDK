@@ -10,11 +10,11 @@ use serde_json::{json, Value};
 use zeroize::Zeroizing;
 
 use super::commitment::signing_input;
-use crate::error::{CircleMlsError, Result};
-use crate::profile::{decode_b64url, encode_b64url};
+use crate::engine::{EngineError, Result};
+use super::util::{decode_b64url, encode_b64url};
 
-fn invalid(reason: &str) -> CircleMlsError {
-    CircleMlsError::InvalidInput(reason.to_string())
+fn invalid(reason: &str) -> EngineError {
+    EngineError::InvalidInput(reason.to_string())
 }
 
 /// Decodes a canonical compressed Edwards point and requires it to be a
@@ -89,7 +89,7 @@ pub fn x25519_public(private_key: &[u8; 32]) -> [u8; 32] {
 /// Fresh CSPRNG bytes.
 pub fn random_bytes<const N: usize>() -> Result<[u8; N]> {
     let mut out = [0u8; N];
-    getrandom::getrandom(&mut out).map_err(|_| CircleMlsError::Engine("no system randomness".into()))?;
+    getrandom::getrandom(&mut out).map_err(|_| EngineError::Engine("no system randomness".into()))?;
     Ok(out)
 }
 
@@ -138,5 +138,5 @@ pub fn verify_record(record: &Value, pinned_key: &[u8]) -> Result<()> {
     let signature = admit_signature(&decode_b64url(signature, 64)?)?;
     let key = admit_ed25519_public(pinned_key)?;
     key.verify_strict(&signing_input(body)?, &signature)
-        .map_err(|_| CircleMlsError::InvalidInput("formation signature does not verify".into()))
+        .map_err(|_| EngineError::InvalidInput("formation signature does not verify".into()))
 }

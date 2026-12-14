@@ -7,8 +7,8 @@ use serde_json::Value;
 
 use super::keys::{admit_ed25519_public, admit_x25519_public, verify_record};
 use super::{invalid, Closed, MAX_TIME, PROFILE};
-use crate::error::Result;
-use crate::profile::{check_origin, decode_b64url};
+use crate::engine::Result;
+use super::util::{check_origin, decode_b64url};
 
 /// H..HEnd: the client-only human formation window.
 pub const HUMAN_WINDOW: u64 = 604_800;

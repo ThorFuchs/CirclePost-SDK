@@ -16,14 +16,14 @@ use serde_json::{json, Value};
 
 use super::finalize::{members, Step};
 use super::pairing::{FormationState, Role};
-use super::provider::Observation;
+use super::delivery::Observation;
 use super::records::{FINALIZATION_WINDOW, HUMAN_WINDOW};
 use super::{invalid, Closed};
-use crate::error::{CircleMlsError, Result};
-use crate::profile::decode_b64url;
+use crate::engine::{EngineError, Result};
+use super::util::decode_b64url;
 
-fn not_permitted(reason: impl Into<String>) -> CircleMlsError {
-    CircleMlsError::NotPermitted(reason.into())
+fn not_permitted(reason: impl Into<String>) -> EngineError {
+    EngineError::NotPermitted(reason.into())
 }
 
 fn t(record: &Value, field: &str) -> u64 {
@@ -32,7 +32,7 @@ fn t(record: &Value, field: &str) -> u64 {
 
 /// What custody requires after an operation.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Discard {
+pub enum Discard {
     Nothing,
     /// Temporary formation keys and caches.
     Keys,
@@ -86,7 +86,7 @@ impl FormationState {
     /// one advisory per bound counterpart for the contexts fixed so far. With
     /// `provider`, also asks for the provider formation-abort (needs F0 and R,
     /// before E).
-    pub(crate) fn abort(&mut self, reason: &str, provider: bool, now: u64) -> Result<Vec<Vec<u8>>> {
+    pub fn abort(&mut self, reason: &str, provider: bool, now: u64) -> Result<Vec<Vec<u8>>> {
         if self.finalization.as_ref().is_some_and(|f| f.activated) {
             return Err(not_permitted("the Circle is locally active: use ordinary Leave"));
         }
@@ -130,9 +130,9 @@ impl FormationState {
     }
 
     /// The formation key of an authorized advisory signer, or an error.
-    pub(crate) fn abort_signer(&self, signer: &str) -> Result<String> {
+    pub fn abort_signer(&self, signer: &str) -> Result<String> {
         if !self.bound() || signer == self.member_id {
-            return Err(CircleMlsError::Formation("advisory stop not admissible without an admitted binding".into()));
+            return Err(EngineError::Formation("advisory stop not admissible without an admitted binding".into()));
         }
         if let Some(f) = &self.finalization {
             if let Some(m) = members(&f.bound_roster).into_iter().find(|m| m.member_id == signer) {
@@ -149,13 +149,13 @@ impl FormationState {
                 .map(|b| &b["acceptance"]["body"])
                 .find(|a| a["signerMemberID"] == signer)
                 .map(|a| a["formationSigningKey"].as_str().unwrap_or_default().into())
-                .ok_or_else(|| CircleMlsError::Formation("advisory stop from an unbound sender".into())),
-            Role::Invitee => Err(CircleMlsError::Formation("advisory stop from an unbound sender".into())),
+                .ok_or_else(|| EngineError::Formation("advisory stop from an unbound sender".into())),
+            Role::Invitee => Err(EngineError::Formation("advisory stop from an unbound sender".into())),
         }
     }
 
     /// A received, authenticated advisory stop (§5.2.1 table).
-    pub(crate) fn on_abort(&mut self, record: &Value, now: u64) -> Result<Step> {
+    pub fn on_abort(&mut self, record: &Value, now: u64) -> Result<Step> {
         if self.finalization.as_ref().is_some_and(|f| f.activated) {
             return Err(not_permitted("locally active: an advisory stop has no effect"));
         }
@@ -213,7 +213,7 @@ impl FormationState {
     }
 
     /// What custody requires now (§5.5).
-    pub(crate) fn custody(&self) -> Discard {
+    pub fn custody(&self) -> Discard {
         let fin = self.finalization.as_ref();
         let observation = fin.map(|f| f.provider.observation).unwrap_or_default();
         let wanted = if self.discarded
@@ -242,7 +242,7 @@ impl FormationState {
     /// Erases the temporary formation keys and cached formation transfers
     /// (the stop advisories already prepared stay deliverable until their
     /// expiry). Public records, commitments and terminal facts remain.
-    pub(crate) fn erase_keys(&mut self) {
+    pub fn erase_keys(&mut self) {
         self.signing_seed.clear();
         self.recipient_secret.clear();
         for slot in &mut self.slots {
@@ -263,7 +263,7 @@ impl FormationState {
 
     /// Explicit irreversible local discard of a stopped attempt: keys and
     /// MLS state go; reconciliation and Leave are no longer possible.
-    pub(crate) fn discard(&mut self) -> Result<()> {
+    pub fn discard(&mut self) -> Result<()> {
         if self.finalization.as_ref().is_some_and(|f| f.activated) {
             return Err(not_permitted("the Circle is locally active: use ordinary Leave"));
         }

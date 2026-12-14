@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use crate::error::{CircleMlsError, Result};
+use crate::engine::{EngineError, Result};
 
 pub const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 /// Local JSON record ceiling (§2.1).
@@ -12,8 +12,8 @@ pub const MAX_RECORD_BYTES: usize = 262_144;
 pub const MAX_DEPTH: usize = 16;
 pub const MAX_CONTAINER_ITEMS: usize = 128;
 
-fn invalid(reason: &str) -> CircleMlsError {
-    CircleMlsError::InvalidInput(format!("JCS: {reason}"))
+fn invalid(reason: &str) -> EngineError {
+    EngineError::InvalidInput(format!("JCS: {reason}"))
 }
 
 /// The canonical UTF-8 bytes of `value`.
