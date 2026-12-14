@@ -1,6 +1,6 @@
 # SDK-D21 — S16b: `circlepost-ffi`, Swift onto the FFI
 
-**Status:** §1 and §2 ACCEPTED — owner decisions 2026-12-14: continue with S16b ("Lass uns genauso weiterbauen") and cut it into three steps ("Drei Schritte (b-1, b-2, b-3)"); S16b-1 is implemented. §3 item 1 ACCEPTED — owner decision 2026-12-14 ("Swift-Callback (Schlüssel bleibt)"); §3.5 records the first part of S16b-2 as implemented. §3.6 and §4 are PROPOSED.
+**Status:** §1 and §2 ACCEPTED — owner decisions 2026-12-14: continue with S16b ("Lass uns genauso weiterbauen") and cut it into three steps ("Drei Schritte (b-1, b-2, b-3)"); S16b-1 is implemented. §3 item 1 ACCEPTED — owner decision 2026-12-14 ("Swift-Callback (Schlüssel bleibt)"); §3.5 records the first part of S16b-2 as implemented. §3.6 ACCEPTED — owner decision 2026-12-14 ("hast mein Okay dafür, für den nächsten Schritt") and implemented as recorded there. §3.7 and §4 are PROPOSED.
 **Date:** 2026-12-14
 **Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 and CP-E04 (both in force). This record changes no wire format, no CirclePost document and no transcript.
 **Implements:** [SDK-D16](SDK-D16-rust-sdk-architecture.md) §10 step S16 after [SDK-D20](SDK-D20-s16a-code-pairing-ffi-formation-rng.md) (S16a).
@@ -58,15 +58,37 @@ Kept on purpose:
 - Swift: `CoreSessionDriver` (module `CircleCore`) sends each prepared request once over any `CirclePostTransport` (`URLSessionTransport` in apps) and feeds the raw answer back; `AuthorizationKeySigner` signs with the Swift `AuthorizationKey` (Keychain or in-memory store). `SignedRequest` got a public initializer for requests prepared by the core. `CircleSession` stays until §3.6.
 - Local parity: one scripted run (sends, paged Pull, outcome-unknown 503 with exact resend, self-update, Leave, drained Pull) gives the same outcomes and the same request table (method, path with `after`/`atHead`, Member) through `CoreSessionDriver` and through `CircleSession` against the in-process fake provider.
 
-### 3.6 S16b-2b (proposal)
+### 3.6 S16b-2b (implemented)
 
-1. Run the interop suite (`scripts/circle-s04-interop.sh`, SDK-D16 item 8) through both paths against both servers (`circlepost-server`, `circlepost-cloudflare`) and compare per-status and per-code request tables, key rotation included.
-2. If they match: retire Swift `CircleSession` and the request signing and checks in `CircleSDK` that only it uses; move `FormationDeliveryDriver` onto the same pattern.
-3. One Swift product `CirclePost` (module `CirclePost`) over `CirclePostFFI`, plus `CirclePostChat` and `CirclePostChatSQLite` (item 4).
+Proposed as: (1) run the interop suite through both paths against both servers and compare the request tables; (2) if they match, retire `CircleSession`'s own CirclePost logic and move `FormationDeliveryDriver` onto the same pattern; (3) one Swift product `CirclePost`. Implemented:
+
+1. **Interop parity.** Baseline on main (`81deb3f`, Swift `CircleSession`): `scripts/circle-s04-interop.sh` 10/10 against the Node harness of `circlepost-cloudflare` (`6381a5d`, 335 requests) and 10/10 against `circle-provider` of `circlepost-server` (`5daaec4`, 333 requests). Through the core: 10/10 against both, and the provider-side tables (count, status, method, route, problem code) are identical to the baseline for both servers. One of two runs against the Swift server observed one extra `401 POST /v1/formations/{id}/activation circlepost.authentication_failed` (334 requests); the formation path is unchanged by this step, and the second run matched the baseline exactly.
+2. **`CircleSession` runs in the core.** Its public API and error types stay; each command runs as a `CoreSessionDriver` command over the client's transport, signing with the Swift key. `SessionException.CirclePost` now carries the core's `CirclePostError` case by case (`CirclePostFailure`, with the whole `CoreProblem` and `Retry-After`), so Swift callers still see `CirclePostError.problem(Problem, retryAfterSeconds:)`. The Swift Append/Pull/Leave/rotation logic is gone; `CirclePostClient.transport` became public for the driver. `FormationDeliveryDriver` and `AdmissionWallet` still use the Swift client: they move in §3.7, because the formation delivery requests need their own FFI preparation surface.
+3. **Product.** `CirclePost` (target `CirclePost`) re-exports `CircleSDK`, `CircleCore`, `CircleFormation` and `CircleMLS`; `CirclePostChat` and `CirclePostChatSQLite` are the chat products. The products `CircleMLS`, `CircleFormation`, `CircleCore`, `CircleChatKit` and `CircleChatSQLite` are gone; `CircleSDK` stays for Linux and the pure-Swift client until §3.7. `demo/ios/project.yml` uses `CirclePost` and `CirclePostChat`.
+
+### 3.7 Retire the Swift CirclePost client (proposal)
+
+1. Formation delivery (provision, activation, abort) prepared, signed and checked in the core over the FFI, like the session; `FormationDeliveryDriver` and `AdmissionWallet` become transport-only.
+2. Delete the Swift CirclePost layer (`CircleSDK` client, signing, response contract) and its unit tests, which the core's tests cover; keep the key stores and `URLSessionTransport`.
+3. One module `CirclePost`. Two UniFFI names collide with Swift names in one module and are renamed then: `circlepost-mls` `AuthorizationKey` → `AuthorizationPublicKey` and `CircleStatus` → `EngineStatus` (Kotlin follows in S17).
 
 ## 4. S16b-3 (proposal)
 
 The iOS demo app (`demo/ios`) on `CirclePost` and `CirclePostFFI.xcframework`, with code pairing in its formation screens (show code, type code, compare the four-digit sas before consent). Built and tested on a Mac; the container has no Xcode.
+
+## Verification of S16b-2b (Linux container, 2026-12-14)
+
+| Check | Result |
+|---|---|
+| `cargo clippy --workspace --all-targets -- -D warnings` | clean |
+| `cargo test --workspace` | all pass |
+| `scripts/circlepost-ffi-bindings.sh --check` | bindings up to date |
+| `scripts/circlepost-ffi-swift-smoke.sh` (Swift 6.4.3) | all pass, `CircleSessionTests` now through the core; `CoreSessionDriverTests` checks both paths against the recorded Swift request table; new `CirclePostTests` (one import) |
+| `swift test` (root package, Linux) | pass |
+| interop, Node harness (`circlepost-cloudflare` `6381a5d`) | 10/10; table identical to the baseline (335 requests) |
+| interop, Swift server (`circlepost-server` `5daaec4`) | 10/10 twice; second run identical to the baseline (333), first run one extra activation 401 (see §3.6) |
+| Kotlin JVM tests | CI |
+| `scripts/build-xcframework.sh`, iOS | not run (needs macOS) |
 
 ## Verification of S16b-2a (Linux container, 2026-12-14)
 

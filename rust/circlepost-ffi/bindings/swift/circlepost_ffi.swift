@@ -1319,6 +1319,208 @@ public func FfiConverterTypeCoreHttpResponse_lift(_ buf: RustBuffer) throws -> C
 
 
 /**
+ * RFC 9457 problem details with the CirclePost extension members.
+ */
+public struct CoreProblem: Equatable, Hashable {
+    public var problemType: String
+    public var title: String
+    public var status: UInt16
+    public var code: String
+    public var detail: String?
+    public var requestId: String?
+    public var requestedCursor: UInt64?
+    public var retentionFloor: UInt64?
+    public var head: UInt64?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(problemType: String, title: String, status: UInt16, code: String, detail: String?, requestId: String?, requestedCursor: UInt64?, retentionFloor: UInt64?, head: UInt64?) {
+        self.problemType = problemType
+        self.title = title
+        self.status = status
+        self.code = code
+        self.detail = detail
+        self.requestId = requestId
+        self.requestedCursor = requestedCursor
+        self.retentionFloor = retentionFloor
+        self.head = head
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CoreProblem: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoreProblem: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoreProblem {
+        return
+            try CoreProblem(
+                problemType: FfiConverterString.read(from: &buf), 
+                title: FfiConverterString.read(from: &buf), 
+                status: FfiConverterUInt16.read(from: &buf), 
+                code: FfiConverterString.read(from: &buf), 
+                detail: FfiConverterOptionString.read(from: &buf), 
+                requestId: FfiConverterOptionString.read(from: &buf), 
+                requestedCursor: FfiConverterOptionUInt64.read(from: &buf), 
+                retentionFloor: FfiConverterOptionUInt64.read(from: &buf), 
+                head: FfiConverterOptionUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CoreProblem, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.problemType, into: &buf)
+        FfiConverterString.write(value.title, into: &buf)
+        FfiConverterUInt16.write(value.status, into: &buf)
+        FfiConverterString.write(value.code, into: &buf)
+        FfiConverterOptionString.write(value.detail, into: &buf)
+        FfiConverterOptionString.write(value.requestId, into: &buf)
+        FfiConverterOptionUInt64.write(value.requestedCursor, into: &buf)
+        FfiConverterOptionUInt64.write(value.retentionFloor, into: &buf)
+        FfiConverterOptionUInt64.write(value.head, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoreProblem_lift(_ buf: RustBuffer) throws -> CoreProblem {
+    return try FfiConverterTypeCoreProblem.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCoreProblem_lower(_ value: CoreProblem) -> RustBuffer {
+    return FfiConverterTypeCoreProblem.lower(value)
+}
+
+
+/**
+ * The core's `CirclePostError`, case by case.
+ */
+
+public enum CirclePostFailure: Equatable, Hashable {
+    
+    case problem(problem: CoreProblem, retryAfterSeconds: UInt64?
+    )
+    case untrustedResponse(reason: String
+    )
+    case transport(failure: CoreTransportFailure
+    )
+    case inconsistentResponse(reason: String
+    )
+    case invalidRequest(reason: String
+    )
+    case circleIdConflict(pinned: String, received: String
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension CirclePostFailure: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCirclePostFailure: FfiConverterRustBuffer {
+    typealias SwiftType = CirclePostFailure
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CirclePostFailure {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .problem(problem: try FfiConverterTypeCoreProblem.read(from: &buf), retryAfterSeconds: try FfiConverterOptionUInt64.read(from: &buf)
+        )
+        
+        case 2: return .untrustedResponse(reason: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 3: return .transport(failure: try FfiConverterTypeCoreTransportFailure.read(from: &buf)
+        )
+        
+        case 4: return .inconsistentResponse(reason: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 5: return .invalidRequest(reason: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 6: return .circleIdConflict(pinned: try FfiConverterString.read(from: &buf), received: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: CirclePostFailure, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .problem(problem,retryAfterSeconds):
+            writeInt(&buf, Int32(1))
+            FfiConverterTypeCoreProblem.write(problem, into: &buf)
+            FfiConverterOptionUInt64.write(retryAfterSeconds, into: &buf)
+            
+        
+        case let .untrustedResponse(reason):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case let .transport(failure):
+            writeInt(&buf, Int32(3))
+            FfiConverterTypeCoreTransportFailure.write(failure, into: &buf)
+            
+        
+        case let .inconsistentResponse(reason):
+            writeInt(&buf, Int32(4))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case let .invalidRequest(reason):
+            writeInt(&buf, Int32(5))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case let .circleIdConflict(pinned,received):
+            writeInt(&buf, Int32(6))
+            FfiConverterString.write(pinned, into: &buf)
+            FfiConverterString.write(received, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCirclePostFailure_lift(_ buf: RustBuffer) throws -> CirclePostFailure {
+    return try FfiConverterTypeCirclePostFailure.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCirclePostFailure_lower(_ value: CirclePostFailure) -> RustBuffer {
+    return FfiConverterTypeCirclePostFailure.lower(value)
+}
+
+
+
+/**
  * The four CP-PC-001 carrier messages.
  */
 
@@ -1848,10 +2050,10 @@ enum SessionException: Swift.Error, Equatable, Hashable, Foundation.LocalizedErr
     case Engine(detail: String
     )
     /**
-     * A CirclePost error (`detail` names it); `outcome_unknown` says whether a mutating request
-     * may have been applied. `code` is the Problem code, if any.
+     * A CirclePost error, as the core's `CirclePostError`; `outcome_unknown`
+     * says whether a mutating request may have been applied.
      */
-    case CirclePost(detail: String, code: String?, httpStatus: UInt16?, outcomeUnknown: Bool
+    case CirclePost(detail: String, error: CirclePostFailure, outcomeUnknown: Bool
     )
     case InvalidInput(detail: String
     )
@@ -1908,8 +2110,7 @@ public struct FfiConverterTypeSessionException: FfiConverterRustBuffer {
             )
         case 10: return .CirclePost(
             detail: try FfiConverterString.read(from: &buf), 
-            code: try FfiConverterOptionString.read(from: &buf), 
-            httpStatus: try FfiConverterOptionUInt16.read(from: &buf), 
+            error: try FfiConverterTypeCirclePostFailure.read(from: &buf), 
             outcomeUnknown: try FfiConverterBool.read(from: &buf)
             )
         case 11: return .InvalidInput(
@@ -1970,11 +2171,10 @@ public struct FfiConverterTypeSessionException: FfiConverterRustBuffer {
             FfiConverterString.write(detail, into: &buf)
             
         
-        case let .CirclePost(detail,code,httpStatus,outcomeUnknown):
+        case let .CirclePost(detail,error,outcomeUnknown):
             writeInt(&buf, Int32(10))
             FfiConverterString.write(detail, into: &buf)
-            FfiConverterOptionString.write(code, into: &buf)
-            FfiConverterOptionUInt16.write(httpStatus, into: &buf)
+            FfiConverterTypeCirclePostFailure.write(error, into: &buf)
             FfiConverterBool.write(outcomeUnknown, into: &buf)
             
         
@@ -2261,30 +2461,6 @@ public func FfiConverterTypeSignerError_lift(_ buf: RustBuffer) throws -> Signer
 #endif
 @Sendable public func FfiConverterTypeSignerError_lower(_ value: SignerError) -> RustBuffer {
     return FfiConverterTypeSignerError.lower(value)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterOptionUInt16: FfiConverterRustBuffer {
-    typealias SwiftType = UInt16?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterUInt16.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterUInt16.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
 }
 
 #if swift(>=5.8)

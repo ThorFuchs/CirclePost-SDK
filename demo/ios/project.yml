@@ -22,14 +22,13 @@ targets:
     sources:
       - path: CircleChat
     dependencies:
+      # SDK-D21 §3.6: one product CirclePost plus the chat library; the
+      # app's imports (CircleChatKit, CircleCore, CircleSDK, CircleMLS) are
+      # the modules behind them.
       - package: CircleSDK
-        product: CircleChatKit
+        product: CirclePostChat
       - package: CircleSDK
-        product: CircleCore
-      - package: CircleSDK
-        product: CircleSDK
-      - package: CircleSDK
-        product: CircleMLS
+        product: CirclePost
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.circle.demo.chat

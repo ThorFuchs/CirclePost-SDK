@@ -1,9 +1,9 @@
 // CoreSessionDriver (SDK-D21 §3, S16b-2): the Rust core's session machine
 // over the FFI, signing through the Swift key, against the same
-// FakeProvider as CircleSession. The request table of one scripted run is
-// compared with the Swift CircleSession's table for the same script: the
-// retirement rule of SDK-D21 §3 item 3, here locally; the interop suite does
-// the same against both servers.
+// FakeProvider as CircleSession. One scripted run must send the request
+// table that the Swift CircleSession implementation sent before S16b-2b:
+// the retirement rule of SDK-D21 §3 item 3, here locally; the interop suite
+// does the same against both servers.
 import CircleCore
 import CircleFormation
 import CircleMLS
@@ -129,13 +129,49 @@ extension FormationDeliveryDriverTests {
         }
     }
 
-    func testCoreSessionDriverSendsTheSameRequestTableAsCircleSession() async throws {
-        let (sa, sb, _, _, swiftProvider) = try await activated()
-        let swift = try await script(SwiftPath(session: sa), SwiftPath(session: sb), swiftProvider)
+    /// The request table the Swift CircleSession implementation (before
+    /// S16b-2b) sent for this script against the fake provider, recorded on
+    /// 2026-12-14. The core must send exactly these requests, through
+    /// CoreSessionDriver and through CircleSession, which now runs in the core.
+    private static let swiftRequestTable = [
+            "GET /v1/circles/{circle}/messages?after=0 A",
+            "POST /v1/circles/{circle}/messages?atHead=0 A",
+            "GET /v1/circles/{circle}/messages?after=0 A",
+            "GET /v1/circles/{circle}/messages?after=0 B",
+            "POST /v1/circles/{circle}/messages?atHead=1 B",
+            "GET /v1/circles/{circle}/messages?after=1 B",
+            "GET /v1/circles/{circle}/messages?after=2 B",
+            "POST /v1/circles/{circle}/messages?atHead=2 B",
+            "GET /v1/circles/{circle}/messages?after=2 B",
+            "GET /v1/circles/{circle}/messages?after=3 B",
+            "POST /v1/circles/{circle}/messages?atHead=3 B",
+            "GET /v1/circles/{circle}/messages?after=3 B",
+            "GET /v1/circles/{circle}/messages?after=1 A",
+            "GET /v1/circles/{circle}/messages?after=3 A",
+            "GET /v1/circles/{circle}/messages?after=4 A",
+            "POST /v1/circles/{circle}/messages?atHead=4 A",
+            "POST /v1/circles/{circle}/messages?atHead=4 A",
+            "GET /v1/circles/{circle}/messages?after=4 A",
+            "GET /v1/circles/{circle}/messages?after=4 B",
+            "POST /v1/circles/{circle}/messages?atHead=5 B",
+            "GET /v1/circles/{circle}/messages?after=5 B",
+            "GET /v1/circles/{circle}/messages?after=5 A",
+            "POST /v1/circles/{circle}/messages?atHead=6 A",
+            "GET /v1/circles/{circle}/messages?after=6 A",
+            "GET /v1/circles/{circle}/messages?after=6 B",
+            "GET /v1/circles/{circle}/messages?after=7 B",
+            "POST /v1/circles/{circle}/leave B",
+            "GET /v1/circles/{circle}/messages?after=7 A",
+    ]
+
+    func testCoreSessionDriverSendsTheRequestTableOfTheSwiftImplementation() async throws {
         let (a, b, ffiProvider) = try await ffiPaths()
         let ffi = try await script(a, b, ffiProvider)
-        XCTAssertEqual(ffi.outcomes, swift.outcomes)
-        XCTAssertEqual(ffi.requests, swift.requests)
+        XCTAssertEqual(ffi.requests, Self.swiftRequestTable)
+        let (sa, sb, _, _, swiftProvider) = try await activated()
+        let session = try await script(SwiftPath(session: sa), SwiftPath(session: sb), swiftProvider)
+        XCTAssertEqual(session.outcomes, ffi.outcomes)
+        XCTAssertEqual(session.requests, Self.swiftRequestTable)
     }
 
     func testARefusingKeyStoreSendsNothing() async throws {
