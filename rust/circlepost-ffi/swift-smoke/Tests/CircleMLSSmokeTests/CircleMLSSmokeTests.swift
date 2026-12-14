@@ -1,7 +1,7 @@
 // Smoke test of the UniFFI Swift bindings: formation, framed log records and
 // ordered receive across the FFI boundary. Local engine evidence only; the
 // protocol behaviour itself is covered by the Rust tests in tests/facade.rs.
-import CircleMLS
+import CirclePost
 import Foundation
 import XCTest
 
@@ -154,10 +154,10 @@ final class CircleMLSSmokeTests: XCTestCase {
     /// envelopes are the only things the app carries between devices.
     func testAsynchronousPairingAcrossFFI() throws {
         // RFC 8032 test-vector public keys stand in for CirclePost HTTP keys.
-        let creatorKey = AuthorizationKey(
+        let creatorKey = AuthorizationPublicKey(
             keyId: memberID(7),
             publicKey: Data(hex: "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"))
-        let inviteeKey = AuthorizationKey(
+        let inviteeKey = AuthorizationPublicKey(
             keyId: memberID(8),
             publicKey: Data(hex: "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"))
         let a = try CircleMls.openInMemory()
@@ -191,10 +191,10 @@ final class CircleMLSSmokeTests: XCTestCase {
         // OpenMLS checks KeyPackage lifetimes against the system clock: H lies
         // two hours back and every logical time stays before the real time.
         let h = UInt64(Date().timeIntervalSince1970) - 7200
-        let creatorKey = AuthorizationKey(
+        let creatorKey = AuthorizationPublicKey(
             keyId: memberID(7),
             publicKey: Data(hex: "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"))
-        let inviteeKey = AuthorizationKey(
+        let inviteeKey = AuthorizationPublicKey(
             keyId: memberID(8),
             publicKey: Data(hex: "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"))
         let a = try CircleMls.openInMemory()

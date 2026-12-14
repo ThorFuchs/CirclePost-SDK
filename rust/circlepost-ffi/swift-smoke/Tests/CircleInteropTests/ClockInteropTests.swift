@@ -6,9 +6,7 @@
 // sending; after closure plus the retention period the provider answers a
 // generic 404 (CP-CL-001). Needs a harness of its own: its clock only moves
 // forward. Local interop evidence only; no conformance claim.
-import CircleCore
-import CircleMLS
-import CircleSDK
+import CirclePost
 import Foundation
 import XCTest
 

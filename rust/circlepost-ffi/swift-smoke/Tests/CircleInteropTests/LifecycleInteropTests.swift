@@ -7,10 +7,7 @@
 // 410, closure observed by Pull, drain and erase, a late own Leave.
 // Skipped unless scripts/circle-s04-interop.sh started the harness. Local
 // interop evidence only; no conformance claim.
-import CircleCore
-import CircleFormation
-import CircleMLS
-import CircleSDK
+import CirclePost
 import Foundation
 import XCTest
 
@@ -37,7 +34,7 @@ final class LifecycleInteropTests: XCTestCase {
         // Key rotation (CP-KL-001). The app retains the new key before
         // Phase 1; the old key is refused afterwards.
         let oldCredential = c.credential
-        var retained: [CircleSDK.AuthorizationKey] = []
+        var retained: [AuthorizationKey] = []
         let rotated = try await sc.rotateAuthorizationKey { retained.append($0) }
         XCTAssertEqual(retained.map(\.keyID), [rotated.key.keyID])
         XCTAssertNotEqual(rotated.key.keyID, oldCredential.key.keyID)
@@ -56,13 +53,13 @@ final class LifecycleInteropTests: XCTestCase {
         guard case .accepted = try await sc.send(Data("Cleo: neuer Schlüssel".utf8)) else { return XCTFail("send after rotation") }
 
         // A rotation that is pending repeats exactly; a second one conflicts.
-        let pendingKey = CircleSDK.AuthorizationKey.generate()
+        let pendingKey = AuthorizationKey.generate()
         let body = Data(#"{"algorithm":"ed25519","publicKey":"\#(pendingKey.publicKeyBase64URL)"}"#.utf8)
         let p1 = try await client.registerKeyRotation(circle, newKeyID: pendingKey.keyID, body: body, as: a.credential)
         let p2 = try await client.registerKeyRotation(circle, newKeyID: pendingKey.keyID, body: body, as: a.credential)
         XCTAssertEqual(p1, p2)
         XCTAssertEqual(p1.state, .pending)
-        let other = CircleSDK.AuthorizationKey.generate()
+        let other = AuthorizationKey.generate()
         do {
             _ = try await client.registerKeyRotation(
                 circle, newKeyID: other.keyID,
@@ -136,7 +133,7 @@ final class LifecycleInteropTests: XCTestCase {
         } catch let error as CircleSessionError {
             XCTAssertEqual(error, .closed(finalHead: head + 1))
         }
-        let another = CircleSDK.AuthorizationKey.generate()
+        let another = AuthorizationKey.generate()
         do {
             _ = try await client.registerKeyRotation(
                 circle, newKeyID: another.keyID,

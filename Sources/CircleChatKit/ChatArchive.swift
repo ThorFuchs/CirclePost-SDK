@@ -4,7 +4,7 @@
 // own echo carries no plaintext at all, so the app stores both here before it
 // acknowledges. Same directory rules as the engine (CircleStorage): excluded
 // from backups, protected until first unlock on iOS.
-import CircleCore
+import CirclePost
 import Foundation
 
 /// One Circle (or formation attempt) on this device, keyed by its FormationID

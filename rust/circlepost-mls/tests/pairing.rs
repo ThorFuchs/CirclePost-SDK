@@ -26,8 +26,8 @@ fn seed(role: &str, i: usize) -> [u8; 32] {
 fn id(role: &str, i: usize) -> String {
     encode_b64url(&seed(role, i)[..16])
 }
-fn auth(i: usize) -> AuthorizationKey {
-    AuthorizationKey { key_id: id("http-key", i), public_key: FormationSigner::from_seed(&seed("http", i)).unwrap().public_key().to_vec() }
+fn auth(i: usize) -> AuthorizationPublicKey {
+    AuthorizationPublicKey { key_id: id("http-key", i), public_key: FormationSigner::from_seed(&seed("http", i)).unwrap().public_key().to_vec() }
 }
 
 /// A device: its own database.

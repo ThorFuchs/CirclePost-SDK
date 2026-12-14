@@ -1213,13 +1213,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_record_receipt() and 0xFFFF) != 36614) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_status() and 0xFFFF) != 47807) {
+    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_status() and 0xFFFF) != 51773) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_code_check() and 0xFFFF) != 9993) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_code_join() and 0xFFFF) != 20001) {
+    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_code_join() and 0xFFFF) != 18212) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_confirm_code() and 0xFFFF) != 20198) {
@@ -1243,7 +1243,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_consent() and 0xFFFF) != 53506) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_create() and 0xFFFF) != 33800) {
+    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_create() and 0xFFFF) != 57585) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_delivery_outcome() and 0xFFFF) != 40579) {
@@ -1270,7 +1270,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_retransmit() and 0xFFFF) != 33438) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_scan_invitation() and 0xFFFF) != 28017) {
+    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_scan_invitation() and 0xFFFF) != 42930) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_scan_response() and 0xFFFF) != 12423) {
@@ -1864,7 +1864,7 @@ public interface CircleMlsInterface {
      */
     fun `recordReceipt`(`circleId`: kotlin.String, `messageId`: kotlin.String, `sequence`: kotlin.ULong, `digest`: kotlin.ByteArray)
     
-    fun `status`(`circleId`: kotlin.String): CircleStatus
+    fun `status`(`circleId`: kotlin.String): EngineStatus
     
     /**
      * Creator: checks C3. A wrong tag consumes the code and counts against
@@ -1877,7 +1877,7 @@ public interface CircleMlsInterface {
      * stores the new attempt like `formation_scan_invitation`. The run ends
      * here either way.
      */
-    fun `formationCodeJoin`(`entry`: FormationCodeEntry, `c2`: kotlin.ByteArray, `authorizationKey`: AuthorizationKey, `now`: kotlin.ULong): CodeJoin
+    fun `formationCodeJoin`(`entry`: FormationCodeEntry, `c2`: kotlin.ByteArray, `authorizationKey`: AuthorizationPublicKey, `now`: kotlin.ULong): CodeJoin
     
     /**
      * Creator: the user confirmed that both screens show the same sas.
@@ -1934,7 +1934,7 @@ public interface CircleMlsInterface {
      * invitation per slot; the creator's own binding. `delivery_origin` must
      * be the participant-approved canonical HTTPS origin.
      */
-    fun `formationCreate`(`deliveryOrigin`: kotlin.String, `ownLabel`: kotlin.String, `otherLabels`: List<kotlin.String>, `authorizationKey`: AuthorizationKey, `now`: kotlin.ULong): FormationStatus
+    fun `formationCreate`(`deliveryOrigin`: kotlin.String, `ownLabel`: kotlin.String, `otherLabels`: List<kotlin.String>, `authorizationKey`: AuthorizationPublicKey, `now`: kotlin.ULong): FormationStatus
     
     /**
      * Integrates the correlated outcome of request `dispatch`. A reply to a
@@ -2000,7 +2000,7 @@ public interface CircleMlsInterface {
      * the MLS signature key; the Circle membership row is created once the
      * manifest (and its provider origin) is verified.
      */
-    fun `formationScanInvitation`(`qrText`: kotlin.String, `authorizationKey`: AuthorizationKey, `now`: kotlin.ULong): InvitationScan
+    fun `formationScanInvitation`(`qrText`: kotlin.String, `authorizationKey`: AuthorizationPublicKey, `now`: kotlin.ULong): InvitationScan
     
     /**
      * Creator: pins the directly scanned Q2 and returns the encrypted
@@ -2501,8 +2501,8 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
     
 
     
-    @Throws(CircleMlsException::class)override fun `status`(`circleId`: kotlin.String): CircleStatus {
-            return FfiConverterTypeCircleStatus.lift(
+    @Throws(CircleMlsException::class)override fun `status`(`circleId`: kotlin.String): EngineStatus {
+            return FfiConverterTypeEngineStatus.lift(
     callWithHandle {
     uniffiRustCallWithError(CircleMlsException) { _status ->
     UniffiLib.uniffi_circlepost_mls_fn_method_circlemls_status(
@@ -2542,7 +2542,7 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
      * stores the new attempt like `formation_scan_invitation`. The run ends
      * here either way.
      */
-    @Throws(CircleMlsException::class)override fun `formationCodeJoin`(`entry`: FormationCodeEntry, `c2`: kotlin.ByteArray, `authorizationKey`: AuthorizationKey, `now`: kotlin.ULong): CodeJoin {
+    @Throws(CircleMlsException::class)override fun `formationCodeJoin`(`entry`: FormationCodeEntry, `c2`: kotlin.ByteArray, `authorizationKey`: AuthorizationPublicKey, `now`: kotlin.ULong): CodeJoin {
             return FfiConverterTypeCodeJoin.lift(
     callWithHandle {
     uniffiRustCallWithError(CircleMlsException) { _status ->
@@ -2551,7 +2551,7 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
         
         FfiConverterTypeFormationCodeEntry.lower(`entry`),
         FfiConverterByteArray.lower(`c2`),
-        FfiConverterTypeAuthorizationKey.lower(`authorizationKey`),
+        FfiConverterTypeAuthorizationPublicKey.lower(`authorizationKey`),
         FfiConverterULong.lower(`now`),_status)
 }
     }
@@ -2714,7 +2714,7 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
      * invitation per slot; the creator's own binding. `delivery_origin` must
      * be the participant-approved canonical HTTPS origin.
      */
-    @Throws(CircleMlsException::class)override fun `formationCreate`(`deliveryOrigin`: kotlin.String, `ownLabel`: kotlin.String, `otherLabels`: List<kotlin.String>, `authorizationKey`: AuthorizationKey, `now`: kotlin.ULong): FormationStatus {
+    @Throws(CircleMlsException::class)override fun `formationCreate`(`deliveryOrigin`: kotlin.String, `ownLabel`: kotlin.String, `otherLabels`: List<kotlin.String>, `authorizationKey`: AuthorizationPublicKey, `now`: kotlin.ULong): FormationStatus {
             return FfiConverterTypeFormationStatus.lift(
     callWithHandle {
     uniffiRustCallWithError(CircleMlsException) { _status ->
@@ -2724,7 +2724,7 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
         FfiConverterString.lower(`deliveryOrigin`),
         FfiConverterString.lower(`ownLabel`),
         FfiConverterSequenceString.lower(`otherLabels`),
-        FfiConverterTypeAuthorizationKey.lower(`authorizationKey`),
+        FfiConverterTypeAuthorizationPublicKey.lower(`authorizationKey`),
         FfiConverterULong.lower(`now`),_status)
 }
     }
@@ -2911,7 +2911,7 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
      * the MLS signature key; the Circle membership row is created once the
      * manifest (and its provider origin) is verified.
      */
-    @Throws(CircleMlsException::class)override fun `formationScanInvitation`(`qrText`: kotlin.String, `authorizationKey`: AuthorizationKey, `now`: kotlin.ULong): InvitationScan {
+    @Throws(CircleMlsException::class)override fun `formationScanInvitation`(`qrText`: kotlin.String, `authorizationKey`: AuthorizationPublicKey, `now`: kotlin.ULong): InvitationScan {
             return FfiConverterTypeInvitationScan.lift(
     callWithHandle {
     uniffiRustCallWithError(CircleMlsException) { _status ->
@@ -2919,7 +2919,7 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
         it,
         
         FfiConverterString.lower(`qrText`),
-        FfiConverterTypeAuthorizationKey.lower(`authorizationKey`),
+        FfiConverterTypeAuthorizationPublicKey.lower(`authorizationKey`),
         FfiConverterULong.lower(`now`),_status)
 }
     }
@@ -3778,7 +3778,7 @@ public object FfiConverterTypeAdmissionPending: FfiConverterRustBuffer<Admission
 /**
  * The member's CirclePost HTTP authorization key, bound in its acceptance.
  */
-data class AuthorizationKey (
+data class AuthorizationPublicKey (
     /**
      * Canonical base64url KeyID (16 octets).
      */
@@ -3801,20 +3801,20 @@ data class AuthorizationKey (
 /**
  * @suppress
  */
-public object FfiConverterTypeAuthorizationKey: FfiConverterRustBuffer<AuthorizationKey> {
-    override fun read(buf: ByteBuffer): AuthorizationKey {
-        return AuthorizationKey(
+public object FfiConverterTypeAuthorizationPublicKey: FfiConverterRustBuffer<AuthorizationPublicKey> {
+    override fun read(buf: ByteBuffer): AuthorizationPublicKey {
+        return AuthorizationPublicKey(
             FfiConverterString.read(buf),
             FfiConverterByteArray.read(buf),
         )
     }
 
-    override fun allocationSize(value: AuthorizationKey) = (
+    override fun allocationSize(value: AuthorizationPublicKey) = (
             FfiConverterString.allocationSize(value.`keyId`) +
             FfiConverterByteArray.allocationSize(value.`publicKey`)
     )
 
-    override fun write(value: AuthorizationKey, buf: ByteBuffer) {
+    override fun write(value: AuthorizationPublicKey, buf: ByteBuffer) {
             FfiConverterString.write(value.`keyId`, buf)
             FfiConverterByteArray.write(value.`publicKey`, buf)
     }
@@ -3884,72 +3884,6 @@ public object FfiConverterTypeCircleEvent: FfiConverterRustBuffer<CircleEvent> {
             FfiConverterOptionalByteArray.write(value.`plaintext`, buf)
             FfiConverterOptionalString.write(value.`intentRef`, buf)
             FfiConverterULong.write(value.`epoch`, buf)
-    }
-}
-
-
-
-data class CircleStatus (
-    var `phase`: Phase
-    , 
-    var `cursor`: kotlin.ULong
-    , 
-    var `epoch`: kotlin.ULong
-    , 
-    var `finalHead`: kotlin.ULong?
-    , 
-    var `blocked`: kotlin.String?
-    , 
-    var `pending`: PreparedRecord?
-    , 
-    /**
-     * A durable leave intent exists: no new record may be prepared.
-     */
-    var `leaving`: kotlin.Boolean
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeCircleStatus: FfiConverterRustBuffer<CircleStatus> {
-    override fun read(buf: ByteBuffer): CircleStatus {
-        return CircleStatus(
-            FfiConverterTypePhase.read(buf),
-            FfiConverterULong.read(buf),
-            FfiConverterULong.read(buf),
-            FfiConverterOptionalULong.read(buf),
-            FfiConverterOptionalString.read(buf),
-            FfiConverterOptionalTypePreparedRecord.read(buf),
-            FfiConverterBoolean.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: CircleStatus) = (
-            FfiConverterTypePhase.allocationSize(value.`phase`) +
-            FfiConverterULong.allocationSize(value.`cursor`) +
-            FfiConverterULong.allocationSize(value.`epoch`) +
-            FfiConverterOptionalULong.allocationSize(value.`finalHead`) +
-            FfiConverterOptionalString.allocationSize(value.`blocked`) +
-            FfiConverterOptionalTypePreparedRecord.allocationSize(value.`pending`) +
-            FfiConverterBoolean.allocationSize(value.`leaving`)
-    )
-
-    override fun write(value: CircleStatus, buf: ByteBuffer) {
-            FfiConverterTypePhase.write(value.`phase`, buf)
-            FfiConverterULong.write(value.`cursor`, buf)
-            FfiConverterULong.write(value.`epoch`, buf)
-            FfiConverterOptionalULong.write(value.`finalHead`, buf)
-            FfiConverterOptionalString.write(value.`blocked`, buf)
-            FfiConverterOptionalTypePreparedRecord.write(value.`pending`, buf)
-            FfiConverterBoolean.write(value.`leaving`, buf)
     }
 }
 
@@ -4184,6 +4118,72 @@ public object FfiConverterTypeDeliveryRequest: FfiConverterRustBuffer<DeliveryRe
             FfiConverterString.write(value.`memberId`, buf)
             FfiConverterString.write(value.`keyId`, buf)
             FfiConverterByteArray.write(value.`body`, buf)
+    }
+}
+
+
+
+data class EngineStatus (
+    var `phase`: Phase
+    , 
+    var `cursor`: kotlin.ULong
+    , 
+    var `epoch`: kotlin.ULong
+    , 
+    var `finalHead`: kotlin.ULong?
+    , 
+    var `blocked`: kotlin.String?
+    , 
+    var `pending`: PreparedRecord?
+    , 
+    /**
+     * A durable leave intent exists: no new record may be prepared.
+     */
+    var `leaving`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeEngineStatus: FfiConverterRustBuffer<EngineStatus> {
+    override fun read(buf: ByteBuffer): EngineStatus {
+        return EngineStatus(
+            FfiConverterTypePhase.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalTypePreparedRecord.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: EngineStatus) = (
+            FfiConverterTypePhase.allocationSize(value.`phase`) +
+            FfiConverterULong.allocationSize(value.`cursor`) +
+            FfiConverterULong.allocationSize(value.`epoch`) +
+            FfiConverterOptionalULong.allocationSize(value.`finalHead`) +
+            FfiConverterOptionalString.allocationSize(value.`blocked`) +
+            FfiConverterOptionalTypePreparedRecord.allocationSize(value.`pending`) +
+            FfiConverterBoolean.allocationSize(value.`leaving`)
+    )
+
+    override fun write(value: EngineStatus, buf: ByteBuffer) {
+            FfiConverterTypePhase.write(value.`phase`, buf)
+            FfiConverterULong.write(value.`cursor`, buf)
+            FfiConverterULong.write(value.`epoch`, buf)
+            FfiConverterOptionalULong.write(value.`finalHead`, buf)
+            FfiConverterOptionalString.write(value.`blocked`, buf)
+            FfiConverterOptionalTypePreparedRecord.write(value.`pending`, buf)
+            FfiConverterBoolean.write(value.`leaving`, buf)
     }
 }
 

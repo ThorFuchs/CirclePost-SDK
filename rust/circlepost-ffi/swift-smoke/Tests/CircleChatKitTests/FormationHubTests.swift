@@ -1,5 +1,5 @@
 import CircleChatKit
-import CircleMLS
+import CirclePost
 import Foundation
 import XCTest
 

@@ -771,6 +771,40 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_circlepost_ffi_checksum_func_code_nameplate(
     ): Int
+    external fun uniffi_circlepost_ffi_checksum_method_corecall_complete(
+    ): Int
+    external fun uniffi_circlepost_ffi_checksum_method_corecall_operation_id(
+    ): Int
+    external fun uniffi_circlepost_ffi_checksum_method_corecall_request(
+    ): Int
+    external fun uniffi_circlepost_ffi_checksum_method_corecall_signature_base(
+    ): Int
+    external fun uniffi_circlepost_ffi_checksum_method_coreclient_abort_formation(
+    ): Int
+    external fun uniffi_circlepost_ffi_checksum_method_coreclient_append(
+    ): Int
+    external fun uniffi_circlepost_ffi_checksum_method_coreclient_capabilities(
+    ): Int
+    external fun uniffi_circlepost_ffi_checksum_method_coreclient_confirm_activation(
+    ): Int
+    external fun uniffi_circlepost_ffi_checksum_method_coreclient_confirm_key_rotation(
+    ): Int
+    external fun uniffi_circlepost_ffi_checksum_method_coreclient_fetch(
+    ): Int
+    external fun uniffi_circlepost_ffi_checksum_method_coreclient_head(
+    ): Int
+    external fun uniffi_circlepost_ffi_checksum_method_coreclient_issue_admission_tokens(
+    ): Int
+    external fun uniffi_circlepost_ffi_checksum_method_coreclient_leave(
+    ): Int
+    external fun uniffi_circlepost_ffi_checksum_method_coreclient_provision_circle(
+    ): Int
+    external fun uniffi_circlepost_ffi_checksum_method_coreclient_register_key_rotation(
+    ): Int
+    external fun uniffi_circlepost_ffi_checksum_method_coreclient_register_push_subscription(
+    ): Int
+    external fun uniffi_circlepost_ffi_checksum_method_coreclient_unregister_push_subscription(
+    ): Int
     external fun uniffi_circlepost_ffi_checksum_method_authorizationsigner_key_id(
     ): Int
     external fun uniffi_circlepost_ffi_checksum_method_authorizationsigner_sign(
@@ -780,6 +814,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_circlepost_ffi_checksum_method_coresession_on_response(
     ): Int
     external fun uniffi_circlepost_ffi_checksum_method_coresession_start(
+    ): Int
+    external fun uniffi_circlepost_ffi_checksum_constructor_coreclient_new(
     ): Int
     external fun uniffi_circlepost_ffi_checksum_constructor_coresession_new(
     ): Int
@@ -806,6 +842,50 @@ internal object UniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
+    external fun uniffi_circlepost_ffi_fn_clone_corecall(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_circlepost_ffi_fn_free_corecall(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_circlepost_ffi_fn_method_corecall_complete(`ptr`: Long,`result`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circlepost_ffi_fn_method_corecall_operation_id(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circlepost_ffi_fn_method_corecall_request(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circlepost_ffi_fn_method_corecall_signature_base(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circlepost_ffi_fn_clone_coreclient(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_circlepost_ffi_fn_free_coreclient(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_circlepost_ffi_fn_constructor_coreclient_new(`deliveryOrigin`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_circlepost_ffi_fn_method_coreclient_abort_formation(`ptr`: Long,`formationId`: RustBuffer.ByValue,`body`: RustBuffer.ByValue,`memberId`: RustBuffer.ByValue,`signer`: Long,`pinnedCircleId`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_circlepost_ffi_fn_method_coreclient_append(`ptr`: Long,`circleId`: RustBuffer.ByValue,`atHead`: Long,`messageId`: RustBuffer.ByValue,`payload`: RustBuffer.ByValue,`memberId`: RustBuffer.ByValue,`signer`: Long,`now`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_circlepost_ffi_fn_method_coreclient_capabilities(`ptr`: Long,`now`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_circlepost_ffi_fn_method_coreclient_confirm_activation(`ptr`: Long,`formationId`: RustBuffer.ByValue,`body`: RustBuffer.ByValue,`memberId`: RustBuffer.ByValue,`signer`: Long,`pinnedCircleId`: RustBuffer.ByValue,`admissionToken`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_circlepost_ffi_fn_method_coreclient_confirm_key_rotation(`ptr`: Long,`circleId`: RustBuffer.ByValue,`memberId`: RustBuffer.ByValue,`signer`: Long,`now`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_circlepost_ffi_fn_method_coreclient_fetch(`ptr`: Long,`circleId`: RustBuffer.ByValue,`after`: Long,`limit`: RustBuffer.ByValue,`memberId`: RustBuffer.ByValue,`signer`: Long,`now`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_circlepost_ffi_fn_method_coreclient_head(`ptr`: Long,`circleId`: RustBuffer.ByValue,`memberId`: RustBuffer.ByValue,`signer`: Long,`pinnedOffer`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_circlepost_ffi_fn_method_coreclient_issue_admission_tokens(`ptr`: Long,`body`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_circlepost_ffi_fn_method_coreclient_leave(`ptr`: Long,`circleId`: RustBuffer.ByValue,`memberId`: RustBuffer.ByValue,`signer`: Long,`now`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_circlepost_ffi_fn_method_coreclient_provision_circle(`ptr`: Long,`formationId`: RustBuffer.ByValue,`body`: RustBuffer.ByValue,`memberId`: RustBuffer.ByValue,`signer`: Long,`pinnedCircleId`: RustBuffer.ByValue,`admissionToken`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_circlepost_ffi_fn_method_coreclient_register_key_rotation(`ptr`: Long,`circleId`: RustBuffer.ByValue,`newKeyId`: RustBuffer.ByValue,`body`: RustBuffer.ByValue,`memberId`: RustBuffer.ByValue,`signer`: Long,`now`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_circlepost_ffi_fn_method_coreclient_register_push_subscription(`ptr`: Long,`circleId`: RustBuffer.ByValue,`subscriptionId`: RustBuffer.ByValue,`body`: RustBuffer.ByValue,`memberId`: RustBuffer.ByValue,`signer`: Long,`now`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_circlepost_ffi_fn_method_coreclient_unregister_push_subscription(`ptr`: Long,`circleId`: RustBuffer.ByValue,`subscriptionId`: RustBuffer.ByValue,`memberId`: RustBuffer.ByValue,`signer`: Long,`now`: Long,uniffi_out_err: Pointer, 
+    ): Long
     external fun uniffi_circlepost_ffi_fn_clone_authorizationsigner(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
     external fun uniffi_circlepost_ffi_fn_free_authorizationsigner(`handle`: Long,uniffi_out_err: Pointer, 
@@ -957,6 +1037,57 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_circlepost_ffi_checksum_func_code_nameplate() and 0xFFFF) != 27445) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_circlepost_ffi_checksum_method_corecall_complete() and 0xFFFF) != 28475) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_ffi_checksum_method_corecall_operation_id() and 0xFFFF) != 43721) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_ffi_checksum_method_corecall_request() and 0xFFFF) != 6940) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_ffi_checksum_method_corecall_signature_base() and 0xFFFF) != 42065) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_ffi_checksum_method_coreclient_abort_formation() and 0xFFFF) != 4335) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_ffi_checksum_method_coreclient_append() and 0xFFFF) != 14869) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_ffi_checksum_method_coreclient_capabilities() and 0xFFFF) != 32872) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_ffi_checksum_method_coreclient_confirm_activation() and 0xFFFF) != 60429) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_ffi_checksum_method_coreclient_confirm_key_rotation() and 0xFFFF) != 51331) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_ffi_checksum_method_coreclient_fetch() and 0xFFFF) != 20648) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_ffi_checksum_method_coreclient_head() and 0xFFFF) != 1767) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_ffi_checksum_method_coreclient_issue_admission_tokens() and 0xFFFF) != 63328) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_ffi_checksum_method_coreclient_leave() and 0xFFFF) != 610) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_ffi_checksum_method_coreclient_provision_circle() and 0xFFFF) != 64267) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_ffi_checksum_method_coreclient_register_key_rotation() and 0xFFFF) != 34237) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_ffi_checksum_method_coreclient_register_push_subscription() and 0xFFFF) != 47024) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_ffi_checksum_method_coreclient_unregister_push_subscription() and 0xFFFF) != 45400) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_circlepost_ffi_checksum_method_authorizationsigner_key_id() and 0xFFFF) != 13759) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -970,6 +1101,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circlepost_ffi_checksum_method_coresession_start() and 0xFFFF) != 43725) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_ffi_checksum_constructor_coreclient_new() and 0xFFFF) != 63865) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circlepost_ffi_checksum_constructor_coresession_new() and 0xFFFF) != 19186) {
@@ -1161,6 +1295,33 @@ private class JavaLangRefCleanable(
     val cleanable: java.lang.ref.Cleaner.Cleanable
 ) : UniffiCleaner.Cleanable {
     override fun clean() = cleanable.clean()
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterUByte: FfiConverter<UByte, Byte> {
+    override fun lift(value: Byte): UByte {
+        return value.toUByte()
+    }
+
+    fun lift(value: Int): UByte {
+        return value.toUByte()
+    }
+
+    override fun read(buf: ByteBuffer): UByte {
+        return lift(buf.get())
+    }
+
+    override fun lower(value: UByte): Byte {
+        return value.toByte()
+    }
+
+    override fun allocationSize(value: UByte) = 1UL
+
+    override fun write(value: UByte, buf: ByteBuffer) {
+        buf.put(value.toByte())
+    }
 }
 
 /**
@@ -1779,6 +1940,945 @@ public object FfiConverterTypeAuthorizationSigner: FfiConverter<AuthorizationSig
 
 
 /**
+ * One prepared exchange. Send [`CoreCall::request`] exactly once; a retry
+ * is a new call (fresh nonce), except an Append, whose retry reuses the
+ * same MessageID, payload and atHead.
+ */
+public interface CoreCallInterface {
+    
+    /**
+     * Checks the answer against the wire contract and this request.
+     */
+    fun `complete`(`result`: CoreHttpResult): CoreReply
+    
+    /**
+     * The OpenAPI operationId, e.g. `appendMessage`.
+     */
+    fun `operationId`(): kotlin.String
+    
+    fun `request`(): CoreHttpRequest
+    
+    /**
+     * The exact RFC 9421 signature base; empty for an unsigned request.
+     * Diagnostics and tests only.
+     */
+    fun `signatureBase`(): kotlin.String
+    
+    companion object
+}
+
+/**
+ * One prepared exchange. Send [`CoreCall::request`] exactly once; a retry
+ * is a new call (fresh nonce), except an Append, whose retry reuses the
+ * same MessageID, payload and atHead.
+ */
+open class CoreCall: Disposable, AutoCloseable, CoreCallInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    /**
+     * Whether the current object has been destroyed and its reference is gone in the Rust side.
+     */
+    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_circlepost_ffi_fn_free_corecall(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_circlepost_ffi_fn_clone_corecall(handle, status).also {
+                // Use a reachability fence to ensure this object isn't finalized while `handle` is
+                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
+                // finalize this object and free the handle before Rust can clone it.
+                java.lang.ref.Reference.reachabilityFence(this)
+            }
+        }
+    }
+
+    
+    /**
+     * Checks the answer against the wire contract and this request.
+     */
+    @Throws(CoreClientException::class)override fun `complete`(`result`: CoreHttpResult): CoreReply {
+            return FfiConverterTypeCoreReply.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreClientException) { _status ->
+    UniffiLib.uniffi_circlepost_ffi_fn_method_corecall_complete(
+        it,
+        
+        FfiConverterTypeCoreHttpResult.lower(`result`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The OpenAPI operationId, e.g. `appendMessage`.
+     */override fun `operationId`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_circlepost_ffi_fn_method_corecall_operation_id(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `request`(): CoreHttpRequest {
+            return FfiConverterTypeCoreHttpRequest.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_circlepost_ffi_fn_method_corecall_request(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The exact RFC 9421 signature base; empty for an unsigned request.
+     * Diagnostics and tests only.
+     */override fun `signatureBase`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_circlepost_ffi_fn_method_corecall_signature_base(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreCall: FfiConverter<CoreCall, Long> {
+    override fun lower(value: CoreCall): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): CoreCall {
+        return CoreCall(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): CoreCall {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: CoreCall) = 8UL
+
+    override fun write(value: CoreCall, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * The core's CirclePost client for one participant-approved delivery
+ * origin. `now` is the signing time in Unix seconds.
+ */
+public interface CoreClientInterface {
+    
+    /**
+     * `POST /v1/formations/{formationID}/formation-abort`.
+     */
+    fun `abortFormation`(`formationId`: kotlin.String, `body`: kotlin.ByteArray, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `pinnedCircleId`: kotlin.String?, `now`: kotlin.ULong): CoreCall
+    
+    /**
+     * Conditional Append of one opaque record after `at_head`.
+     */
+    fun `append`(`circleId`: kotlin.String, `atHead`: kotlin.ULong, `messageId`: kotlin.String, `payload`: kotlin.ByteArray, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `now`: kotlin.ULong): CoreCall
+    
+    /**
+     * Public discovery; completion fails unless compatible with this core's edition.
+     */
+    fun `capabilities`(`now`: kotlin.ULong): CoreCall
+    
+    /**
+     * `POST /v1/formations/{formationID}/activation`.
+     */
+    fun `confirmActivation`(`formationId`: kotlin.String, `body`: kotlin.ByteArray, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `pinnedCircleId`: kotlin.String?, `admissionToken`: kotlin.String?, `now`: kotlin.ULong): CoreCall
+    
+    /**
+     * Confirms a rotation; `signer` is the NEW key.
+     */
+    fun `confirmKeyRotation`(`circleId`: kotlin.String, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `now`: kotlin.ULong): CoreCall
+    
+    /**
+     * Non-destructive Fetch after `after`.
+     */
+    fun `fetch`(`circleId`: kotlin.String, `after`: kotlin.ULong, `limit`: kotlin.ULong?, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `now`: kotlin.ULong): CoreCall
+    
+    /**
+     * Reads the log head; with `pinned_offer` its retention must match.
+     */
+    fun `head`(`circleId`: kotlin.String, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `pinnedOffer`: CorePinnedOffer?, `now`: kotlin.ULong): CoreCall
+    
+    /**
+     * `POST /v1/admission/tokens` (CP-CA-001 §4), unsigned.
+     */
+    fun `issueAdmissionTokens`(`body`: kotlin.ByteArray, `now`: kotlin.ULong): CoreCall
+    
+    /**
+     * Leaves the Circle, closing it for all Members (CP-CL-001).
+     */
+    fun `leave`(`circleId`: kotlin.String, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `now`: kotlin.ULong): CoreCall
+    
+    /**
+     * `PUT /v1/formations/{formationID}` (CP-FP-001 §6.1).
+     */
+    fun `provisionCircle`(`formationId`: kotlin.String, `body`: kotlin.ByteArray, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `pinnedCircleId`: kotlin.String?, `admissionToken`: kotlin.String?, `now`: kotlin.ULong): CoreCall
+    
+    /**
+     * Registers a replacement key, signed with the current key (`signer`).
+     */
+    fun `registerKeyRotation`(`circleId`: kotlin.String, `newKeyId`: kotlin.String, `body`: kotlin.ByteArray, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `now`: kotlin.ULong): CoreCall
+    
+    fun `registerPushSubscription`(`circleId`: kotlin.String, `subscriptionId`: kotlin.String, `body`: kotlin.ByteArray, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `now`: kotlin.ULong): CoreCall
+    
+    fun `unregisterPushSubscription`(`circleId`: kotlin.String, `subscriptionId`: kotlin.String, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `now`: kotlin.ULong): CoreCall
+    
+    companion object
+}
+
+/**
+ * The core's CirclePost client for one participant-approved delivery
+ * origin. `now` is the signing time in Unix seconds.
+ */
+open class CoreClient: Disposable, AutoCloseable, CoreClientInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+    constructor(`deliveryOrigin`: kotlin.String) :
+        this(UniffiWithHandle, 
+    uniffiRustCallWithError(CoreClientException) { _status ->
+    UniffiLib.uniffi_circlepost_ffi_fn_constructor_coreclient_new(
+    
+        
+        FfiConverterString.lower(`deliveryOrigin`),_status)
+}
+    )
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    /**
+     * Whether the current object has been destroyed and its reference is gone in the Rust side.
+     */
+    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_circlepost_ffi_fn_free_coreclient(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_circlepost_ffi_fn_clone_coreclient(handle, status).also {
+                // Use a reachability fence to ensure this object isn't finalized while `handle` is
+                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
+                // finalize this object and free the handle before Rust can clone it.
+                java.lang.ref.Reference.reachabilityFence(this)
+            }
+        }
+    }
+
+    
+    /**
+     * `POST /v1/formations/{formationID}/formation-abort`.
+     */
+    @Throws(CoreClientException::class)override fun `abortFormation`(`formationId`: kotlin.String, `body`: kotlin.ByteArray, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `pinnedCircleId`: kotlin.String?, `now`: kotlin.ULong): CoreCall {
+            return FfiConverterTypeCoreCall.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreClientException) { _status ->
+    UniffiLib.uniffi_circlepost_ffi_fn_method_coreclient_abort_formation(
+        it,
+        
+        FfiConverterString.lower(`formationId`),
+        FfiConverterByteArray.lower(`body`),
+        FfiConverterString.lower(`memberId`),
+        FfiConverterTypeAuthorizationSigner.lower(`signer`),
+        FfiConverterOptionalString.lower(`pinnedCircleId`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Conditional Append of one opaque record after `at_head`.
+     */
+    @Throws(CoreClientException::class)override fun `append`(`circleId`: kotlin.String, `atHead`: kotlin.ULong, `messageId`: kotlin.String, `payload`: kotlin.ByteArray, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `now`: kotlin.ULong): CoreCall {
+            return FfiConverterTypeCoreCall.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreClientException) { _status ->
+    UniffiLib.uniffi_circlepost_ffi_fn_method_coreclient_append(
+        it,
+        
+        FfiConverterString.lower(`circleId`),
+        FfiConverterULong.lower(`atHead`),
+        FfiConverterString.lower(`messageId`),
+        FfiConverterByteArray.lower(`payload`),
+        FfiConverterString.lower(`memberId`),
+        FfiConverterTypeAuthorizationSigner.lower(`signer`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Public discovery; completion fails unless compatible with this core's edition.
+     */
+    @Throws(CoreClientException::class)override fun `capabilities`(`now`: kotlin.ULong): CoreCall {
+            return FfiConverterTypeCoreCall.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreClientException) { _status ->
+    UniffiLib.uniffi_circlepost_ffi_fn_method_coreclient_capabilities(
+        it,
+        
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * `POST /v1/formations/{formationID}/activation`.
+     */
+    @Throws(CoreClientException::class)override fun `confirmActivation`(`formationId`: kotlin.String, `body`: kotlin.ByteArray, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `pinnedCircleId`: kotlin.String?, `admissionToken`: kotlin.String?, `now`: kotlin.ULong): CoreCall {
+            return FfiConverterTypeCoreCall.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreClientException) { _status ->
+    UniffiLib.uniffi_circlepost_ffi_fn_method_coreclient_confirm_activation(
+        it,
+        
+        FfiConverterString.lower(`formationId`),
+        FfiConverterByteArray.lower(`body`),
+        FfiConverterString.lower(`memberId`),
+        FfiConverterTypeAuthorizationSigner.lower(`signer`),
+        FfiConverterOptionalString.lower(`pinnedCircleId`),
+        FfiConverterOptionalString.lower(`admissionToken`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Confirms a rotation; `signer` is the NEW key.
+     */
+    @Throws(CoreClientException::class)override fun `confirmKeyRotation`(`circleId`: kotlin.String, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `now`: kotlin.ULong): CoreCall {
+            return FfiConverterTypeCoreCall.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreClientException) { _status ->
+    UniffiLib.uniffi_circlepost_ffi_fn_method_coreclient_confirm_key_rotation(
+        it,
+        
+        FfiConverterString.lower(`circleId`),
+        FfiConverterString.lower(`memberId`),
+        FfiConverterTypeAuthorizationSigner.lower(`signer`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Non-destructive Fetch after `after`.
+     */
+    @Throws(CoreClientException::class)override fun `fetch`(`circleId`: kotlin.String, `after`: kotlin.ULong, `limit`: kotlin.ULong?, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `now`: kotlin.ULong): CoreCall {
+            return FfiConverterTypeCoreCall.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreClientException) { _status ->
+    UniffiLib.uniffi_circlepost_ffi_fn_method_coreclient_fetch(
+        it,
+        
+        FfiConverterString.lower(`circleId`),
+        FfiConverterULong.lower(`after`),
+        FfiConverterOptionalULong.lower(`limit`),
+        FfiConverterString.lower(`memberId`),
+        FfiConverterTypeAuthorizationSigner.lower(`signer`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Reads the log head; with `pinned_offer` its retention must match.
+     */
+    @Throws(CoreClientException::class)override fun `head`(`circleId`: kotlin.String, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `pinnedOffer`: CorePinnedOffer?, `now`: kotlin.ULong): CoreCall {
+            return FfiConverterTypeCoreCall.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreClientException) { _status ->
+    UniffiLib.uniffi_circlepost_ffi_fn_method_coreclient_head(
+        it,
+        
+        FfiConverterString.lower(`circleId`),
+        FfiConverterString.lower(`memberId`),
+        FfiConverterTypeAuthorizationSigner.lower(`signer`),
+        FfiConverterOptionalTypeCorePinnedOffer.lower(`pinnedOffer`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * `POST /v1/admission/tokens` (CP-CA-001 §4), unsigned.
+     */
+    @Throws(CoreClientException::class)override fun `issueAdmissionTokens`(`body`: kotlin.ByteArray, `now`: kotlin.ULong): CoreCall {
+            return FfiConverterTypeCoreCall.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreClientException) { _status ->
+    UniffiLib.uniffi_circlepost_ffi_fn_method_coreclient_issue_admission_tokens(
+        it,
+        
+        FfiConverterByteArray.lower(`body`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Leaves the Circle, closing it for all Members (CP-CL-001).
+     */
+    @Throws(CoreClientException::class)override fun `leave`(`circleId`: kotlin.String, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `now`: kotlin.ULong): CoreCall {
+            return FfiConverterTypeCoreCall.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreClientException) { _status ->
+    UniffiLib.uniffi_circlepost_ffi_fn_method_coreclient_leave(
+        it,
+        
+        FfiConverterString.lower(`circleId`),
+        FfiConverterString.lower(`memberId`),
+        FfiConverterTypeAuthorizationSigner.lower(`signer`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * `PUT /v1/formations/{formationID}` (CP-FP-001 §6.1).
+     */
+    @Throws(CoreClientException::class)override fun `provisionCircle`(`formationId`: kotlin.String, `body`: kotlin.ByteArray, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `pinnedCircleId`: kotlin.String?, `admissionToken`: kotlin.String?, `now`: kotlin.ULong): CoreCall {
+            return FfiConverterTypeCoreCall.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreClientException) { _status ->
+    UniffiLib.uniffi_circlepost_ffi_fn_method_coreclient_provision_circle(
+        it,
+        
+        FfiConverterString.lower(`formationId`),
+        FfiConverterByteArray.lower(`body`),
+        FfiConverterString.lower(`memberId`),
+        FfiConverterTypeAuthorizationSigner.lower(`signer`),
+        FfiConverterOptionalString.lower(`pinnedCircleId`),
+        FfiConverterOptionalString.lower(`admissionToken`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Registers a replacement key, signed with the current key (`signer`).
+     */
+    @Throws(CoreClientException::class)override fun `registerKeyRotation`(`circleId`: kotlin.String, `newKeyId`: kotlin.String, `body`: kotlin.ByteArray, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `now`: kotlin.ULong): CoreCall {
+            return FfiConverterTypeCoreCall.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreClientException) { _status ->
+    UniffiLib.uniffi_circlepost_ffi_fn_method_coreclient_register_key_rotation(
+        it,
+        
+        FfiConverterString.lower(`circleId`),
+        FfiConverterString.lower(`newKeyId`),
+        FfiConverterByteArray.lower(`body`),
+        FfiConverterString.lower(`memberId`),
+        FfiConverterTypeAuthorizationSigner.lower(`signer`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(CoreClientException::class)override fun `registerPushSubscription`(`circleId`: kotlin.String, `subscriptionId`: kotlin.String, `body`: kotlin.ByteArray, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `now`: kotlin.ULong): CoreCall {
+            return FfiConverterTypeCoreCall.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreClientException) { _status ->
+    UniffiLib.uniffi_circlepost_ffi_fn_method_coreclient_register_push_subscription(
+        it,
+        
+        FfiConverterString.lower(`circleId`),
+        FfiConverterString.lower(`subscriptionId`),
+        FfiConverterByteArray.lower(`body`),
+        FfiConverterString.lower(`memberId`),
+        FfiConverterTypeAuthorizationSigner.lower(`signer`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(CoreClientException::class)override fun `unregisterPushSubscription`(`circleId`: kotlin.String, `subscriptionId`: kotlin.String, `memberId`: kotlin.String, `signer`: AuthorizationSigner, `now`: kotlin.ULong): CoreCall {
+            return FfiConverterTypeCoreCall.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreClientException) { _status ->
+    UniffiLib.uniffi_circlepost_ffi_fn_method_coreclient_unregister_push_subscription(
+        it,
+        
+        FfiConverterString.lower(`circleId`),
+        FfiConverterString.lower(`subscriptionId`),
+        FfiConverterString.lower(`memberId`),
+        FfiConverterTypeAuthorizationSigner.lower(`signer`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreClient: FfiConverter<CoreClient, Long> {
+    override fun lower(value: CoreClient): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): CoreClient {
+        return CoreClient(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): CoreClient {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: CoreClient) = 8UL
+
+    override fun write(value: CoreClient, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
  * One Member's Core/Pull session for one active Circle, over the engine
  * that holds this membership. One command runs at a time.
  */
@@ -2081,6 +3181,308 @@ public object FfiConverterTypeCodeMessageInfo: FfiConverterRustBuffer<CodeMessag
 
 
 
+data class CoreAppendReceipt (
+    var `messageId`: kotlin.String
+    , 
+    var `sequence`: kotlin.ULong
+    , 
+    var `payloadSha256`: kotlin.ByteArray
+    , 
+    var `storedAt`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreAppendReceipt: FfiConverterRustBuffer<CoreAppendReceipt> {
+    override fun read(buf: ByteBuffer): CoreAppendReceipt {
+        return CoreAppendReceipt(
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CoreAppendReceipt) = (
+            FfiConverterString.allocationSize(value.`messageId`) +
+            FfiConverterULong.allocationSize(value.`sequence`) +
+            FfiConverterByteArray.allocationSize(value.`payloadSha256`) +
+            FfiConverterString.allocationSize(value.`storedAt`)
+    )
+
+    override fun write(value: CoreAppendReceipt, buf: ByteBuffer) {
+            FfiConverterString.write(value.`messageId`, buf)
+            FfiConverterULong.write(value.`sequence`, buf)
+            FfiConverterByteArray.write(value.`payloadSha256`, buf)
+            FfiConverterString.write(value.`storedAt`, buf)
+    }
+}
+
+
+
+/**
+ * A compatible Delivery Service's advertisement (checked against this
+ * core's edition).
+ */
+data class CoreCapabilities (
+    var `limits`: CoreCapabilityLimits
+    , 
+    var `supportedOptionalFeatures`: List<kotlin.String>
+    , 
+    var `push`: CorePushCapability?
+    , 
+    var `maxLiveCircles`: kotlin.ULong
+    , 
+    var `clientAdmission`: CoreClientAdmission?
+    , 
+    var `pinnedOffer`: CorePinnedOffer
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreCapabilities: FfiConverterRustBuffer<CoreCapabilities> {
+    override fun read(buf: ByteBuffer): CoreCapabilities {
+        return CoreCapabilities(
+            FfiConverterTypeCoreCapabilityLimits.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterOptionalTypeCorePushCapability.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalTypeCoreClientAdmission.read(buf),
+            FfiConverterTypeCorePinnedOffer.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CoreCapabilities) = (
+            FfiConverterTypeCoreCapabilityLimits.allocationSize(value.`limits`) +
+            FfiConverterSequenceString.allocationSize(value.`supportedOptionalFeatures`) +
+            FfiConverterOptionalTypeCorePushCapability.allocationSize(value.`push`) +
+            FfiConverterULong.allocationSize(value.`maxLiveCircles`) +
+            FfiConverterOptionalTypeCoreClientAdmission.allocationSize(value.`clientAdmission`) +
+            FfiConverterTypeCorePinnedOffer.allocationSize(value.`pinnedOffer`)
+    )
+
+    override fun write(value: CoreCapabilities, buf: ByteBuffer) {
+            FfiConverterTypeCoreCapabilityLimits.write(value.`limits`, buf)
+            FfiConverterSequenceString.write(value.`supportedOptionalFeatures`, buf)
+            FfiConverterOptionalTypeCorePushCapability.write(value.`push`, buf)
+            FfiConverterULong.write(value.`maxLiveCircles`, buf)
+            FfiConverterOptionalTypeCoreClientAdmission.write(value.`clientAdmission`, buf)
+            FfiConverterTypeCorePinnedOffer.write(value.`pinnedOffer`, buf)
+    }
+}
+
+
+
+data class CoreCapabilityLimits (
+    var `maxRetainedMessages`: kotlin.ULong
+    , 
+    var `maxRetainedPayloadBytes`: kotlin.ULong
+    , 
+    var `dataRequestsPerMemberPerMinute`: kotlin.ULong
+    , 
+    var `controlRequestsPerMemberPerMinute`: kotlin.ULong
+    , 
+    var `newAppendsPerMemberPerDay`: kotlin.ULong
+    , 
+    var `minimumRetentionSeconds`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreCapabilityLimits: FfiConverterRustBuffer<CoreCapabilityLimits> {
+    override fun read(buf: ByteBuffer): CoreCapabilityLimits {
+        return CoreCapabilityLimits(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CoreCapabilityLimits) = (
+            FfiConverterULong.allocationSize(value.`maxRetainedMessages`) +
+            FfiConverterULong.allocationSize(value.`maxRetainedPayloadBytes`) +
+            FfiConverterULong.allocationSize(value.`dataRequestsPerMemberPerMinute`) +
+            FfiConverterULong.allocationSize(value.`controlRequestsPerMemberPerMinute`) +
+            FfiConverterULong.allocationSize(value.`newAppendsPerMemberPerDay`) +
+            FfiConverterULong.allocationSize(value.`minimumRetentionSeconds`)
+    )
+
+    override fun write(value: CoreCapabilityLimits, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`maxRetainedMessages`, buf)
+            FfiConverterULong.write(value.`maxRetainedPayloadBytes`, buf)
+            FfiConverterULong.write(value.`dataRequestsPerMemberPerMinute`, buf)
+            FfiConverterULong.write(value.`controlRequestsPerMemberPerMinute`, buf)
+            FfiConverterULong.write(value.`newAppendsPerMemberPerDay`, buf)
+            FfiConverterULong.write(value.`minimumRetentionSeconds`, buf)
+    }
+}
+
+
+
+/**
+ * The Delivery Service's view of a formation (OpenAPI `CircleStatus`).
+ */
+data class CoreCircleStatus (
+    var `circleId`: kotlin.String
+    , 
+    var `state`: CoreFormationState
+    , 
+    var `rosterCommitment`: kotlin.ByteArray
+    , 
+    var `rosterSize`: kotlin.UByte
+    , 
+    var `confirmationsReceived`: kotlin.UByte
+    , 
+    var `formationId`: kotlin.String
+    , 
+    var `expiresAt`: kotlin.ULong
+    , 
+    var `formationOutcome`: CoreFormationOutcome
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreCircleStatus: FfiConverterRustBuffer<CoreCircleStatus> {
+    override fun read(buf: ByteBuffer): CoreCircleStatus {
+        return CoreCircleStatus(
+            FfiConverterString.read(buf),
+            FfiConverterTypeCoreFormationState.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterTypeCoreFormationOutcome.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CoreCircleStatus) = (
+            FfiConverterString.allocationSize(value.`circleId`) +
+            FfiConverterTypeCoreFormationState.allocationSize(value.`state`) +
+            FfiConverterByteArray.allocationSize(value.`rosterCommitment`) +
+            FfiConverterUByte.allocationSize(value.`rosterSize`) +
+            FfiConverterUByte.allocationSize(value.`confirmationsReceived`) +
+            FfiConverterString.allocationSize(value.`formationId`) +
+            FfiConverterULong.allocationSize(value.`expiresAt`) +
+            FfiConverterTypeCoreFormationOutcome.allocationSize(value.`formationOutcome`)
+    )
+
+    override fun write(value: CoreCircleStatus, buf: ByteBuffer) {
+            FfiConverterString.write(value.`circleId`, buf)
+            FfiConverterTypeCoreFormationState.write(value.`state`, buf)
+            FfiConverterByteArray.write(value.`rosterCommitment`, buf)
+            FfiConverterUByte.write(value.`rosterSize`, buf)
+            FfiConverterUByte.write(value.`confirmationsReceived`, buf)
+            FfiConverterString.write(value.`formationId`, buf)
+            FfiConverterULong.write(value.`expiresAt`, buf)
+            FfiConverterTypeCoreFormationOutcome.write(value.`formationOutcome`, buf)
+    }
+}
+
+
+
+data class CoreClientAdmission (
+    var `required`: List<kotlin.String>
+    , 
+    var `attesters`: List<kotlin.String>
+    , 
+    var `issuerKeys`: List<CoreIssuerKey>
+    , 
+    var `maxTokensPerRequest`: kotlin.ULong
+    , 
+    var `tokensPerCredentialPerDay`: kotlin.ULong
+    , 
+    var `requestsPerMinute`: kotlin.ULong
+    , 
+    var `newCirclesPerHour`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreClientAdmission: FfiConverterRustBuffer<CoreClientAdmission> {
+    override fun read(buf: ByteBuffer): CoreClientAdmission {
+        return CoreClientAdmission(
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceTypeCoreIssuerKey.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CoreClientAdmission) = (
+            FfiConverterSequenceString.allocationSize(value.`required`) +
+            FfiConverterSequenceString.allocationSize(value.`attesters`) +
+            FfiConverterSequenceTypeCoreIssuerKey.allocationSize(value.`issuerKeys`) +
+            FfiConverterULong.allocationSize(value.`maxTokensPerRequest`) +
+            FfiConverterULong.allocationSize(value.`tokensPerCredentialPerDay`) +
+            FfiConverterULong.allocationSize(value.`requestsPerMinute`) +
+            FfiConverterULong.allocationSize(value.`newCirclesPerHour`)
+    )
+
+    override fun write(value: CoreClientAdmission, buf: ByteBuffer) {
+            FfiConverterSequenceString.write(value.`required`, buf)
+            FfiConverterSequenceString.write(value.`attesters`, buf)
+            FfiConverterSequenceTypeCoreIssuerKey.write(value.`issuerKeys`, buf)
+            FfiConverterULong.write(value.`maxTokensPerRequest`, buf)
+            FfiConverterULong.write(value.`tokensPerCredentialPerDay`, buf)
+            FfiConverterULong.write(value.`requestsPerMinute`, buf)
+            FfiConverterULong.write(value.`newCirclesPerHour`, buf)
+    }
+}
+
+
+
 data class CoreHttpHeader (
     var `name`: kotlin.String
     , 
@@ -2223,6 +3625,337 @@ public object FfiConverterTypeCoreHttpResponse: FfiConverterRustBuffer<CoreHttpR
 
 
 
+data class CoreIssuerKey (
+    var `tokenKeyId`: kotlin.ByteArray
+    , 
+    var `publicKey`: kotlin.ByteArray
+    , 
+    var `notAfter`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreIssuerKey: FfiConverterRustBuffer<CoreIssuerKey> {
+    override fun read(buf: ByteBuffer): CoreIssuerKey {
+        return CoreIssuerKey(
+            FfiConverterByteArray.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CoreIssuerKey) = (
+            FfiConverterByteArray.allocationSize(value.`tokenKeyId`) +
+            FfiConverterByteArray.allocationSize(value.`publicKey`) +
+            FfiConverterULong.allocationSize(value.`notAfter`)
+    )
+
+    override fun write(value: CoreIssuerKey, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`tokenKeyId`, buf)
+            FfiConverterByteArray.write(value.`publicKey`, buf)
+            FfiConverterULong.write(value.`notAfter`, buf)
+    }
+}
+
+
+
+data class CoreLeaveReceipt (
+    var `circleId`: kotlin.String
+    , 
+    var `memberId`: kotlin.String
+    , 
+    var `closedAt`: kotlin.ULong
+    , 
+    var `finalHead`: kotlin.ULong
+    , 
+    var `departedAt`: kotlin.ULong
+    , 
+    var `receiptExpiresAt`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreLeaveReceipt: FfiConverterRustBuffer<CoreLeaveReceipt> {
+    override fun read(buf: ByteBuffer): CoreLeaveReceipt {
+        return CoreLeaveReceipt(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CoreLeaveReceipt) = (
+            FfiConverterString.allocationSize(value.`circleId`) +
+            FfiConverterString.allocationSize(value.`memberId`) +
+            FfiConverterULong.allocationSize(value.`closedAt`) +
+            FfiConverterULong.allocationSize(value.`finalHead`) +
+            FfiConverterULong.allocationSize(value.`departedAt`) +
+            FfiConverterULong.allocationSize(value.`receiptExpiresAt`)
+    )
+
+    override fun write(value: CoreLeaveReceipt, buf: ByteBuffer) {
+            FfiConverterString.write(value.`circleId`, buf)
+            FfiConverterString.write(value.`memberId`, buf)
+            FfiConverterULong.write(value.`closedAt`, buf)
+            FfiConverterULong.write(value.`finalHead`, buf)
+            FfiConverterULong.write(value.`departedAt`, buf)
+            FfiConverterULong.write(value.`receiptExpiresAt`, buf)
+    }
+}
+
+
+
+data class CoreLogHead (
+    var `state`: CoreCircleState
+    , 
+    var `head`: kotlin.ULong
+    , 
+    var `retentionFloor`: kotlin.ULong
+    , 
+    var `minimumRetentionSeconds`: kotlin.ULong
+    , 
+    var `closedAt`: kotlin.ULong?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreLogHead: FfiConverterRustBuffer<CoreLogHead> {
+    override fun read(buf: ByteBuffer): CoreLogHead {
+        return CoreLogHead(
+            FfiConverterTypeCoreCircleState.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CoreLogHead) = (
+            FfiConverterTypeCoreCircleState.allocationSize(value.`state`) +
+            FfiConverterULong.allocationSize(value.`head`) +
+            FfiConverterULong.allocationSize(value.`retentionFloor`) +
+            FfiConverterULong.allocationSize(value.`minimumRetentionSeconds`) +
+            FfiConverterOptionalULong.allocationSize(value.`closedAt`)
+    )
+
+    override fun write(value: CoreLogHead, buf: ByteBuffer) {
+            FfiConverterTypeCoreCircleState.write(value.`state`, buf)
+            FfiConverterULong.write(value.`head`, buf)
+            FfiConverterULong.write(value.`retentionFloor`, buf)
+            FfiConverterULong.write(value.`minimumRetentionSeconds`, buf)
+            FfiConverterOptionalULong.write(value.`closedAt`, buf)
+    }
+}
+
+
+
+data class CoreLogMessage (
+    var `messageId`: kotlin.String
+    , 
+    var `senderMemberId`: kotlin.String
+    , 
+    var `sequence`: kotlin.ULong
+    , 
+    var `storedAt`: kotlin.String
+    , 
+    var `payload`: kotlin.ByteArray
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreLogMessage: FfiConverterRustBuffer<CoreLogMessage> {
+    override fun read(buf: ByteBuffer): CoreLogMessage {
+        return CoreLogMessage(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CoreLogMessage) = (
+            FfiConverterString.allocationSize(value.`messageId`) +
+            FfiConverterString.allocationSize(value.`senderMemberId`) +
+            FfiConverterULong.allocationSize(value.`sequence`) +
+            FfiConverterString.allocationSize(value.`storedAt`) +
+            FfiConverterByteArray.allocationSize(value.`payload`)
+    )
+
+    override fun write(value: CoreLogMessage, buf: ByteBuffer) {
+            FfiConverterString.write(value.`messageId`, buf)
+            FfiConverterString.write(value.`senderMemberId`, buf)
+            FfiConverterULong.write(value.`sequence`, buf)
+            FfiConverterString.write(value.`storedAt`, buf)
+            FfiConverterByteArray.write(value.`payload`, buf)
+    }
+}
+
+
+
+data class CoreMessagePage (
+    var `messages`: List<CoreLogMessage>
+    , 
+    var `nextCursor`: kotlin.ULong
+    , 
+    var `headAtRead`: kotlin.ULong
+    , 
+    var `retentionFloorAtRead`: kotlin.ULong
+    , 
+    var `hasMore`: kotlin.Boolean
+    , 
+    var `stateAtRead`: CoreCircleState
+    , 
+    var `closedAt`: kotlin.ULong?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreMessagePage: FfiConverterRustBuffer<CoreMessagePage> {
+    override fun read(buf: ByteBuffer): CoreMessagePage {
+        return CoreMessagePage(
+            FfiConverterSequenceTypeCoreLogMessage.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterTypeCoreCircleState.read(buf),
+            FfiConverterOptionalULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CoreMessagePage) = (
+            FfiConverterSequenceTypeCoreLogMessage.allocationSize(value.`messages`) +
+            FfiConverterULong.allocationSize(value.`nextCursor`) +
+            FfiConverterULong.allocationSize(value.`headAtRead`) +
+            FfiConverterULong.allocationSize(value.`retentionFloorAtRead`) +
+            FfiConverterBoolean.allocationSize(value.`hasMore`) +
+            FfiConverterTypeCoreCircleState.allocationSize(value.`stateAtRead`) +
+            FfiConverterOptionalULong.allocationSize(value.`closedAt`)
+    )
+
+    override fun write(value: CoreMessagePage, buf: ByteBuffer) {
+            FfiConverterSequenceTypeCoreLogMessage.write(value.`messages`, buf)
+            FfiConverterULong.write(value.`nextCursor`, buf)
+            FfiConverterULong.write(value.`headAtRead`, buf)
+            FfiConverterULong.write(value.`retentionFloorAtRead`, buf)
+            FfiConverterBoolean.write(value.`hasMore`, buf)
+            FfiConverterTypeCoreCircleState.write(value.`stateAtRead`, buf)
+            FfiConverterOptionalULong.write(value.`closedAt`, buf)
+    }
+}
+
+
+
+/**
+ * The values of an offer a Circle pins (CP-0001 G.3).
+ */
+data class CorePinnedOffer (
+    var `maxRetainedMessages`: kotlin.ULong
+    , 
+    var `maxRetainedPayloadBytes`: kotlin.ULong
+    , 
+    var `dataRequestsPerMemberPerMinute`: kotlin.ULong
+    , 
+    var `controlRequestsPerMemberPerMinute`: kotlin.ULong
+    , 
+    var `newAppendsPerMemberPerDay`: kotlin.ULong
+    , 
+    var `retentionSeconds`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCorePinnedOffer: FfiConverterRustBuffer<CorePinnedOffer> {
+    override fun read(buf: ByteBuffer): CorePinnedOffer {
+        return CorePinnedOffer(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CorePinnedOffer) = (
+            FfiConverterULong.allocationSize(value.`maxRetainedMessages`) +
+            FfiConverterULong.allocationSize(value.`maxRetainedPayloadBytes`) +
+            FfiConverterULong.allocationSize(value.`dataRequestsPerMemberPerMinute`) +
+            FfiConverterULong.allocationSize(value.`controlRequestsPerMemberPerMinute`) +
+            FfiConverterULong.allocationSize(value.`newAppendsPerMemberPerDay`) +
+            FfiConverterULong.allocationSize(value.`retentionSeconds`)
+    )
+
+    override fun write(value: CorePinnedOffer, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`maxRetainedMessages`, buf)
+            FfiConverterULong.write(value.`maxRetainedPayloadBytes`, buf)
+            FfiConverterULong.write(value.`dataRequestsPerMemberPerMinute`, buf)
+            FfiConverterULong.write(value.`controlRequestsPerMemberPerMinute`, buf)
+            FfiConverterULong.write(value.`newAppendsPerMemberPerDay`, buf)
+            FfiConverterULong.write(value.`retentionSeconds`, buf)
+    }
+}
+
+
+
 /**
  * RFC 9457 problem details with the CirclePost extension members.
  */
@@ -2294,6 +4027,107 @@ public object FfiConverterTypeCoreProblem: FfiConverterRustBuffer<CoreProblem> {
             FfiConverterOptionalULong.write(value.`requestedCursor`, buf)
             FfiConverterOptionalULong.write(value.`retentionFloor`, buf)
             FfiConverterOptionalULong.write(value.`head`, buf)
+    }
+}
+
+
+
+data class CorePushCapability (
+    var `platforms`: List<kotlin.String>
+    , 
+    var `modes`: List<kotlin.String>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCorePushCapability: FfiConverterRustBuffer<CorePushCapability> {
+    override fun read(buf: ByteBuffer): CorePushCapability {
+        return CorePushCapability(
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CorePushCapability) = (
+            FfiConverterSequenceString.allocationSize(value.`platforms`) +
+            FfiConverterSequenceString.allocationSize(value.`modes`)
+    )
+
+    override fun write(value: CorePushCapability, buf: ByteBuffer) {
+            FfiConverterSequenceString.write(value.`platforms`, buf)
+            FfiConverterSequenceString.write(value.`modes`, buf)
+    }
+}
+
+
+
+data class CoreRotationStatus (
+    var `memberId`: kotlin.String
+    , 
+    var `oldKeyId`: kotlin.String
+    , 
+    var `newKeyId`: kotlin.String
+    , 
+    var `state`: CoreRotationState
+    , 
+    var `createdAt`: kotlin.String
+    , 
+    var `expiresAt`: kotlin.String
+    , 
+    var `confirmedAt`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreRotationStatus: FfiConverterRustBuffer<CoreRotationStatus> {
+    override fun read(buf: ByteBuffer): CoreRotationStatus {
+        return CoreRotationStatus(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeCoreRotationState.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CoreRotationStatus) = (
+            FfiConverterString.allocationSize(value.`memberId`) +
+            FfiConverterString.allocationSize(value.`oldKeyId`) +
+            FfiConverterString.allocationSize(value.`newKeyId`) +
+            FfiConverterTypeCoreRotationState.allocationSize(value.`state`) +
+            FfiConverterString.allocationSize(value.`createdAt`) +
+            FfiConverterString.allocationSize(value.`expiresAt`) +
+            FfiConverterOptionalString.allocationSize(value.`confirmedAt`)
+    )
+
+    override fun write(value: CoreRotationStatus, buf: ByteBuffer) {
+            FfiConverterString.write(value.`memberId`, buf)
+            FfiConverterString.write(value.`oldKeyId`, buf)
+            FfiConverterString.write(value.`newKeyId`, buf)
+            FfiConverterTypeCoreRotationState.write(value.`state`, buf)
+            FfiConverterString.write(value.`createdAt`, buf)
+            FfiConverterString.write(value.`expiresAt`, buf)
+            FfiConverterOptionalString.write(value.`confirmedAt`, buf)
     }
 }
 
@@ -2540,6 +4374,214 @@ public object FfiConverterTypeCodeMessageKind: FfiConverterRustBuffer<CodeMessag
 
 
 
+
+enum class CoreCircleState {
+    
+    ACTIVE,
+    CLOSED;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreCircleState: FfiConverterRustBuffer<CoreCircleState> {
+    override fun read(buf: ByteBuffer) = try {
+        CoreCircleState.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: CoreCircleState) = 4UL
+
+    override fun write(value: CoreCircleState, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+
+/**
+ * Why the core could not prepare or accept a call.
+ */
+sealed class CoreClientException: kotlin.Exception() {
+    
+    /**
+     * A CirclePost error; `outcome_unknown` says whether a mutating request
+     * may have been applied.
+     */
+    class CirclePost(
+        
+        val `detail`: kotlin.String, 
+        
+        val `error`: CirclePostFailure, 
+        
+        val `outcomeUnknown`: kotlin.Boolean
+        ) : CoreClientException() {
+        override val message
+            get() = "detail=${ `detail` }, error=${ `error` }, outcomeUnknown=${ `outcomeUnknown` }"
+    }
+    
+    /**
+     * An identifier or value the core cannot read.
+     */
+    class InvalidInput(
+        
+        val `detail`: kotlin.String
+        ) : CoreClientException() {
+        override val message
+            get() = "detail=${ `detail` }"
+    }
+    
+
+    
+
+
+    companion object ErrorHandler : UniffiRustCallStatusErrorHandler<CoreClientException> {
+        override fun lift(error_buf: RustBuffer.ByValue): CoreClientException = FfiConverterTypeCoreClientError.lift(error_buf)
+    }
+
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreClientError : FfiConverterRustBuffer<CoreClientException> {
+    override fun read(buf: ByteBuffer): CoreClientException {
+        
+
+        return when(buf.getInt()) {
+            1 -> CoreClientException.CirclePost(
+                FfiConverterString.read(buf),
+                FfiConverterTypeCirclePostFailure.read(buf),
+                FfiConverterBoolean.read(buf),
+                )
+            2 -> CoreClientException.InvalidInput(
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: CoreClientException): ULong {
+        return when(value) {
+            is CoreClientException.CirclePost -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`detail`)
+                + FfiConverterTypeCirclePostFailure.allocationSize(value.`error`)
+                + FfiConverterBoolean.allocationSize(value.`outcomeUnknown`)
+            )
+            is CoreClientException.InvalidInput -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`detail`)
+            )
+        }
+    }
+
+    override fun write(value: CoreClientException, buf: ByteBuffer) {
+        when(value) {
+            is CoreClientException.CirclePost -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`detail`, buf)
+                FfiConverterTypeCirclePostFailure.write(value.`error`, buf)
+                FfiConverterBoolean.write(value.`outcomeUnknown`, buf)
+                Unit
+            }
+            is CoreClientException.InvalidInput -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`detail`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+
+}
+
+
+
+
+enum class CoreFormationOutcome {
+    
+    PENDING,
+    ACTIVATED,
+    ABORTED,
+    EXPIRED;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreFormationOutcome: FfiConverterRustBuffer<CoreFormationOutcome> {
+    override fun read(buf: ByteBuffer) = try {
+        CoreFormationOutcome.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: CoreFormationOutcome) = 4UL
+
+    override fun write(value: CoreFormationOutcome, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class CoreFormationState {
+    
+    PENDING,
+    ACTIVE,
+    CLOSED;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreFormationState: FfiConverterRustBuffer<CoreFormationState> {
+    override fun read(buf: ByteBuffer) = try {
+        CoreFormationState.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: CoreFormationState) = 4UL
+
+    override fun write(value: CoreFormationState, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
 /**
  * What the transport made of one request.
  */
@@ -2619,6 +4661,327 @@ public object FfiConverterTypeCoreHttpResult : FfiConverterRustBuffer<CoreHttpRe
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * What a successful call returns.
+ */
+sealed class CoreReply {
+    
+    data class Capabilities(
+        val `capabilities`: org.circlepost.ffi.CoreCapabilities) : CoreReply()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Provision (201/200), activation (202/200) or formation abort.
+     */
+    data class CircleStatus(
+        val `status`: org.circlepost.ffi.CoreCircleStatus, 
+        val `httpStatus`: kotlin.UShort) : CoreReply()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Head(
+        val `head`: org.circlepost.ffi.CoreLogHead) : CoreReply()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * `created` is true for 201, false for the replay of an identical Append.
+     */
+    data class Appended(
+        val `receipt`: org.circlepost.ffi.CoreAppendReceipt, 
+        val `created`: kotlin.Boolean) : CoreReply()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Page(
+        val `page`: org.circlepost.ffi.CoreMessagePage) : CoreReply()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Left(
+        val `receipt`: org.circlepost.ffi.CoreLeaveReceipt) : CoreReply()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class PushRegistered(
+        val `created`: kotlin.Boolean) : CoreReply()
+        
+    {
+        
+
+        companion object
+    }
+    
+    object PushUnregistered : CoreReply()
+    
+    
+    data class Rotation(
+        val `status`: org.circlepost.ffi.CoreRotationStatus) : CoreReply()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class AdmissionTokens(
+        val `tokenKeyId`: kotlin.ByteArray, 
+        val `blindSignatures`: List<kotlin.ByteArray>) : CoreReply()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreReply : FfiConverterRustBuffer<CoreReply>{
+    override fun read(buf: ByteBuffer): CoreReply {
+        return when(buf.getInt()) {
+            1 -> CoreReply.Capabilities(
+                FfiConverterTypeCoreCapabilities.read(buf),
+                )
+            2 -> CoreReply.CircleStatus(
+                FfiConverterTypeCoreCircleStatus.read(buf),
+                FfiConverterUShort.read(buf),
+                )
+            3 -> CoreReply.Head(
+                FfiConverterTypeCoreLogHead.read(buf),
+                )
+            4 -> CoreReply.Appended(
+                FfiConverterTypeCoreAppendReceipt.read(buf),
+                FfiConverterBoolean.read(buf),
+                )
+            5 -> CoreReply.Page(
+                FfiConverterTypeCoreMessagePage.read(buf),
+                )
+            6 -> CoreReply.Left(
+                FfiConverterTypeCoreLeaveReceipt.read(buf),
+                )
+            7 -> CoreReply.PushRegistered(
+                FfiConverterBoolean.read(buf),
+                )
+            8 -> CoreReply.PushUnregistered
+            9 -> CoreReply.Rotation(
+                FfiConverterTypeCoreRotationStatus.read(buf),
+                )
+            10 -> CoreReply.AdmissionTokens(
+                FfiConverterByteArray.read(buf),
+                FfiConverterSequenceByteArray.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: CoreReply): ULong = when(value) {
+        is CoreReply.Capabilities -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeCoreCapabilities.allocationSize(value.`capabilities`)
+            )
+        }
+        is CoreReply.CircleStatus -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeCoreCircleStatus.allocationSize(value.`status`)
+                + FfiConverterUShort.allocationSize(value.`httpStatus`)
+            )
+        }
+        is CoreReply.Head -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeCoreLogHead.allocationSize(value.`head`)
+            )
+        }
+        is CoreReply.Appended -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeCoreAppendReceipt.allocationSize(value.`receipt`)
+                + FfiConverterBoolean.allocationSize(value.`created`)
+            )
+        }
+        is CoreReply.Page -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeCoreMessagePage.allocationSize(value.`page`)
+            )
+        }
+        is CoreReply.Left -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeCoreLeaveReceipt.allocationSize(value.`receipt`)
+            )
+        }
+        is CoreReply.PushRegistered -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterBoolean.allocationSize(value.`created`)
+            )
+        }
+        is CoreReply.PushUnregistered -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is CoreReply.Rotation -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeCoreRotationStatus.allocationSize(value.`status`)
+            )
+        }
+        is CoreReply.AdmissionTokens -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterByteArray.allocationSize(value.`tokenKeyId`)
+                + FfiConverterSequenceByteArray.allocationSize(value.`blindSignatures`)
+            )
+        }
+    }
+
+    override fun write(value: CoreReply, buf: ByteBuffer) {
+        when(value) {
+            is CoreReply.Capabilities -> {
+                buf.putInt(1)
+                FfiConverterTypeCoreCapabilities.write(value.`capabilities`, buf)
+                Unit
+            }
+            is CoreReply.CircleStatus -> {
+                buf.putInt(2)
+                FfiConverterTypeCoreCircleStatus.write(value.`status`, buf)
+                FfiConverterUShort.write(value.`httpStatus`, buf)
+                Unit
+            }
+            is CoreReply.Head -> {
+                buf.putInt(3)
+                FfiConverterTypeCoreLogHead.write(value.`head`, buf)
+                Unit
+            }
+            is CoreReply.Appended -> {
+                buf.putInt(4)
+                FfiConverterTypeCoreAppendReceipt.write(value.`receipt`, buf)
+                FfiConverterBoolean.write(value.`created`, buf)
+                Unit
+            }
+            is CoreReply.Page -> {
+                buf.putInt(5)
+                FfiConverterTypeCoreMessagePage.write(value.`page`, buf)
+                Unit
+            }
+            is CoreReply.Left -> {
+                buf.putInt(6)
+                FfiConverterTypeCoreLeaveReceipt.write(value.`receipt`, buf)
+                Unit
+            }
+            is CoreReply.PushRegistered -> {
+                buf.putInt(7)
+                FfiConverterBoolean.write(value.`created`, buf)
+                Unit
+            }
+            is CoreReply.PushUnregistered -> {
+                buf.putInt(8)
+                Unit
+            }
+            is CoreReply.Rotation -> {
+                buf.putInt(9)
+                FfiConverterTypeCoreRotationStatus.write(value.`status`, buf)
+                Unit
+            }
+            is CoreReply.AdmissionTokens -> {
+                buf.putInt(10)
+                FfiConverterByteArray.write(value.`tokenKeyId`, buf)
+                FfiConverterSequenceByteArray.write(value.`blindSignatures`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+
+enum class CoreRotationState {
+    
+    PENDING,
+    CONFIRMED,
+    EXPIRED;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreRotationState: FfiConverterRustBuffer<CoreRotationState> {
+    override fun read(buf: ByteBuffer) = try {
+        CoreRotationState.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: CoreRotationState) = 4UL
+
+    override fun write(value: CoreRotationState, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
     }
 }
 
@@ -3832,6 +6195,158 @@ public object FfiConverterOptionalTypeAuthorizationSigner: FfiConverterRustBuffe
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeCoreClientAdmission: FfiConverterRustBuffer<CoreClientAdmission?> {
+    override fun read(buf: ByteBuffer): CoreClientAdmission? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeCoreClientAdmission.read(buf)
+    }
+
+    override fun allocationSize(value: CoreClientAdmission?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeCoreClientAdmission.allocationSize(value)
+        }
+    }
+
+    override fun write(value: CoreClientAdmission?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeCoreClientAdmission.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeCorePinnedOffer: FfiConverterRustBuffer<CorePinnedOffer?> {
+    override fun read(buf: ByteBuffer): CorePinnedOffer? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeCorePinnedOffer.read(buf)
+    }
+
+    override fun allocationSize(value: CorePinnedOffer?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeCorePinnedOffer.allocationSize(value)
+        }
+    }
+
+    override fun write(value: CorePinnedOffer?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeCorePinnedOffer.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeCorePushCapability: FfiConverterRustBuffer<CorePushCapability?> {
+    override fun read(buf: ByteBuffer): CorePushCapability? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeCorePushCapability.read(buf)
+    }
+
+    override fun allocationSize(value: CorePushCapability?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeCorePushCapability.allocationSize(value)
+        }
+    }
+
+    override fun write(value: CorePushCapability?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeCorePushCapability.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.String>> {
+    override fun read(buf: ByteBuffer): List<kotlin.String> {
+        val len = buf.getInt()
+        return List<kotlin.String>(len) {
+            FfiConverterString.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.String>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterString.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.String>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterString.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.ByteArray>> {
+    override fun read(buf: ByteBuffer): List<kotlin.ByteArray> {
+        val len = buf.getInt()
+        return List<kotlin.ByteArray>(len) {
+            FfiConverterByteArray.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.ByteArray>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterByteArray.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.ByteArray>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterByteArray.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeCoreHttpHeader: FfiConverterRustBuffer<List<CoreHttpHeader>> {
     override fun read(buf: ByteBuffer): List<CoreHttpHeader> {
         val len = buf.getInt()
@@ -3850,6 +6365,62 @@ public object FfiConverterSequenceTypeCoreHttpHeader: FfiConverterRustBuffer<Lis
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeCoreHttpHeader.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeCoreIssuerKey: FfiConverterRustBuffer<List<CoreIssuerKey>> {
+    override fun read(buf: ByteBuffer): List<CoreIssuerKey> {
+        val len = buf.getInt()
+        return List<CoreIssuerKey>(len) {
+            FfiConverterTypeCoreIssuerKey.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<CoreIssuerKey>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeCoreIssuerKey.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<CoreIssuerKey>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeCoreIssuerKey.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeCoreLogMessage: FfiConverterRustBuffer<List<CoreLogMessage>> {
+    override fun read(buf: ByteBuffer): List<CoreLogMessage> {
+        val len = buf.getInt()
+        return List<CoreLogMessage>(len) {
+            FfiConverterTypeCoreLogMessage.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<CoreLogMessage>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeCoreLogMessage.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<CoreLogMessage>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeCoreLogMessage.write(it, buf)
         }
     }
 }

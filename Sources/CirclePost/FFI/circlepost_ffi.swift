@@ -1,0 +1,1 @@
+../../../rust/circlepost-ffi/bindings/swift/circlepost_ffi.swift

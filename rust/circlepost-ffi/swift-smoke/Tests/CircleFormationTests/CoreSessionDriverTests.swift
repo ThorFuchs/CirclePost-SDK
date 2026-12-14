@@ -4,10 +4,7 @@
 // table that the Swift CircleSession implementation sent before S16b-2b:
 // the retirement rule of SDK-D21 §3 item 3, here locally; the interop suite
 // does the same against both servers.
-import CircleCore
-import CircleFormation
-import CircleMLS
-import CircleSDK
+import CirclePost
 import Foundation
 import XCTest
 
@@ -25,7 +22,7 @@ private struct SwiftPath: Path {
     let session: CircleSession
     var member: String { session.credential.memberID.text }
 
-    func outcome(_ o: CircleCore.SendOutcome?) -> String {
+    func outcome(_ o: SendOutcome?) -> String {
         switch o {
         case let .accepted(_, sequence): "accepted \(sequence)"
         case .notAccepted: "not accepted"

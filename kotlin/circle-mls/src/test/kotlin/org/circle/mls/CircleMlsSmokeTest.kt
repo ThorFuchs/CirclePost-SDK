@@ -49,8 +49,8 @@ private fun hex(text: String) = ByteArray(text.length / 2) { text.substring(it *
 private fun nowSeconds() = (System.currentTimeMillis() / 1000).toULong()
 
 // RFC 8032 test-vector public keys stand in for CirclePost HTTP keys.
-private val creatorKey = AuthorizationKey(memberId(7), hex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"))
-private val inviteeKey = AuthorizationKey(memberId(8), hex("3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"))
+private val creatorKey = AuthorizationPublicKey(memberId(7), hex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"))
+private val inviteeKey = AuthorizationPublicKey(memberId(8), hex("3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"))
 
 class CircleMlsSmokeTest {
     /** Forms a two-member Circle and pins [CIRCLE] on both; returns (creator, joiner) results. */

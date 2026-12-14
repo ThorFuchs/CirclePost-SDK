@@ -28,7 +28,7 @@ use circlepost_core::rng::OsRng;
 use crate::circle::new_mls_identity;
 use crate::error::{CircleMlsError, Result};
 use crate::formation::code_session::{CodeEntry, CodeOffer, InitiatorOutcome, InviteeOutcome, NewCodeInvitee, VerifiedCode};
-use crate::formation_api::{auth_value, load, output, random_member_id, save, status, AuthorizationKey, FormationOutput, FormationStatus};
+use crate::formation_api::{auth_value, load, output, random_member_id, save, status, AuthorizationPublicKey, FormationOutput, FormationStatus};
 use crate::store;
 use crate::CircleMls;
 
@@ -207,7 +207,7 @@ impl CircleMls {
         &self,
         entry: Arc<FormationCodeEntry>,
         c2: Vec<u8>,
-        authorization_key: AuthorizationKey,
+        authorization_key: AuthorizationPublicKey,
         now: u64,
     ) -> Result<CodeJoin> {
         let mut entry = entry.entry.lock().map_err(poisoned)?;

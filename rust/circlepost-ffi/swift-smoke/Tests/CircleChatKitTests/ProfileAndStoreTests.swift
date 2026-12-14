@@ -1,6 +1,6 @@
 import CircleChatKit
 @testable import CircleChatSQLite
-import CircleSDK
+import CirclePost
 import SQLiteSwift
 import Foundation
 import XCTest
