@@ -1,6 +1,8 @@
-// Core/Pull for one active Circle (CP-0001 §6, CP-AP-001 §9, CP-MLS-001):
-// the circlepost-mls core prepares and integrates records, CirclePostClient moves them.
-// Pull is authoritative: the own record counts as sent only once its exact
+// Core/Pull for one active Circle (CP-0001 §6, CP-AP-001 §9, CP-MLS-001).
+// Since S16b-2b (SDK-D21 §3.6) every decision runs in the Rust core's
+// session machine over the FFI (`CoreSessionDriver`): it prepares, signs
+// (through the Swift key), checks and integrates; Swift only moves the
+// prepared requests over the client's transport. Pull is authoritative: the own record counts as sent only once its exact
 // echo is integrated from the log. The session never retargets a prepared
 // record and never resubmits it with different bytes, MessageID or atHead.
 import CircleMLS
@@ -93,6 +95,20 @@ public struct CircleSession: Sendable {
         CircleSession(engine: engine, client: client, credential: credential, circleID: circleID, clock: clock)
     }
 
+    /// Runs one command in the core. The core session holds no state between
+    /// commands (the engine is durable), so each command gets a fresh one.
+    private func run(_ command: SessionCommand, next: CircleSDK.AuthorizationKey? = nil) async throws -> SessionCompletion {
+        let driver = try CoreSessionDriver(
+            engine: engine, origin: client.origin, circleID: circleID, memberID: credential.memberID,
+            transport: client.transport, clock: clock)
+        do {
+            return try await driver.run(
+                command, signer: AuthorizationKeySigner(credential.key), next: next.map(AuthorizationKeySigner.init))
+        } catch let error as SessionException {
+            throw Self.translate(error)
+        }
+    }
+
     // MARK: - Pull
 
     /// Fetches every entry after the local cursor up to the head observed by
@@ -102,51 +118,10 @@ public struct CircleSession: Sendable {
     /// engine at its durable cursor (CP-MLS-001: no skip).
     @discardableResult
     public func pull() async throws -> PullResult {
-        var integrated = 0
-        var headAtRead: UInt64 = 0
-        var closedAt: UInt64?
-        while true {
-            let status = try engine.status(circleId: circleID.text)
-            if let blocked = status.blocked {
-                return PullResult(integrated: integrated, cursor: status.cursor, headAtRead: headAtRead, blocked: blocked, closedAt: closedAt)
-            }
-            // A drained closed Circle has nothing left to read; after the
-            // own Leave the provider no longer serves this Member at all.
-            if status.phase == .closed, let finalHead = status.finalHead, status.cursor == finalHead {
-                return PullResult(integrated: integrated, cursor: status.cursor, headAtRead: max(headAtRead, finalHead), blocked: nil, closedAt: closedAt)
-            }
-            let page: MessagePage
-            do {
-                page = try await client.fetch(circleID, after: status.cursor, as: credential)
-            } catch let CirclePostError.problem(problem, _) where problem.code == "circlepost.cursor_expired" {
-                guard let floor = problem.retentionFloor, floor > status.cursor + 1 else { throw CirclePostError.problem(problem, retryAfterSeconds: nil) }
-                try engine.markGap(circleId: circleID.text, retentionFloor: floor)
-                continue
-            }
-            headAtRead = page.headAtRead
-            if page.stateAtRead == .closed {
-                closedAt = page.closedAt
-                // Idempotent for the same final head; a different one is a
-                // provider contradiction and surfaces as an engine error.
-                try engine.markClosed(circleId: circleID.text, finalHead: page.headAtRead)
-            }
-            for message in page.messages {
-                let outcome = try engine.receive(circleId: circleID.text, entry: LogEntry(
-                    sequence: message.sequence,
-                    senderMemberId: message.senderMemberID.text,
-                    messageId: message.messageID.text,
-                    payload: message.payload))
-                if case let .blocked(reason, detail) = outcome {
-                    let cursor = try engine.status(circleId: circleID.text).cursor
-                    return PullResult(integrated: integrated, cursor: cursor, headAtRead: headAtRead, blocked: "\(reason): \(detail)", closedAt: closedAt)
-                }
-                integrated += 1
-            }
-            if !page.hasMore || page.messages.isEmpty {
-                let cursor = try engine.status(circleId: circleID.text).cursor
-                return PullResult(integrated: integrated, cursor: cursor, headAtRead: headAtRead, blocked: nil, closedAt: closedAt)
-            }
+        guard case let .pulled(integrated, cursor, headAtRead, blocked, closedAt) = try await run(.pull) else {
+            throw CirclePostError.inconsistentResponse("the core answered Pull with another completion")
         }
+        return PullResult(integrated: Int(integrated), cursor: cursor, headAtRead: headAtRead, blocked: blocked, closedAt: closedAt)
     }
 
     /// The engine's unacknowledged app events in log order.
@@ -164,85 +139,31 @@ public struct CircleSession: Sendable {
     /// Pulls to the head, prepares one application record at that head and
     /// sends it once.
     public func send(_ plaintext: Data, intentRef: String? = nil) async throws -> SendOutcome {
-        try await prepareAndSend { atHead, messageID in
-            try engine.prepareApplication(
-                circleId: circleID.text, atHead: atHead, messageId: messageID, plaintext: plaintext, intentRef: intentRef)
-        }
+        try Self.sent(try await run(.send(plaintext: plaintext, intentRef: intentRef)))
     }
 
     /// Pulls to the head, prepares an empty-proposal self-update Commit and
     /// sends it once. The new epoch applies when its own echo is integrated.
     public func selfUpdate() async throws -> SendOutcome {
-        try await prepareAndSend { atHead, messageID in
-            try engine.prepareSelfUpdate(circleId: circleID.text, atHead: atHead, messageId: messageID)
-        }
+        try Self.sent(try await run(.selfUpdate))
     }
 
     /// Sends the unresolved prepared record again, exactly as prepared
     /// (same MessageID, atHead and bytes; a fresh HTTP proof). `nil` when no
     /// record is pending.
     public func resumePending() async throws -> SendOutcome? {
-        guard let record = try engine.pendingRecord(circleId: circleID.text), !record.cancelled else { return nil }
-        return try await transmit(record)
+        let completion = try await run(.resumePending)
+        if case .nothingPending = completion { return nil }
+        return try Self.sent(completion)
     }
 
-    private func prepareAndSend(_ prepare: (UInt64, String) throws -> PreparedRecord) async throws -> SendOutcome {
-        let status = try engine.status(circleId: circleID.text)
-        if status.leaving { throw CircleSessionError.leaving }
-        if let pending = status.pending {
-            throw CircleSessionError.pendingRecord(messageID: pending.messageId)
+    private static func sent(_ completion: SessionCompletion) throws -> SendOutcome {
+        switch completion {
+        case let .sent(.accepted(messageID, sequence)): return .accepted(messageID: messageID, sequence: sequence)
+        case let .sent(.notAccepted(messageID)): return .notAccepted(messageID: messageID)
+        case let .sent(.pending(messageID, reason, retryAfter)): return .pending(messageID: messageID, reason: reason, retryAfter: retryAfter)
+        default: throw CirclePostError.inconsistentResponse("the core answered a send with \(completion)")
         }
-        let pulled = try await pull()
-        if let blocked = pulled.blocked { throw CircleSessionError.blocked(blocked) }
-        let afterPull = try engine.status(circleId: circleID.text)
-        if afterPull.phase == .closed { throw CircleSessionError.closed(finalHead: afterPull.finalHead) }
-        let messageID = try MessageID(issuedAt: clock())
-        let record = try prepare(pulled.cursor, messageID.text)
-        return try await transmit(record)
-    }
-
-    private func transmit(_ record: PreparedRecord) async throws -> SendOutcome {
-        let messageID = try MessageID(record.messageId)
-        let sequence: UInt64
-        do {
-            let result = try await client.append(
-                circleID, atHead: record.atHead, messageID: messageID, payload: record.bytes, as: credential)
-            try engine.recordReceipt(
-                circleId: circleID.text, messageId: record.messageId,
-                sequence: result.receipt.sequence, digest: result.receipt.payloadDigest.sha256)
-            sequence = result.receipt.sequence
-        } catch let CirclePostError.problem(problem, retryAfter) {
-            switch (problem.status, problem.code) {
-            case (409, "circlepost.head_changed"):
-                // The slot is taken. Pull integrates the winner, which
-                // resolves the own record as not accepted.
-                let pulled = try await pull()
-                if let blocked = pulled.blocked { throw CircleSessionError.blocked(blocked) }
-                if try engine.pendingRecord(circleId: circleID.text)?.messageId == record.messageId {
-                    return .pending(messageID: record.messageId, reason: "head changed; awaiting the log", retryAfter: nil)
-                }
-                return .notAccepted(messageID: record.messageId)
-            case (503, _), (429, "circlepost.rate_limited"):
-                return .pending(messageID: record.messageId, reason: problem.code, retryAfter: retryAfter)
-            case (410, "circlepost.circle_closed"):
-                // Closed before this record was stored: Pull drains to the
-                // final head; the record can never be accepted.
-                let pulled = try await pull()
-                if let blocked = pulled.blocked { throw CircleSessionError.blocked(blocked) }
-                throw CircleSessionError.closed(finalHead: try engine.status(circleId: circleID.text).finalHead)
-            default:
-                throw CircleSessionError.refused(httpStatus: problem.status, code: problem.code)
-            }
-        } catch let error as CirclePostError where error.outcomeUnknown {
-            return .pending(messageID: record.messageId, reason: String(describing: error), retryAfter: nil)
-        }
-        // Stored. Only the integrated own echo makes it final.
-        let pulled = try await pull()
-        if let blocked = pulled.blocked { throw CircleSessionError.blocked(blocked) }
-        guard try engine.pendingRecord(circleId: circleID.text) == nil else {
-            return .pending(messageID: record.messageId, reason: "own echo not yet integrated", retryAfter: nil)
-        }
-        return .accepted(messageID: record.messageId, sequence: sequence)
     }
 
     // MARK: - Leave and closure (CP-CL-001)
@@ -256,20 +177,22 @@ public struct CircleSession: Sendable {
     /// (`receipt.finalHead` beyond the cursor) can no longer be read; such
     /// a Circle is erased with `erase(abandon: true)`.
     public func leave() async throws -> LeaveOutcome {
-        try engine.beginLeave(circleId: circleID.text)
-        if try engine.status(circleId: circleID.text).blocked == nil {
-            _ = try? await pull()
+        switch try await run(.leave) {
+        case let .left(closedAt, finalHead, departedAt, receiptExpiresAt):
+            return .left(try LeaveReceipt(json: .object([
+                "circleID": .string(circleID.text),
+                "memberID": .string(credential.memberID.text),
+                "state": .string("closed"),
+                "closedAt": .integer(closedAt),
+                "finalHead": .string(String(finalHead)),
+                "departedAt": .integer(departedAt),
+                "receiptExpiresAt": .integer(receiptExpiresAt),
+            ])))
+        case let .leavePending(reason, retryAfter):
+            return .pending(reason: reason, retryAfter: retryAfter)
+        case let other:
+            throw CirclePostError.inconsistentResponse("the core answered Leave with \(other)")
         }
-        let receipt: LeaveReceipt
-        do {
-            receipt = try await client.leave(circleID, as: credential)
-        } catch let CirclePostError.problem(problem, retryAfter) where problem.status == 503 || problem.code == "circlepost.rate_limited" {
-            return .pending(reason: problem.code, retryAfter: retryAfter)
-        } catch let error as CirclePostError where error.outcomeUnknown {
-            return .pending(reason: String(describing: error), retryAfter: nil)
-        }
-        try engine.markClosed(circleId: circleID.text, finalHead: receipt.finalHead)
-        return .left(receipt)
     }
 
     /// Erases the live MLS state once the closed Circle is drained, or, with
@@ -294,30 +217,63 @@ public struct CircleSession: Sendable {
         if status.leaving { throw CircleSessionError.leaving }
         if status.phase == .closed { throw CircleSessionError.closed(finalHead: status.finalHead) }
         try retain(newKey)
-        let body = Data(#"{"algorithm":"ed25519","publicKey":"\#(newKey.publicKeyBase64URL)"}"#.utf8)
-        let next = MemberCredential(memberID: credential.memberID, key: newKey)
-        do {
-            let pending = try await client.registerKeyRotation(circleID, newKeyID: newKey.keyID, body: body, as: credential)
-            guard pending.oldKeyID == credential.key.keyID else {
-                throw CirclePostError.inconsistentResponse("rotation of another key")
+        let completion = try await run(.rotateKey(newPublicKey: newKey.privateKey.publicKey.rawRepresentation), next: newKey)
+        guard case let .rotated(newKeyID) = completion, newKeyID == newKey.keyID.text else {
+            throw CirclePostError.inconsistentResponse("rotation not confirmed: \(completion)")
+        }
+        return MemberCredential(memberID: credential.memberID, key: newKey)
+    }
+
+    // MARK: - Errors
+
+    /// The core's errors as this module and CircleSDK name them.
+    static func translate(_ error: SessionException) -> Error {
+        switch error {
+        case let .PendingRecord(messageID): CircleSessionError.pendingRecord(messageID: messageID)
+        case let .Refused(httpStatus, code): CircleSessionError.refused(httpStatus: Int(httpStatus), code: code)
+        case let .Blocked(reason): CircleSessionError.blocked(reason)
+        case let .Closed(finalHead): CircleSessionError.closed(finalHead: finalHead)
+        case .Leaving: CircleSessionError.leaving
+        case let .RotationExpired(newKeyID): CircleSessionError.rotationExpired(newKeyID: newKeyID)
+        case let .CirclePost(_, failure, _): circlePostError(failure)
+        case .Busy, .MissingNewKey, .Engine, .InvalidInput: error
+        }
+    }
+
+    static func circlePostError(_ failure: CirclePostFailure) -> Error {
+        switch failure {
+        case let .problem(p, retryAfter):
+            var members: [String: JSONValue] = [
+                "type": .string(p.problemType), "title": .string(p.title),
+                "status": .integer(UInt64(p.status)), "code": .string(p.code),
+            ]
+            if let detail = p.detail { members["detail"] = .string(detail) }
+            if let requestID = p.requestId { members["requestID"] = .string(requestID) }
+            if let v = p.requestedCursor { members["requestedCursor"] = .string(String(v)) }
+            if let v = p.retentionFloor { members["retentionFloor"] = .string(String(v)) }
+            if let v = p.head { members["head"] = .string(String(v)) }
+            // The core already checked the problem; a refusal here would be a
+            // contract mismatch between the two readers.
+            guard let problem = try? Problem(json: .object(members)) else {
+                return CirclePostError.untrustedResponse("problem \(p.status) \(p.code)")
             }
-        } catch let CirclePostError.problem(problem, _)
-            where problem.code == "circlepost.authorization_key_inactive" || problem.code == "circlepost.authorization_key_rotation_conflict" {
-            // An earlier attempt may already have confirmed: the old key is
-            // then retired, and confirming with the new key replays the
-            // confirmed status (CP-KL-001 confirmed retry). A conflict for a
-            // retained key means it is already known to the provider: the
-            // confirmation tells whether it is confirmed or expired.
+            return CirclePostError.problem(problem, retryAfterSeconds: retryAfter)
+        case let .untrustedResponse(reason): return CirclePostError.untrustedResponse(reason)
+        case let .transport(failure):
+            let transport: TransportError = switch failure {
+            case let .network(message): .network(message)
+            case let .responseTooLarge(limit): .responseTooLarge(limit: Int(clamping: limit))
+            case .responseHeadersTooLarge: .responseHeadersTooLarge
+            case let .invalidRequest(message): .invalidRequest(message)
+            }
+            return CirclePostError.transport(transport)
+        case let .inconsistentResponse(reason): return CirclePostError.inconsistentResponse(reason)
+        case let .invalidRequest(reason): return CirclePostError.invalidRequest(reason)
+        case let .circleIdConflict(pinned, received):
+            guard let pinned = try? CircleID(pinned), let received = try? CircleID(received) else {
+                return CirclePostError.inconsistentResponse("CircleID conflict: \(pinned), \(received)")
+            }
+            return CirclePostError.circleIDConflict(pinned: pinned, received: received)
         }
-        let confirmed: AuthorizationKeyRotationStatus
-        do {
-            confirmed = try await client.confirmKeyRotation(circleID, as: next)
-        } catch let CirclePostError.problem(problem, _) where problem.code == "circlepost.authorization_key_rotation_expired" {
-            throw CircleSessionError.rotationExpired(newKeyID: newKey.keyID.text)
-        }
-        guard confirmed.state == .confirmed else {
-            throw CirclePostError.inconsistentResponse("rotation not confirmed: \(confirmed.state)")
-        }
-        return next
     }
 }

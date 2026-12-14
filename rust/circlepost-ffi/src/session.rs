@@ -10,6 +10,10 @@
 //! builds the RFC 9421 signature base and calls the platform's
 //! [`AuthorizationSigner`], so the private key never enters Rust memory.
 
+// UniFFI passes errors by value (no Box), and the CirclePost case carries the
+// whole problem record.
+#![allow(clippy::result_large_err)]
+
 use std::sync::{Arc, Mutex};
 
 use circlepost_core::encoding::Id16;
@@ -211,12 +215,46 @@ pub enum SessionException {
     MissingNewKey,
     #[error("engine: {detail}")]
     Engine { detail: String },
-    /// A CirclePost error (`detail` names it); `outcome_unknown` says whether a mutating request
-    /// may have been applied. `code` is the Problem code, if any.
+    /// A CirclePost error, as the core's `CirclePostError`; `outcome_unknown`
+    /// says whether a mutating request may have been applied.
     #[error("CirclePost: {detail}")]
-    CirclePost { detail: String, code: Option<String>, http_status: Option<u16>, outcome_unknown: bool },
+    CirclePost { detail: String, error: CirclePostFailure, outcome_unknown: bool },
     #[error("invalid input: {detail}")]
     InvalidInput { detail: String },
+}
+
+/// RFC 9457 problem details with the CirclePost extension members.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct CoreProblem {
+    pub problem_type: String,
+    pub title: String,
+    pub status: u16,
+    pub code: String,
+    pub detail: Option<String>,
+    pub request_id: Option<String>,
+    pub requested_cursor: Option<u64>,
+    pub retention_floor: Option<u64>,
+    pub head: Option<u64>,
+}
+
+/// The core's `CirclePostError`, case by case.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum CirclePostFailure {
+    Problem { problem: CoreProblem, retry_after_seconds: Option<u64> },
+    UntrustedResponse { reason: String },
+    Transport { failure: CoreTransportFailure },
+    InconsistentResponse { reason: String },
+    InvalidRequest { reason: String },
+    CircleIdConflict { pinned: String, received: String },
+}
+
+fn transport_failure(f: TransportFailure) -> CoreTransportFailure {
+    match f {
+        TransportFailure::Network(message) => CoreTransportFailure::Network { message },
+        TransportFailure::ResponseTooLarge { limit } => CoreTransportFailure::ResponseTooLarge { limit: limit as u64 },
+        TransportFailure::ResponseHeadersTooLarge => CoreTransportFailure::ResponseHeadersTooLarge,
+        TransportFailure::InvalidRequest(message) => CoreTransportFailure::InvalidRequest { message },
+    }
 }
 
 fn invalid(message: &str) -> SessionException {
@@ -241,13 +279,35 @@ impl From<SessionError> for SessionException {
 }
 
 fn circlepost(e: CirclePostError) -> SessionException {
-    let problem = e.problem();
-    SessionException::CirclePost {
-        detail: e.to_string(),
-        code: problem.map(|p| p.code.clone()),
-        http_status: problem.map(|p| p.status),
-        outcome_unknown: e.outcome_unknown(),
-    }
+    let detail = e.to_string();
+    let outcome_unknown = e.outcome_unknown();
+    let error = match e {
+        CirclePostError::Problem { problem, retry_after_seconds } => {
+            let p = *problem;
+            CirclePostFailure::Problem {
+                problem: CoreProblem {
+                    problem_type: p.problem_type,
+                    title: p.title,
+                    status: p.status,
+                    code: p.code,
+                    detail: p.detail,
+                    request_id: p.request_id,
+                    requested_cursor: p.requested_cursor,
+                    retention_floor: p.retention_floor,
+                    head: p.head,
+                },
+                retry_after_seconds,
+            }
+        }
+        CirclePostError::UntrustedResponse(reason) => CirclePostFailure::UntrustedResponse { reason },
+        CirclePostError::Transport(f) => CirclePostFailure::Transport { failure: transport_failure(f) },
+        CirclePostError::InconsistentResponse(reason) => CirclePostFailure::InconsistentResponse { reason },
+        CirclePostError::InvalidRequest(reason) => CirclePostFailure::InvalidRequest { reason },
+        CirclePostError::CircleIdConflict { pinned, received } => {
+            CirclePostFailure::CircleIdConflict { pinned: pinned.text(), received: received.text() }
+        }
+    };
+    SessionException::CirclePost { detail, error, outcome_unknown }
 }
 
 fn completion(c: Completion) -> SessionCompletion {

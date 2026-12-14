@@ -28,11 +28,11 @@ var targets: [Target] = [
 // decided.
 let xcframework = "build/xcframework/CirclePostFFI.xcframework"
 if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcframework) {
-    products.append(.library(name: "CircleMLS", targets: ["CircleMLS"]))
-    products.append(.library(name: "CircleFormation", targets: ["CircleFormation"]))
-    products.append(.library(name: "CircleCore", targets: ["CircleCore"]))
-    products.append(.library(name: "CircleChatKit", targets: ["CircleChatKit"]))
-    products.append(.library(name: "CircleChatSQLite", targets: ["CircleChatSQLite"]))
+    // SDK-D16 owner decision 2: one product CirclePost; the chat libraries
+    // stay separate (CirclePostChat, CirclePostChatSQLite).
+    products.append(.library(name: "CirclePost", targets: ["CirclePost"]))
+    products.append(.library(name: "CirclePostChat", targets: ["CircleChatKit"]))
+    products.append(.library(name: "CirclePostChatSQLite", targets: ["CircleChatSQLite"]))
     targets += [
         .binaryTarget(name: "CirclePostFFI", path: xcframework),
         .target(
@@ -47,6 +47,8 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
         // Core/Pull session for an active Circle: Append, Fetch, ordered receive.
         // CoreSessionDriver runs the same session in the Rust core (SDK-D21 §3).
         .target(name: "CircleCore", dependencies: ["CircleSDK", "CircleMLS", .product(name: "Crypto", package: "swift-crypto")]),
+        // The one import for apps: re-exports the four modules above.
+        .target(name: "CirclePost", dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK"]),
         // Demo chat logic (S13): formation over a nearby carrier, archive, chat.
         .target(
             name: "CircleChatKit",
