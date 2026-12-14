@@ -88,7 +88,7 @@ class FormationProviderDriverTest {
     @Test
     fun noCircleIdBeforeProviderAssignment() {
         val engine = CircleMls.openInMemory()
-        val key = org.circle.mls.AuthorizationKey(credential.key.keyId.text, credential.key.publicKey.toByteArray())
+        val key = org.circle.mls.AuthorizationPublicKey(credential.key.keyId.text, credential.key.publicKey.toByteArray())
         val created = engine.formationCreate("https://delivery.example", "Anna", listOf("Eva"), key, 1_796_040_000uL)
         assertNull(created.circleId)
         val client = CirclePostClient(DeliveryOrigin("https://delivery.example"), { _, _ -> error("must not send") })

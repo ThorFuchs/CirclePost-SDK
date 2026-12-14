@@ -2,7 +2,7 @@
 // who is personally paired, the verified group, readiness, provider pending
 // and locally active stay distinct; a QR scan alone is never shown as done.
 import CircleChatKit
-import CircleMLS
+import CirclePost
 
 extension FormationStage {
     var title: String {

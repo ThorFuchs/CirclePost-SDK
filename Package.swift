@@ -2,30 +2,19 @@
 import Foundation
 import PackageDescription
 
-var products: [Product] = [
-    .library(name: "CircleSDK", targets: ["CircleSDK"]),
-]
+var products: [Product] = []
+var targets: [Target] = []
 
-var targets: [Target] = [
-    .target(
-        name: "CircleSDK",
-        dependencies: [.product(name: "Crypto", package: "swift-crypto")]
-    ),
-    .testTarget(
-        name: "CircleSDKTests",
-        dependencies: ["CircleSDK"],
-        resources: [.copy("Fixtures")]
-    ),
-]
-
-// CircleMLS: the Rust SDK core via the committed UniFFI Swift bindings of
-// rust/circlepost-ffi (namespaces circlepost_mls and circlepost_ffi, SDK-D21)
-// and the CirclePostFFI.xcframework that
-// scripts/build-xcframework.sh builds on a Mac. The XCFramework is not
-// committed: until it has been built (and on Linux), the package has no
-// CircleMLS product. Consumers use this package by local path for now; a
-// hosted, checksummed release artifact replaces the path once distribution is
-// decided.
+// CirclePost: the Swift API over the Rust SDK core (circlepost-ffi). One
+// module (SDK-D21 §3.7): the committed UniFFI Swift bindings of
+// rust/circlepost-ffi (namespaces circlepost_mls and circlepost_ffi, symlinked
+// into Sources/CirclePost/FFI) plus the Swift client, formation and session
+// layers, over the CirclePostFFI.xcframework that scripts/build-xcframework.sh
+// builds on a Mac. The XCFramework is not committed: until it has been built
+// (and on Linux), the package has no products. On Linux the same sources build
+// and test in rust/circlepost-ffi/swift-smoke against the cargo-built library.
+// Consumers use this package by local path for now; a hosted, checksummed
+// release artifact replaces the path once distribution is decided.
 let xcframework = "build/xcframework/CirclePostFFI.xcframework"
 if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcframework) {
     // SDK-D16 owner decision 2: one product CirclePost; the chat libraries
@@ -35,25 +24,9 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
     products.append(.library(name: "CirclePostChatSQLite", targets: ["CircleChatSQLite"]))
     targets += [
         .binaryTarget(name: "CirclePostFFI", path: xcframework),
-        .target(
-            name: "CircleMLS",
-            dependencies: ["CirclePostFFI"],
-            path: "rust/circlepost-ffi/bindings/swift",
-            exclude: ["circlepost_ffiFFI.h", "circlepost_mlsFFI.h", "circlepost_ffiFFI.modulemap"],
-            sources: ["circlepost_mls.swift", "circlepost_ffi.swift"]
-        ),
-        // Carries the core's CP-FP-001 provider requests over CirclePostClient.
-        .target(name: "CircleFormation", dependencies: ["CircleSDK", "CircleMLS"]),
-        // Core/Pull session for an active Circle: Append, Fetch, ordered receive.
-        // CoreSessionDriver runs the same session in the Rust core (SDK-D21 §3).
-        .target(name: "CircleCore", dependencies: ["CircleSDK", "CircleMLS", .product(name: "Crypto", package: "swift-crypto")]),
-        // The one import for apps: re-exports the four modules above.
-        .target(name: "CirclePost", dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK"]),
+        .target(name: "CirclePost", dependencies: ["CirclePostFFI", .product(name: "Crypto", package: "swift-crypto")]),
         // Demo chat logic (S13): formation over a nearby carrier, archive, chat.
-        .target(
-            name: "CircleChatKit",
-            dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")]
-        ),
+        .target(name: "CircleChatKit", dependencies: ["CirclePost", .product(name: "Crypto", package: "swift-crypto")]),
         // The ChatStore on Swift-SQLite (macOS, Linux; CSDK-LP-001 profiles).
         .target(
             name: "CircleChatSQLite",
@@ -63,35 +36,40 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
                 .product(name: "SQLiteSwiftModels", package: "Swift-SQLite"),
             ]
         ),
+    ]
+    let smoke = "rust/circlepost-ffi/swift-smoke/Tests/"
+    targets += [
+        .testTarget(name: "CirclePostTests", dependencies: ["CirclePost"], path: smoke + "CirclePostTests"),
         .testTarget(
-            name: "CircleMLSSmokeTests",
-            dependencies: ["CircleMLS"],
-            path: "rust/circlepost-ffi/swift-smoke/Tests/CircleMLSSmokeTests"
+            name: "CirclePostClientTests",
+            dependencies: ["CirclePost", .product(name: "Crypto", package: "swift-crypto")],
+            path: smoke + "CirclePostClientTests"
         ),
+        .testTarget(name: "CircleMLSSmokeTests", dependencies: ["CirclePost"], path: smoke + "CircleMLSSmokeTests"),
         .testTarget(
             name: "CircleFormationTests",
             dependencies: [
-                "CircleCore", "CircleFormation", "CircleMLS", "CircleSDK",
+                "CirclePost",
                 .product(name: "Crypto", package: "swift-crypto"), .product(name: "_CryptoExtras", package: "swift-crypto"),
             ],
-            path: "rust/circlepost-ffi/swift-smoke/Tests/CircleFormationTests"
+            path: smoke + "CircleFormationTests"
         ),
         .testTarget(
             name: "CircleChatKitTests",
-            dependencies: ["CircleChatKit", "CircleChatSQLite", "CircleCore", "CircleMLS", "CircleSDK"],
-            path: "rust/circlepost-ffi/swift-smoke/Tests/CircleChatKitTests"
+            dependencies: ["CircleChatKit", "CircleChatSQLite", "CirclePost"],
+            path: smoke + "CircleChatKitTests"
         ),
         // S04 interop; skipped unless scripts/circle-s04-interop.sh runs it.
         .testTarget(
             name: "CircleInteropTests",
-            dependencies: ["CircleChatKit", "CircleChatSQLite", "CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")],
-            path: "rust/circlepost-ffi/swift-smoke/Tests/CircleInteropTests"
+            dependencies: ["CircleChatKit", "CircleChatSQLite", "CirclePost", .product(name: "Crypto", package: "swift-crypto")],
+            path: smoke + "CircleInteropTests"
         ),
     ]
 }
 
 let package = Package(
-    name: "CircleSDK",
+    name: "CirclePost",
     // iOS 18 / macOS 15: the minimums of Swift-SQLite (CircleChatSQLite).
     platforms: [.iOS(.v18), .macOS(.v15)],
     products: products,

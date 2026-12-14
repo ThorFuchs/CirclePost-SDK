@@ -7,7 +7,7 @@ import XCTest
 final class CirclePostTests: XCTestCase {
     func testOneImportReachesTheWholeSurface() throws {
         let engine = try CircleMls.openInMemory()
-        let key = CircleSDK.AuthorizationKey.generate()
+        let key = AuthorizationKey.generate()
         let origin = try DeliveryOrigin("https://delivery.example")
         let client = CirclePostClient(origin: origin, transport: URLSessionTransport())
         let circle = try CircleID("AAECAwQFBgcICQoLDA0ODw")

@@ -2,8 +2,7 @@
 // keychain), the nearby carrier and the settings. Formation and activation
 // run here; each open chat has its own ChatModel.
 import CircleChatKit
-import CircleMLS
-import CircleSDK
+import CirclePost
 import Foundation
 import MultipeerConnectivity
 import SwiftUI

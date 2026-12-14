@@ -27,7 +27,7 @@ dependencies {
 
 // The specification fixtures are shared with the Swift SDK, byte for byte.
 sourceSets.test {
-    resources.srcDir("../../Tests/CircleSDKTests/Fixtures")
+    resources.srcDir("../../Tests/Fixtures")
 }
 
 tasks.test {

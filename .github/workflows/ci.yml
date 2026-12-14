@@ -32,7 +32,10 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git log -1 --format='%H %s'
       - run: swift --version
-      - run: swift test
+      # The root package has no targets without the XCFramework (Linux): this
+      # checks the manifest only. The Swift sources and tests run in the
+      # swift-smoke step of the rust job, against the cargo-built core.
+      - run: swift build
 
   rust:
     runs-on: ubuntu-24.04

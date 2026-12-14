@@ -493,6 +493,22 @@ private let UNIFFI_CALLBACK_UNEXPECTED_ERROR: Int32 = 2
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterUInt8: FfiConverterPrimitive {
+    typealias FfiType = UInt8
+    typealias SwiftType = UInt8
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UInt8 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: UInt8, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterUInt16: FfiConverterPrimitive {
     typealias FfiType = UInt16
     typealias SwiftType = UInt16
@@ -870,6 +886,585 @@ public func FfiConverterTypeAuthorizationSigner_lift(_ handle: UInt64) throws ->
 
 
 /**
+ * One prepared exchange. Send [`CoreCall::request`] exactly once; a retry
+ * is a new call (fresh nonce), except an Append, whose retry reuses the
+ * same MessageID, payload and atHead.
+ */
+public protocol CoreCallProtocol: AnyObject, Sendable {
+    
+    /**
+     * Checks the answer against the wire contract and this request.
+     */
+    func complete(result: CoreHttpResult) throws  -> CoreReply
+    
+    /**
+     * The OpenAPI operationId, e.g. `appendMessage`.
+     */
+    func operationId()  -> String
+    
+    func request()  -> CoreHttpRequest
+    
+    /**
+     * The exact RFC 9421 signature base; empty for an unsigned request.
+     * Diagnostics and tests only.
+     */
+    func signatureBase()  -> String
+    
+}
+/**
+ * One prepared exchange. Send [`CoreCall::request`] exactly once; a retry
+ * is a new call (fresh nonce), except an Append, whose retry reuses the
+ * same MessageID, payload and atHead.
+ */
+open class CoreCall: CoreCallProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_circlepost_ffi_fn_clone_corecall(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_circlepost_ffi_fn_free_corecall(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * Checks the answer against the wire contract and this request.
+     */
+open func complete(result: CoreHttpResult)throws  -> CoreReply  {
+    return try  FfiConverterTypeCoreReply_lift(try rustCallWithError(FfiConverterTypeCoreClientError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_ffi_fn_method_corecall_complete(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeCoreHttpResult_lower(result),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The OpenAPI operationId, e.g. `appendMessage`.
+     */
+open func operationId() -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_circlepost_ffi_fn_method_corecall_operation_id(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+open func request() -> CoreHttpRequest  {
+    return try!  FfiConverterTypeCoreHttpRequest_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_circlepost_ffi_fn_method_corecall_request(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The exact RFC 9421 signature base; empty for an unsigned request.
+     * Diagnostics and tests only.
+     */
+open func signatureBase() -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_circlepost_ffi_fn_method_corecall_signature_base(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoreCall: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = CoreCall
+
+    public static func lift(_ handle: UInt64) throws -> CoreCall {
+        return CoreCall(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: CoreCall) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoreCall {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: CoreCall, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoreCall_lift(_ handle: UInt64) throws -> CoreCall {
+    return try FfiConverterTypeCoreCall.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCoreCall_lower(_ value: CoreCall) -> UInt64 {
+    return FfiConverterTypeCoreCall.lower(value)
+}
+
+
+
+
+
+
+/**
+ * The core's CirclePost client for one participant-approved delivery
+ * origin. `now` is the signing time in Unix seconds.
+ */
+public protocol CoreClientProtocol: AnyObject, Sendable {
+    
+    /**
+     * `POST /v1/formations/{formationID}/formation-abort`.
+     */
+    func abortFormation(formationId: String, body: Data, memberId: String, signer: AuthorizationSigner, pinnedCircleId: String?, now: UInt64) throws  -> CoreCall
+    
+    /**
+     * Conditional Append of one opaque record after `at_head`.
+     */
+    func append(circleId: String, atHead: UInt64, messageId: String, payload: Data, memberId: String, signer: AuthorizationSigner, now: UInt64) throws  -> CoreCall
+    
+    /**
+     * Public discovery; completion fails unless compatible with this core's edition.
+     */
+    func capabilities(now: UInt64) throws  -> CoreCall
+    
+    /**
+     * `POST /v1/formations/{formationID}/activation`.
+     */
+    func confirmActivation(formationId: String, body: Data, memberId: String, signer: AuthorizationSigner, pinnedCircleId: String?, admissionToken: String?, now: UInt64) throws  -> CoreCall
+    
+    /**
+     * Confirms a rotation; `signer` is the NEW key.
+     */
+    func confirmKeyRotation(circleId: String, memberId: String, signer: AuthorizationSigner, now: UInt64) throws  -> CoreCall
+    
+    /**
+     * Non-destructive Fetch after `after`.
+     */
+    func fetch(circleId: String, after: UInt64, limit: UInt64?, memberId: String, signer: AuthorizationSigner, now: UInt64) throws  -> CoreCall
+    
+    /**
+     * Reads the log head; with `pinned_offer` its retention must match.
+     */
+    func head(circleId: String, memberId: String, signer: AuthorizationSigner, pinnedOffer: CorePinnedOffer?, now: UInt64) throws  -> CoreCall
+    
+    /**
+     * `POST /v1/admission/tokens` (CP-CA-001 §4), unsigned.
+     */
+    func issueAdmissionTokens(body: Data, now: UInt64) throws  -> CoreCall
+    
+    /**
+     * Leaves the Circle, closing it for all Members (CP-CL-001).
+     */
+    func leave(circleId: String, memberId: String, signer: AuthorizationSigner, now: UInt64) throws  -> CoreCall
+    
+    /**
+     * `PUT /v1/formations/{formationID}` (CP-FP-001 §6.1).
+     */
+    func provisionCircle(formationId: String, body: Data, memberId: String, signer: AuthorizationSigner, pinnedCircleId: String?, admissionToken: String?, now: UInt64) throws  -> CoreCall
+    
+    /**
+     * Registers a replacement key, signed with the current key (`signer`).
+     */
+    func registerKeyRotation(circleId: String, newKeyId: String, body: Data, memberId: String, signer: AuthorizationSigner, now: UInt64) throws  -> CoreCall
+    
+    func registerPushSubscription(circleId: String, subscriptionId: String, body: Data, memberId: String, signer: AuthorizationSigner, now: UInt64) throws  -> CoreCall
+    
+    func unregisterPushSubscription(circleId: String, subscriptionId: String, memberId: String, signer: AuthorizationSigner, now: UInt64) throws  -> CoreCall
+    
+}
+/**
+ * The core's CirclePost client for one participant-approved delivery
+ * origin. `now` is the signing time in Unix seconds.
+ */
+open class CoreClient: CoreClientProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_circlepost_ffi_fn_clone_coreclient(self.handle, $0) }
+    }
+public convenience init(deliveryOrigin: String)throws  {
+    let handle =
+        try rustCallWithError(FfiConverterTypeCoreClientError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_ffi_fn_constructor_coreclient_new(
+        FfiConverterString.lower(deliveryOrigin),uniffiCallStatus
+    )
+}
+    self.init(unsafeFromHandle: handle)
+}
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_circlepost_ffi_fn_free_coreclient(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * `POST /v1/formations/{formationID}/formation-abort`.
+     */
+open func abortFormation(formationId: String, body: Data, memberId: String, signer: AuthorizationSigner, pinnedCircleId: String?, now: UInt64)throws  -> CoreCall  {
+    return try  FfiConverterTypeCoreCall_lift(try rustCallWithError(FfiConverterTypeCoreClientError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_ffi_fn_method_coreclient_abort_formation(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),
+        FfiConverterData.lower(body),
+        FfiConverterString.lower(memberId),
+        FfiConverterTypeAuthorizationSigner_lower(signer),
+        FfiConverterOptionString.lower(pinnedCircleId),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Conditional Append of one opaque record after `at_head`.
+     */
+open func append(circleId: String, atHead: UInt64, messageId: String, payload: Data, memberId: String, signer: AuthorizationSigner, now: UInt64)throws  -> CoreCall  {
+    return try  FfiConverterTypeCoreCall_lift(try rustCallWithError(FfiConverterTypeCoreClientError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_ffi_fn_method_coreclient_append(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(circleId),
+        FfiConverterUInt64.lower(atHead),
+        FfiConverterString.lower(messageId),
+        FfiConverterData.lower(payload),
+        FfiConverterString.lower(memberId),
+        FfiConverterTypeAuthorizationSigner_lower(signer),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Public discovery; completion fails unless compatible with this core's edition.
+     */
+open func capabilities(now: UInt64)throws  -> CoreCall  {
+    return try  FfiConverterTypeCoreCall_lift(try rustCallWithError(FfiConverterTypeCoreClientError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_ffi_fn_method_coreclient_capabilities(
+            self.uniffiCloneHandle(),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * `POST /v1/formations/{formationID}/activation`.
+     */
+open func confirmActivation(formationId: String, body: Data, memberId: String, signer: AuthorizationSigner, pinnedCircleId: String?, admissionToken: String?, now: UInt64)throws  -> CoreCall  {
+    return try  FfiConverterTypeCoreCall_lift(try rustCallWithError(FfiConverterTypeCoreClientError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_ffi_fn_method_coreclient_confirm_activation(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),
+        FfiConverterData.lower(body),
+        FfiConverterString.lower(memberId),
+        FfiConverterTypeAuthorizationSigner_lower(signer),
+        FfiConverterOptionString.lower(pinnedCircleId),
+        FfiConverterOptionString.lower(admissionToken),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Confirms a rotation; `signer` is the NEW key.
+     */
+open func confirmKeyRotation(circleId: String, memberId: String, signer: AuthorizationSigner, now: UInt64)throws  -> CoreCall  {
+    return try  FfiConverterTypeCoreCall_lift(try rustCallWithError(FfiConverterTypeCoreClientError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_ffi_fn_method_coreclient_confirm_key_rotation(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(circleId),
+        FfiConverterString.lower(memberId),
+        FfiConverterTypeAuthorizationSigner_lower(signer),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Non-destructive Fetch after `after`.
+     */
+open func fetch(circleId: String, after: UInt64, limit: UInt64?, memberId: String, signer: AuthorizationSigner, now: UInt64)throws  -> CoreCall  {
+    return try  FfiConverterTypeCoreCall_lift(try rustCallWithError(FfiConverterTypeCoreClientError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_ffi_fn_method_coreclient_fetch(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(circleId),
+        FfiConverterUInt64.lower(after),
+        FfiConverterOptionUInt64.lower(limit),
+        FfiConverterString.lower(memberId),
+        FfiConverterTypeAuthorizationSigner_lower(signer),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Reads the log head; with `pinned_offer` its retention must match.
+     */
+open func head(circleId: String, memberId: String, signer: AuthorizationSigner, pinnedOffer: CorePinnedOffer?, now: UInt64)throws  -> CoreCall  {
+    return try  FfiConverterTypeCoreCall_lift(try rustCallWithError(FfiConverterTypeCoreClientError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_ffi_fn_method_coreclient_head(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(circleId),
+        FfiConverterString.lower(memberId),
+        FfiConverterTypeAuthorizationSigner_lower(signer),
+        FfiConverterOptionTypeCorePinnedOffer.lower(pinnedOffer),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * `POST /v1/admission/tokens` (CP-CA-001 §4), unsigned.
+     */
+open func issueAdmissionTokens(body: Data, now: UInt64)throws  -> CoreCall  {
+    return try  FfiConverterTypeCoreCall_lift(try rustCallWithError(FfiConverterTypeCoreClientError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_ffi_fn_method_coreclient_issue_admission_tokens(
+            self.uniffiCloneHandle(),
+        FfiConverterData.lower(body),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Leaves the Circle, closing it for all Members (CP-CL-001).
+     */
+open func leave(circleId: String, memberId: String, signer: AuthorizationSigner, now: UInt64)throws  -> CoreCall  {
+    return try  FfiConverterTypeCoreCall_lift(try rustCallWithError(FfiConverterTypeCoreClientError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_ffi_fn_method_coreclient_leave(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(circleId),
+        FfiConverterString.lower(memberId),
+        FfiConverterTypeAuthorizationSigner_lower(signer),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * `PUT /v1/formations/{formationID}` (CP-FP-001 §6.1).
+     */
+open func provisionCircle(formationId: String, body: Data, memberId: String, signer: AuthorizationSigner, pinnedCircleId: String?, admissionToken: String?, now: UInt64)throws  -> CoreCall  {
+    return try  FfiConverterTypeCoreCall_lift(try rustCallWithError(FfiConverterTypeCoreClientError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_ffi_fn_method_coreclient_provision_circle(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),
+        FfiConverterData.lower(body),
+        FfiConverterString.lower(memberId),
+        FfiConverterTypeAuthorizationSigner_lower(signer),
+        FfiConverterOptionString.lower(pinnedCircleId),
+        FfiConverterOptionString.lower(admissionToken),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Registers a replacement key, signed with the current key (`signer`).
+     */
+open func registerKeyRotation(circleId: String, newKeyId: String, body: Data, memberId: String, signer: AuthorizationSigner, now: UInt64)throws  -> CoreCall  {
+    return try  FfiConverterTypeCoreCall_lift(try rustCallWithError(FfiConverterTypeCoreClientError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_ffi_fn_method_coreclient_register_key_rotation(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(circleId),
+        FfiConverterString.lower(newKeyId),
+        FfiConverterData.lower(body),
+        FfiConverterString.lower(memberId),
+        FfiConverterTypeAuthorizationSigner_lower(signer),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+open func registerPushSubscription(circleId: String, subscriptionId: String, body: Data, memberId: String, signer: AuthorizationSigner, now: UInt64)throws  -> CoreCall  {
+    return try  FfiConverterTypeCoreCall_lift(try rustCallWithError(FfiConverterTypeCoreClientError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_ffi_fn_method_coreclient_register_push_subscription(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(circleId),
+        FfiConverterString.lower(subscriptionId),
+        FfiConverterData.lower(body),
+        FfiConverterString.lower(memberId),
+        FfiConverterTypeAuthorizationSigner_lower(signer),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+open func unregisterPushSubscription(circleId: String, subscriptionId: String, memberId: String, signer: AuthorizationSigner, now: UInt64)throws  -> CoreCall  {
+    return try  FfiConverterTypeCoreCall_lift(try rustCallWithError(FfiConverterTypeCoreClientError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_ffi_fn_method_coreclient_unregister_push_subscription(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(circleId),
+        FfiConverterString.lower(subscriptionId),
+        FfiConverterString.lower(memberId),
+        FfiConverterTypeAuthorizationSigner_lower(signer),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoreClient: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = CoreClient
+
+    public static func lift(_ handle: UInt64) throws -> CoreClient {
+        return CoreClient(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: CoreClient) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoreClient {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: CoreClient, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoreClient_lift(_ handle: UInt64) throws -> CoreClient {
+    return try FfiConverterTypeCoreClient.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCoreClient_lower(_ value: CoreClient) -> UInt64 {
+    return FfiConverterTypeCoreClient.lower(value)
+}
+
+
+
+
+
+
+/**
  * One Member's Core/Pull session for one active Circle, over the engine
  * that holds this membership. One command runs at a time.
  */
@@ -1132,6 +1727,367 @@ public func FfiConverterTypeCodeMessageInfo_lift(_ buf: RustBuffer) throws -> Co
 }
 
 
+public struct CoreAppendReceipt: Equatable, Hashable {
+    public var messageId: String
+    public var sequence: UInt64
+    public var payloadSha256: Data
+    public var storedAt: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(messageId: String, sequence: UInt64, payloadSha256: Data, storedAt: String) {
+        self.messageId = messageId
+        self.sequence = sequence
+        self.payloadSha256 = payloadSha256
+        self.storedAt = storedAt
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CoreAppendReceipt: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoreAppendReceipt: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoreAppendReceipt {
+        return
+            try CoreAppendReceipt(
+                messageId: FfiConverterString.read(from: &buf), 
+                sequence: FfiConverterUInt64.read(from: &buf), 
+                payloadSha256: FfiConverterData.read(from: &buf), 
+                storedAt: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CoreAppendReceipt, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.messageId, into: &buf)
+        FfiConverterUInt64.write(value.sequence, into: &buf)
+        FfiConverterData.write(value.payloadSha256, into: &buf)
+        FfiConverterString.write(value.storedAt, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoreAppendReceipt_lift(_ buf: RustBuffer) throws -> CoreAppendReceipt {
+    return try FfiConverterTypeCoreAppendReceipt.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCoreAppendReceipt_lower(_ value: CoreAppendReceipt) -> RustBuffer {
+    return FfiConverterTypeCoreAppendReceipt.lower(value)
+}
+
+
+/**
+ * A compatible Delivery Service's advertisement (checked against this
+ * core's edition).
+ */
+public struct CoreCapabilities: Equatable, Hashable {
+    public var limits: CoreCapabilityLimits
+    public var supportedOptionalFeatures: [String]
+    public var push: CorePushCapability?
+    public var maxLiveCircles: UInt64
+    public var clientAdmission: CoreClientAdmission?
+    public var pinnedOffer: CorePinnedOffer
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(limits: CoreCapabilityLimits, supportedOptionalFeatures: [String], push: CorePushCapability?, maxLiveCircles: UInt64, clientAdmission: CoreClientAdmission?, pinnedOffer: CorePinnedOffer) {
+        self.limits = limits
+        self.supportedOptionalFeatures = supportedOptionalFeatures
+        self.push = push
+        self.maxLiveCircles = maxLiveCircles
+        self.clientAdmission = clientAdmission
+        self.pinnedOffer = pinnedOffer
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CoreCapabilities: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoreCapabilities: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoreCapabilities {
+        return
+            try CoreCapabilities(
+                limits: FfiConverterTypeCoreCapabilityLimits.read(from: &buf), 
+                supportedOptionalFeatures: FfiConverterSequenceString.read(from: &buf), 
+                push: FfiConverterOptionTypeCorePushCapability.read(from: &buf), 
+                maxLiveCircles: FfiConverterUInt64.read(from: &buf), 
+                clientAdmission: FfiConverterOptionTypeCoreClientAdmission.read(from: &buf), 
+                pinnedOffer: FfiConverterTypeCorePinnedOffer.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CoreCapabilities, into buf: inout [UInt8]) {
+        FfiConverterTypeCoreCapabilityLimits.write(value.limits, into: &buf)
+        FfiConverterSequenceString.write(value.supportedOptionalFeatures, into: &buf)
+        FfiConverterOptionTypeCorePushCapability.write(value.push, into: &buf)
+        FfiConverterUInt64.write(value.maxLiveCircles, into: &buf)
+        FfiConverterOptionTypeCoreClientAdmission.write(value.clientAdmission, into: &buf)
+        FfiConverterTypeCorePinnedOffer.write(value.pinnedOffer, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoreCapabilities_lift(_ buf: RustBuffer) throws -> CoreCapabilities {
+    return try FfiConverterTypeCoreCapabilities.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCoreCapabilities_lower(_ value: CoreCapabilities) -> RustBuffer {
+    return FfiConverterTypeCoreCapabilities.lower(value)
+}
+
+
+public struct CoreCapabilityLimits: Equatable, Hashable {
+    public var maxRetainedMessages: UInt64
+    public var maxRetainedPayloadBytes: UInt64
+    public var dataRequestsPerMemberPerMinute: UInt64
+    public var controlRequestsPerMemberPerMinute: UInt64
+    public var newAppendsPerMemberPerDay: UInt64
+    public var minimumRetentionSeconds: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(maxRetainedMessages: UInt64, maxRetainedPayloadBytes: UInt64, dataRequestsPerMemberPerMinute: UInt64, controlRequestsPerMemberPerMinute: UInt64, newAppendsPerMemberPerDay: UInt64, minimumRetentionSeconds: UInt64) {
+        self.maxRetainedMessages = maxRetainedMessages
+        self.maxRetainedPayloadBytes = maxRetainedPayloadBytes
+        self.dataRequestsPerMemberPerMinute = dataRequestsPerMemberPerMinute
+        self.controlRequestsPerMemberPerMinute = controlRequestsPerMemberPerMinute
+        self.newAppendsPerMemberPerDay = newAppendsPerMemberPerDay
+        self.minimumRetentionSeconds = minimumRetentionSeconds
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CoreCapabilityLimits: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoreCapabilityLimits: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoreCapabilityLimits {
+        return
+            try CoreCapabilityLimits(
+                maxRetainedMessages: FfiConverterUInt64.read(from: &buf), 
+                maxRetainedPayloadBytes: FfiConverterUInt64.read(from: &buf), 
+                dataRequestsPerMemberPerMinute: FfiConverterUInt64.read(from: &buf), 
+                controlRequestsPerMemberPerMinute: FfiConverterUInt64.read(from: &buf), 
+                newAppendsPerMemberPerDay: FfiConverterUInt64.read(from: &buf), 
+                minimumRetentionSeconds: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CoreCapabilityLimits, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.maxRetainedMessages, into: &buf)
+        FfiConverterUInt64.write(value.maxRetainedPayloadBytes, into: &buf)
+        FfiConverterUInt64.write(value.dataRequestsPerMemberPerMinute, into: &buf)
+        FfiConverterUInt64.write(value.controlRequestsPerMemberPerMinute, into: &buf)
+        FfiConverterUInt64.write(value.newAppendsPerMemberPerDay, into: &buf)
+        FfiConverterUInt64.write(value.minimumRetentionSeconds, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoreCapabilityLimits_lift(_ buf: RustBuffer) throws -> CoreCapabilityLimits {
+    return try FfiConverterTypeCoreCapabilityLimits.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCoreCapabilityLimits_lower(_ value: CoreCapabilityLimits) -> RustBuffer {
+    return FfiConverterTypeCoreCapabilityLimits.lower(value)
+}
+
+
+/**
+ * The Delivery Service's view of a formation (OpenAPI `CircleStatus`).
+ */
+public struct CoreCircleStatus: Equatable, Hashable {
+    public var circleId: String
+    public var state: CoreFormationState
+    public var rosterCommitment: Data
+    public var rosterSize: UInt8
+    public var confirmationsReceived: UInt8
+    public var formationId: String
+    public var expiresAt: UInt64
+    public var formationOutcome: CoreFormationOutcome
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(circleId: String, state: CoreFormationState, rosterCommitment: Data, rosterSize: UInt8, confirmationsReceived: UInt8, formationId: String, expiresAt: UInt64, formationOutcome: CoreFormationOutcome) {
+        self.circleId = circleId
+        self.state = state
+        self.rosterCommitment = rosterCommitment
+        self.rosterSize = rosterSize
+        self.confirmationsReceived = confirmationsReceived
+        self.formationId = formationId
+        self.expiresAt = expiresAt
+        self.formationOutcome = formationOutcome
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CoreCircleStatus: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoreCircleStatus: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoreCircleStatus {
+        return
+            try CoreCircleStatus(
+                circleId: FfiConverterString.read(from: &buf), 
+                state: FfiConverterTypeCoreFormationState.read(from: &buf), 
+                rosterCommitment: FfiConverterData.read(from: &buf), 
+                rosterSize: FfiConverterUInt8.read(from: &buf), 
+                confirmationsReceived: FfiConverterUInt8.read(from: &buf), 
+                formationId: FfiConverterString.read(from: &buf), 
+                expiresAt: FfiConverterUInt64.read(from: &buf), 
+                formationOutcome: FfiConverterTypeCoreFormationOutcome.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CoreCircleStatus, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.circleId, into: &buf)
+        FfiConverterTypeCoreFormationState.write(value.state, into: &buf)
+        FfiConverterData.write(value.rosterCommitment, into: &buf)
+        FfiConverterUInt8.write(value.rosterSize, into: &buf)
+        FfiConverterUInt8.write(value.confirmationsReceived, into: &buf)
+        FfiConverterString.write(value.formationId, into: &buf)
+        FfiConverterUInt64.write(value.expiresAt, into: &buf)
+        FfiConverterTypeCoreFormationOutcome.write(value.formationOutcome, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoreCircleStatus_lift(_ buf: RustBuffer) throws -> CoreCircleStatus {
+    return try FfiConverterTypeCoreCircleStatus.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCoreCircleStatus_lower(_ value: CoreCircleStatus) -> RustBuffer {
+    return FfiConverterTypeCoreCircleStatus.lower(value)
+}
+
+
+public struct CoreClientAdmission: Equatable, Hashable {
+    public var required: [String]
+    public var attesters: [String]
+    public var issuerKeys: [CoreIssuerKey]
+    public var maxTokensPerRequest: UInt64
+    public var tokensPerCredentialPerDay: UInt64
+    public var requestsPerMinute: UInt64
+    public var newCirclesPerHour: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(required: [String], attesters: [String], issuerKeys: [CoreIssuerKey], maxTokensPerRequest: UInt64, tokensPerCredentialPerDay: UInt64, requestsPerMinute: UInt64, newCirclesPerHour: UInt64) {
+        self.required = required
+        self.attesters = attesters
+        self.issuerKeys = issuerKeys
+        self.maxTokensPerRequest = maxTokensPerRequest
+        self.tokensPerCredentialPerDay = tokensPerCredentialPerDay
+        self.requestsPerMinute = requestsPerMinute
+        self.newCirclesPerHour = newCirclesPerHour
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CoreClientAdmission: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoreClientAdmission: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoreClientAdmission {
+        return
+            try CoreClientAdmission(
+                required: FfiConverterSequenceString.read(from: &buf), 
+                attesters: FfiConverterSequenceString.read(from: &buf), 
+                issuerKeys: FfiConverterSequenceTypeCoreIssuerKey.read(from: &buf), 
+                maxTokensPerRequest: FfiConverterUInt64.read(from: &buf), 
+                tokensPerCredentialPerDay: FfiConverterUInt64.read(from: &buf), 
+                requestsPerMinute: FfiConverterUInt64.read(from: &buf), 
+                newCirclesPerHour: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CoreClientAdmission, into buf: inout [UInt8]) {
+        FfiConverterSequenceString.write(value.required, into: &buf)
+        FfiConverterSequenceString.write(value.attesters, into: &buf)
+        FfiConverterSequenceTypeCoreIssuerKey.write(value.issuerKeys, into: &buf)
+        FfiConverterUInt64.write(value.maxTokensPerRequest, into: &buf)
+        FfiConverterUInt64.write(value.tokensPerCredentialPerDay, into: &buf)
+        FfiConverterUInt64.write(value.requestsPerMinute, into: &buf)
+        FfiConverterUInt64.write(value.newCirclesPerHour, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoreClientAdmission_lift(_ buf: RustBuffer) throws -> CoreClientAdmission {
+    return try FfiConverterTypeCoreClientAdmission.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCoreClientAdmission_lower(_ value: CoreClientAdmission) -> RustBuffer {
+    return FfiConverterTypeCoreClientAdmission.lower(value)
+}
+
+
 public struct CoreHttpHeader: Equatable, Hashable {
     public var name: String
     public var value: String
@@ -1318,6 +2274,413 @@ public func FfiConverterTypeCoreHttpResponse_lift(_ buf: RustBuffer) throws -> C
 }
 
 
+public struct CoreIssuerKey: Equatable, Hashable {
+    public var tokenKeyId: Data
+    public var publicKey: Data
+    public var notAfter: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(tokenKeyId: Data, publicKey: Data, notAfter: UInt64) {
+        self.tokenKeyId = tokenKeyId
+        self.publicKey = publicKey
+        self.notAfter = notAfter
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CoreIssuerKey: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoreIssuerKey: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoreIssuerKey {
+        return
+            try CoreIssuerKey(
+                tokenKeyId: FfiConverterData.read(from: &buf), 
+                publicKey: FfiConverterData.read(from: &buf), 
+                notAfter: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CoreIssuerKey, into buf: inout [UInt8]) {
+        FfiConverterData.write(value.tokenKeyId, into: &buf)
+        FfiConverterData.write(value.publicKey, into: &buf)
+        FfiConverterUInt64.write(value.notAfter, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoreIssuerKey_lift(_ buf: RustBuffer) throws -> CoreIssuerKey {
+    return try FfiConverterTypeCoreIssuerKey.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCoreIssuerKey_lower(_ value: CoreIssuerKey) -> RustBuffer {
+    return FfiConverterTypeCoreIssuerKey.lower(value)
+}
+
+
+public struct CoreLeaveReceipt: Equatable, Hashable {
+    public var circleId: String
+    public var memberId: String
+    public var closedAt: UInt64
+    public var finalHead: UInt64
+    public var departedAt: UInt64
+    public var receiptExpiresAt: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(circleId: String, memberId: String, closedAt: UInt64, finalHead: UInt64, departedAt: UInt64, receiptExpiresAt: UInt64) {
+        self.circleId = circleId
+        self.memberId = memberId
+        self.closedAt = closedAt
+        self.finalHead = finalHead
+        self.departedAt = departedAt
+        self.receiptExpiresAt = receiptExpiresAt
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CoreLeaveReceipt: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoreLeaveReceipt: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoreLeaveReceipt {
+        return
+            try CoreLeaveReceipt(
+                circleId: FfiConverterString.read(from: &buf), 
+                memberId: FfiConverterString.read(from: &buf), 
+                closedAt: FfiConverterUInt64.read(from: &buf), 
+                finalHead: FfiConverterUInt64.read(from: &buf), 
+                departedAt: FfiConverterUInt64.read(from: &buf), 
+                receiptExpiresAt: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CoreLeaveReceipt, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.circleId, into: &buf)
+        FfiConverterString.write(value.memberId, into: &buf)
+        FfiConverterUInt64.write(value.closedAt, into: &buf)
+        FfiConverterUInt64.write(value.finalHead, into: &buf)
+        FfiConverterUInt64.write(value.departedAt, into: &buf)
+        FfiConverterUInt64.write(value.receiptExpiresAt, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoreLeaveReceipt_lift(_ buf: RustBuffer) throws -> CoreLeaveReceipt {
+    return try FfiConverterTypeCoreLeaveReceipt.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCoreLeaveReceipt_lower(_ value: CoreLeaveReceipt) -> RustBuffer {
+    return FfiConverterTypeCoreLeaveReceipt.lower(value)
+}
+
+
+public struct CoreLogHead: Equatable, Hashable {
+    public var state: CoreCircleState
+    public var head: UInt64
+    public var retentionFloor: UInt64
+    public var minimumRetentionSeconds: UInt64
+    public var closedAt: UInt64?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(state: CoreCircleState, head: UInt64, retentionFloor: UInt64, minimumRetentionSeconds: UInt64, closedAt: UInt64?) {
+        self.state = state
+        self.head = head
+        self.retentionFloor = retentionFloor
+        self.minimumRetentionSeconds = minimumRetentionSeconds
+        self.closedAt = closedAt
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CoreLogHead: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoreLogHead: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoreLogHead {
+        return
+            try CoreLogHead(
+                state: FfiConverterTypeCoreCircleState.read(from: &buf), 
+                head: FfiConverterUInt64.read(from: &buf), 
+                retentionFloor: FfiConverterUInt64.read(from: &buf), 
+                minimumRetentionSeconds: FfiConverterUInt64.read(from: &buf), 
+                closedAt: FfiConverterOptionUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CoreLogHead, into buf: inout [UInt8]) {
+        FfiConverterTypeCoreCircleState.write(value.state, into: &buf)
+        FfiConverterUInt64.write(value.head, into: &buf)
+        FfiConverterUInt64.write(value.retentionFloor, into: &buf)
+        FfiConverterUInt64.write(value.minimumRetentionSeconds, into: &buf)
+        FfiConverterOptionUInt64.write(value.closedAt, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoreLogHead_lift(_ buf: RustBuffer) throws -> CoreLogHead {
+    return try FfiConverterTypeCoreLogHead.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCoreLogHead_lower(_ value: CoreLogHead) -> RustBuffer {
+    return FfiConverterTypeCoreLogHead.lower(value)
+}
+
+
+public struct CoreLogMessage: Equatable, Hashable {
+    public var messageId: String
+    public var senderMemberId: String
+    public var sequence: UInt64
+    public var storedAt: String
+    public var payload: Data
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(messageId: String, senderMemberId: String, sequence: UInt64, storedAt: String, payload: Data) {
+        self.messageId = messageId
+        self.senderMemberId = senderMemberId
+        self.sequence = sequence
+        self.storedAt = storedAt
+        self.payload = payload
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CoreLogMessage: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoreLogMessage: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoreLogMessage {
+        return
+            try CoreLogMessage(
+                messageId: FfiConverterString.read(from: &buf), 
+                senderMemberId: FfiConverterString.read(from: &buf), 
+                sequence: FfiConverterUInt64.read(from: &buf), 
+                storedAt: FfiConverterString.read(from: &buf), 
+                payload: FfiConverterData.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CoreLogMessage, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.messageId, into: &buf)
+        FfiConverterString.write(value.senderMemberId, into: &buf)
+        FfiConverterUInt64.write(value.sequence, into: &buf)
+        FfiConverterString.write(value.storedAt, into: &buf)
+        FfiConverterData.write(value.payload, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoreLogMessage_lift(_ buf: RustBuffer) throws -> CoreLogMessage {
+    return try FfiConverterTypeCoreLogMessage.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCoreLogMessage_lower(_ value: CoreLogMessage) -> RustBuffer {
+    return FfiConverterTypeCoreLogMessage.lower(value)
+}
+
+
+public struct CoreMessagePage: Equatable, Hashable {
+    public var messages: [CoreLogMessage]
+    public var nextCursor: UInt64
+    public var headAtRead: UInt64
+    public var retentionFloorAtRead: UInt64
+    public var hasMore: Bool
+    public var stateAtRead: CoreCircleState
+    public var closedAt: UInt64?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(messages: [CoreLogMessage], nextCursor: UInt64, headAtRead: UInt64, retentionFloorAtRead: UInt64, hasMore: Bool, stateAtRead: CoreCircleState, closedAt: UInt64?) {
+        self.messages = messages
+        self.nextCursor = nextCursor
+        self.headAtRead = headAtRead
+        self.retentionFloorAtRead = retentionFloorAtRead
+        self.hasMore = hasMore
+        self.stateAtRead = stateAtRead
+        self.closedAt = closedAt
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CoreMessagePage: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoreMessagePage: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoreMessagePage {
+        return
+            try CoreMessagePage(
+                messages: FfiConverterSequenceTypeCoreLogMessage.read(from: &buf), 
+                nextCursor: FfiConverterUInt64.read(from: &buf), 
+                headAtRead: FfiConverterUInt64.read(from: &buf), 
+                retentionFloorAtRead: FfiConverterUInt64.read(from: &buf), 
+                hasMore: FfiConverterBool.read(from: &buf), 
+                stateAtRead: FfiConverterTypeCoreCircleState.read(from: &buf), 
+                closedAt: FfiConverterOptionUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CoreMessagePage, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeCoreLogMessage.write(value.messages, into: &buf)
+        FfiConverterUInt64.write(value.nextCursor, into: &buf)
+        FfiConverterUInt64.write(value.headAtRead, into: &buf)
+        FfiConverterUInt64.write(value.retentionFloorAtRead, into: &buf)
+        FfiConverterBool.write(value.hasMore, into: &buf)
+        FfiConverterTypeCoreCircleState.write(value.stateAtRead, into: &buf)
+        FfiConverterOptionUInt64.write(value.closedAt, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoreMessagePage_lift(_ buf: RustBuffer) throws -> CoreMessagePage {
+    return try FfiConverterTypeCoreMessagePage.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCoreMessagePage_lower(_ value: CoreMessagePage) -> RustBuffer {
+    return FfiConverterTypeCoreMessagePage.lower(value)
+}
+
+
+/**
+ * The values of an offer a Circle pins (CP-0001 G.3).
+ */
+public struct CorePinnedOffer: Equatable, Hashable {
+    public var maxRetainedMessages: UInt64
+    public var maxRetainedPayloadBytes: UInt64
+    public var dataRequestsPerMemberPerMinute: UInt64
+    public var controlRequestsPerMemberPerMinute: UInt64
+    public var newAppendsPerMemberPerDay: UInt64
+    public var retentionSeconds: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(maxRetainedMessages: UInt64, maxRetainedPayloadBytes: UInt64, dataRequestsPerMemberPerMinute: UInt64, controlRequestsPerMemberPerMinute: UInt64, newAppendsPerMemberPerDay: UInt64, retentionSeconds: UInt64) {
+        self.maxRetainedMessages = maxRetainedMessages
+        self.maxRetainedPayloadBytes = maxRetainedPayloadBytes
+        self.dataRequestsPerMemberPerMinute = dataRequestsPerMemberPerMinute
+        self.controlRequestsPerMemberPerMinute = controlRequestsPerMemberPerMinute
+        self.newAppendsPerMemberPerDay = newAppendsPerMemberPerDay
+        self.retentionSeconds = retentionSeconds
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CorePinnedOffer: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCorePinnedOffer: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CorePinnedOffer {
+        return
+            try CorePinnedOffer(
+                maxRetainedMessages: FfiConverterUInt64.read(from: &buf), 
+                maxRetainedPayloadBytes: FfiConverterUInt64.read(from: &buf), 
+                dataRequestsPerMemberPerMinute: FfiConverterUInt64.read(from: &buf), 
+                controlRequestsPerMemberPerMinute: FfiConverterUInt64.read(from: &buf), 
+                newAppendsPerMemberPerDay: FfiConverterUInt64.read(from: &buf), 
+                retentionSeconds: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CorePinnedOffer, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.maxRetainedMessages, into: &buf)
+        FfiConverterUInt64.write(value.maxRetainedPayloadBytes, into: &buf)
+        FfiConverterUInt64.write(value.dataRequestsPerMemberPerMinute, into: &buf)
+        FfiConverterUInt64.write(value.controlRequestsPerMemberPerMinute, into: &buf)
+        FfiConverterUInt64.write(value.newAppendsPerMemberPerDay, into: &buf)
+        FfiConverterUInt64.write(value.retentionSeconds, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCorePinnedOffer_lift(_ buf: RustBuffer) throws -> CorePinnedOffer {
+    return try FfiConverterTypeCorePinnedOffer.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCorePinnedOffer_lower(_ value: CorePinnedOffer) -> RustBuffer {
+    return FfiConverterTypeCorePinnedOffer.lower(value)
+}
+
+
 /**
  * RFC 9457 problem details with the CirclePost extension members.
  */
@@ -1400,6 +2763,134 @@ public func FfiConverterTypeCoreProblem_lift(_ buf: RustBuffer) throws -> CorePr
 #endif
 @Sendable public func FfiConverterTypeCoreProblem_lower(_ value: CoreProblem) -> RustBuffer {
     return FfiConverterTypeCoreProblem.lower(value)
+}
+
+
+public struct CorePushCapability: Equatable, Hashable {
+    public var platforms: [String]
+    public var modes: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(platforms: [String], modes: [String]) {
+        self.platforms = platforms
+        self.modes = modes
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CorePushCapability: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCorePushCapability: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CorePushCapability {
+        return
+            try CorePushCapability(
+                platforms: FfiConverterSequenceString.read(from: &buf), 
+                modes: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CorePushCapability, into buf: inout [UInt8]) {
+        FfiConverterSequenceString.write(value.platforms, into: &buf)
+        FfiConverterSequenceString.write(value.modes, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCorePushCapability_lift(_ buf: RustBuffer) throws -> CorePushCapability {
+    return try FfiConverterTypeCorePushCapability.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCorePushCapability_lower(_ value: CorePushCapability) -> RustBuffer {
+    return FfiConverterTypeCorePushCapability.lower(value)
+}
+
+
+public struct CoreRotationStatus: Equatable, Hashable {
+    public var memberId: String
+    public var oldKeyId: String
+    public var newKeyId: String
+    public var state: CoreRotationState
+    public var createdAt: String
+    public var expiresAt: String
+    public var confirmedAt: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(memberId: String, oldKeyId: String, newKeyId: String, state: CoreRotationState, createdAt: String, expiresAt: String, confirmedAt: String?) {
+        self.memberId = memberId
+        self.oldKeyId = oldKeyId
+        self.newKeyId = newKeyId
+        self.state = state
+        self.createdAt = createdAt
+        self.expiresAt = expiresAt
+        self.confirmedAt = confirmedAt
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CoreRotationStatus: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoreRotationStatus: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoreRotationStatus {
+        return
+            try CoreRotationStatus(
+                memberId: FfiConverterString.read(from: &buf), 
+                oldKeyId: FfiConverterString.read(from: &buf), 
+                newKeyId: FfiConverterString.read(from: &buf), 
+                state: FfiConverterTypeCoreRotationState.read(from: &buf), 
+                createdAt: FfiConverterString.read(from: &buf), 
+                expiresAt: FfiConverterString.read(from: &buf), 
+                confirmedAt: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CoreRotationStatus, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.memberId, into: &buf)
+        FfiConverterString.write(value.oldKeyId, into: &buf)
+        FfiConverterString.write(value.newKeyId, into: &buf)
+        FfiConverterTypeCoreRotationState.write(value.state, into: &buf)
+        FfiConverterString.write(value.createdAt, into: &buf)
+        FfiConverterString.write(value.expiresAt, into: &buf)
+        FfiConverterOptionString.write(value.confirmedAt, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoreRotationStatus_lift(_ buf: RustBuffer) throws -> CoreRotationStatus {
+    return try FfiConverterTypeCoreRotationStatus.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCoreRotationStatus_lower(_ value: CoreRotationStatus) -> RustBuffer {
+    return FfiConverterTypeCoreRotationStatus.lower(value)
 }
 
 
@@ -1615,6 +3106,324 @@ public func FfiConverterTypeCodeMessageKind_lift(_ buf: RustBuffer) throws -> Co
 
 
 
+
+public enum CoreCircleState: Equatable, Hashable {
+    
+    case active
+    case closed
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension CoreCircleState: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoreCircleState: FfiConverterRustBuffer {
+    typealias SwiftType = CoreCircleState
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoreCircleState {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .active
+        
+        case 2: return .closed
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: CoreCircleState, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .active:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .closed:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoreCircleState_lift(_ buf: RustBuffer) throws -> CoreCircleState {
+    return try FfiConverterTypeCoreCircleState.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCoreCircleState_lower(_ value: CoreCircleState) -> RustBuffer {
+    return FfiConverterTypeCoreCircleState.lower(value)
+}
+
+
+
+/**
+ * Why the core could not prepare or accept a call.
+ */
+public 
+enum CoreClientError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
+
+    
+    
+    /**
+     * A CirclePost error; `outcome_unknown` says whether a mutating request
+     * may have been applied.
+     */
+    case CirclePost(detail: String, error: CirclePostFailure, outcomeUnknown: Bool
+    )
+    /**
+     * An identifier or value the core cannot read.
+     */
+    case InvalidInput(detail: String
+    )
+
+    
+
+    
+
+    
+    public var errorDescription: String? {
+        String(reflecting: self)
+    }
+    
+}
+
+#if compiler(>=6)
+extension CoreClientError: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoreClientError: FfiConverterRustBuffer {
+    typealias SwiftType = CoreClientError
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoreClientError {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+
+        
+
+        
+        case 1: return .CirclePost(
+            detail: try FfiConverterString.read(from: &buf), 
+            error: try FfiConverterTypeCirclePostFailure.read(from: &buf), 
+            outcomeUnknown: try FfiConverterBool.read(from: &buf)
+            )
+        case 2: return .InvalidInput(
+            detail: try FfiConverterString.read(from: &buf)
+            )
+
+         default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: CoreClientError, into buf: inout [UInt8]) {
+        switch value {
+
+        
+
+        
+        
+        case let .CirclePost(detail,error,outcomeUnknown):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(detail, into: &buf)
+            FfiConverterTypeCirclePostFailure.write(error, into: &buf)
+            FfiConverterBool.write(outcomeUnknown, into: &buf)
+            
+        
+        case let .InvalidInput(detail):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(detail, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoreClientError_lift(_ buf: RustBuffer) throws -> CoreClientError {
+    return try FfiConverterTypeCoreClientError.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCoreClientError_lower(_ value: CoreClientError) -> RustBuffer {
+    return FfiConverterTypeCoreClientError.lower(value)
+}
+
+
+
+public enum CoreFormationOutcome: Equatable, Hashable {
+    
+    case pending
+    case activated
+    case aborted
+    case expired
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension CoreFormationOutcome: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoreFormationOutcome: FfiConverterRustBuffer {
+    typealias SwiftType = CoreFormationOutcome
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoreFormationOutcome {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .pending
+        
+        case 2: return .activated
+        
+        case 3: return .aborted
+        
+        case 4: return .expired
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: CoreFormationOutcome, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .pending:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .activated:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .aborted:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .expired:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoreFormationOutcome_lift(_ buf: RustBuffer) throws -> CoreFormationOutcome {
+    return try FfiConverterTypeCoreFormationOutcome.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCoreFormationOutcome_lower(_ value: CoreFormationOutcome) -> RustBuffer {
+    return FfiConverterTypeCoreFormationOutcome.lower(value)
+}
+
+
+
+
+public enum CoreFormationState: Equatable, Hashable {
+    
+    case pending
+    case active
+    case closed
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension CoreFormationState: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoreFormationState: FfiConverterRustBuffer {
+    typealias SwiftType = CoreFormationState
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoreFormationState {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .pending
+        
+        case 2: return .active
+        
+        case 3: return .closed
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: CoreFormationState, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .pending:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .active:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .closed:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoreFormationState_lift(_ buf: RustBuffer) throws -> CoreFormationState {
+    return try FfiConverterTypeCoreFormationState.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCoreFormationState_lower(_ value: CoreFormationState) -> RustBuffer {
+    return FfiConverterTypeCoreFormationState.lower(value)
+}
+
+
+
 /**
  * What the transport made of one request.
  */
@@ -1686,6 +3495,240 @@ public func FfiConverterTypeCoreHttpResult_lift(_ buf: RustBuffer) throws -> Cor
 #endif
 @Sendable public func FfiConverterTypeCoreHttpResult_lower(_ value: CoreHttpResult) -> RustBuffer {
     return FfiConverterTypeCoreHttpResult.lower(value)
+}
+
+
+
+/**
+ * What a successful call returns.
+ */
+
+public enum CoreReply: Equatable, Hashable {
+    
+    case capabilities(capabilities: CoreCapabilities
+    )
+    /**
+     * Provision (201/200), activation (202/200) or formation abort.
+     */
+    case circleStatus(status: CoreCircleStatus, httpStatus: UInt16
+    )
+    case head(head: CoreLogHead
+    )
+    /**
+     * `created` is true for 201, false for the replay of an identical Append.
+     */
+    case appended(receipt: CoreAppendReceipt, created: Bool
+    )
+    case page(page: CoreMessagePage
+    )
+    case left(receipt: CoreLeaveReceipt
+    )
+    case pushRegistered(created: Bool
+    )
+    case pushUnregistered
+    case rotation(status: CoreRotationStatus
+    )
+    case admissionTokens(tokenKeyId: Data, blindSignatures: [Data]
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension CoreReply: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoreReply: FfiConverterRustBuffer {
+    typealias SwiftType = CoreReply
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoreReply {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .capabilities(capabilities: try FfiConverterTypeCoreCapabilities.read(from: &buf)
+        )
+        
+        case 2: return .circleStatus(status: try FfiConverterTypeCoreCircleStatus.read(from: &buf), httpStatus: try FfiConverterUInt16.read(from: &buf)
+        )
+        
+        case 3: return .head(head: try FfiConverterTypeCoreLogHead.read(from: &buf)
+        )
+        
+        case 4: return .appended(receipt: try FfiConverterTypeCoreAppendReceipt.read(from: &buf), created: try FfiConverterBool.read(from: &buf)
+        )
+        
+        case 5: return .page(page: try FfiConverterTypeCoreMessagePage.read(from: &buf)
+        )
+        
+        case 6: return .left(receipt: try FfiConverterTypeCoreLeaveReceipt.read(from: &buf)
+        )
+        
+        case 7: return .pushRegistered(created: try FfiConverterBool.read(from: &buf)
+        )
+        
+        case 8: return .pushUnregistered
+        
+        case 9: return .rotation(status: try FfiConverterTypeCoreRotationStatus.read(from: &buf)
+        )
+        
+        case 10: return .admissionTokens(tokenKeyId: try FfiConverterData.read(from: &buf), blindSignatures: try FfiConverterSequenceData.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: CoreReply, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .capabilities(capabilities):
+            writeInt(&buf, Int32(1))
+            FfiConverterTypeCoreCapabilities.write(capabilities, into: &buf)
+            
+        
+        case let .circleStatus(status,httpStatus):
+            writeInt(&buf, Int32(2))
+            FfiConverterTypeCoreCircleStatus.write(status, into: &buf)
+            FfiConverterUInt16.write(httpStatus, into: &buf)
+            
+        
+        case let .head(head):
+            writeInt(&buf, Int32(3))
+            FfiConverterTypeCoreLogHead.write(head, into: &buf)
+            
+        
+        case let .appended(receipt,created):
+            writeInt(&buf, Int32(4))
+            FfiConverterTypeCoreAppendReceipt.write(receipt, into: &buf)
+            FfiConverterBool.write(created, into: &buf)
+            
+        
+        case let .page(page):
+            writeInt(&buf, Int32(5))
+            FfiConverterTypeCoreMessagePage.write(page, into: &buf)
+            
+        
+        case let .left(receipt):
+            writeInt(&buf, Int32(6))
+            FfiConverterTypeCoreLeaveReceipt.write(receipt, into: &buf)
+            
+        
+        case let .pushRegistered(created):
+            writeInt(&buf, Int32(7))
+            FfiConverterBool.write(created, into: &buf)
+            
+        
+        case .pushUnregistered:
+            writeInt(&buf, Int32(8))
+        
+        
+        case let .rotation(status):
+            writeInt(&buf, Int32(9))
+            FfiConverterTypeCoreRotationStatus.write(status, into: &buf)
+            
+        
+        case let .admissionTokens(tokenKeyId,blindSignatures):
+            writeInt(&buf, Int32(10))
+            FfiConverterData.write(tokenKeyId, into: &buf)
+            FfiConverterSequenceData.write(blindSignatures, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoreReply_lift(_ buf: RustBuffer) throws -> CoreReply {
+    return try FfiConverterTypeCoreReply.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCoreReply_lower(_ value: CoreReply) -> RustBuffer {
+    return FfiConverterTypeCoreReply.lower(value)
+}
+
+
+
+
+public enum CoreRotationState: Equatable, Hashable {
+    
+    case pending
+    case confirmed
+    case expired
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension CoreRotationState: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoreRotationState: FfiConverterRustBuffer {
+    typealias SwiftType = CoreRotationState
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoreRotationState {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .pending
+        
+        case 2: return .confirmed
+        
+        case 3: return .expired
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: CoreRotationState, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .pending:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .confirmed:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .expired:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoreRotationState_lift(_ buf: RustBuffer) throws -> CoreRotationState {
+    return try FfiConverterTypeCoreRotationState.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCoreRotationState_lower(_ value: CoreRotationState) -> RustBuffer {
+    return FfiConverterTypeCoreRotationState.lower(value)
 }
 
 
@@ -2562,6 +4605,128 @@ fileprivate struct FfiConverterOptionTypeAuthorizationSigner: FfiConverterRustBu
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeCoreClientAdmission: FfiConverterRustBuffer {
+    typealias SwiftType = CoreClientAdmission?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeCoreClientAdmission.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeCoreClientAdmission.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeCorePinnedOffer: FfiConverterRustBuffer {
+    typealias SwiftType = CorePinnedOffer?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeCorePinnedOffer.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeCorePinnedOffer.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeCorePushCapability: FfiConverterRustBuffer {
+    typealias SwiftType = CorePushCapability?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeCorePushCapability.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeCorePushCapability.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
+    typealias SwiftType = [String]
+
+    public static func write(_ value: [String], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterString.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [String] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [String]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterString.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceData: FfiConverterRustBuffer {
+    typealias SwiftType = [Data]
+
+    public static func write(_ value: [Data], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterData.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Data] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Data]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterData.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeCoreHttpHeader: FfiConverterRustBuffer {
     typealias SwiftType = [CoreHttpHeader]
 
@@ -2579,6 +4744,56 @@ fileprivate struct FfiConverterSequenceTypeCoreHttpHeader: FfiConverterRustBuffe
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeCoreHttpHeader.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeCoreIssuerKey: FfiConverterRustBuffer {
+    typealias SwiftType = [CoreIssuerKey]
+
+    public static func write(_ value: [CoreIssuerKey], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeCoreIssuerKey.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [CoreIssuerKey] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [CoreIssuerKey]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeCoreIssuerKey.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeCoreLogMessage: FfiConverterRustBuffer {
+    typealias SwiftType = [CoreLogMessage]
+
+    public static func write(_ value: [CoreLogMessage], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeCoreLogMessage.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [CoreLogMessage] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [CoreLogMessage]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeCoreLogMessage.read(from: &buf))
         }
         return seq
     }
@@ -2629,6 +4844,57 @@ private let initializationResult: InitializationResult = {
     if (uniffi_circlepost_ffi_checksum_func_code_nameplate() != 27445) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_circlepost_ffi_checksum_method_corecall_complete() != 28475) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_ffi_checksum_method_corecall_operation_id() != 43721) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_ffi_checksum_method_corecall_request() != 6940) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_ffi_checksum_method_corecall_signature_base() != 42065) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_ffi_checksum_method_coreclient_abort_formation() != 4335) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_ffi_checksum_method_coreclient_append() != 14869) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_ffi_checksum_method_coreclient_capabilities() != 32872) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_ffi_checksum_method_coreclient_confirm_activation() != 60429) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_ffi_checksum_method_coreclient_confirm_key_rotation() != 51331) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_ffi_checksum_method_coreclient_fetch() != 20648) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_ffi_checksum_method_coreclient_head() != 1767) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_ffi_checksum_method_coreclient_issue_admission_tokens() != 63328) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_ffi_checksum_method_coreclient_leave() != 610) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_ffi_checksum_method_coreclient_provision_circle() != 64267) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_ffi_checksum_method_coreclient_register_key_rotation() != 34237) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_ffi_checksum_method_coreclient_register_push_subscription() != 47024) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_ffi_checksum_method_coreclient_unregister_push_subscription() != 45400) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_circlepost_ffi_checksum_method_authorizationsigner_key_id() != 13759) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -2642,6 +4908,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circlepost_ffi_checksum_method_coresession_start() != 43725) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_ffi_checksum_constructor_coreclient_new() != 63865) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circlepost_ffi_checksum_constructor_coresession_new() != 19186) {

@@ -1,5 +1,5 @@
 import CircleChatKit
-import CircleMLS
+import CirclePost
 import SwiftUI
 
 /// One formation attempt, as creator or invitee.

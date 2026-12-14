@@ -131,7 +131,7 @@ if [ "$client" = "kotlin" ]; then
 elif [ -n "$destination" ]; then
   [ "$(uname -s)" = "Darwin" ] || { echo "CIRCLE_INTEROP_DESTINATION needs macOS" >&2; exit 1; }
   cd "$root"
-  xcflags=(-scheme CircleSDK-Package -destination "$destination" -derivedDataPath "$scratch/dd")
+  xcflags=(-scheme CirclePost-Package -destination "$destination" -derivedDataPath "$scratch/dd")
   xcodebuild build-for-testing "${xcflags[@]}" -quiet
   # xcodebuild hands its own TEST_RUNNER_* environment (prefix removed) to the
   # test process; as build-setting arguments they would not arrive.

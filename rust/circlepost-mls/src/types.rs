@@ -154,7 +154,7 @@ impl Phase {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
-pub struct CircleStatus {
+pub struct EngineStatus {
     pub phase: Phase,
     pub cursor: u64,
     pub epoch: u64,

@@ -85,7 +85,7 @@ The `formation` module holds the byte-exact building blocks of `circlepost-forma
 | Both | `formation_abort` | Local stop before activation; advisory abort transfers to bound members; optionally a provider abort before E |
 | Both | `formation_discard` | Explicit discard after a stop: keys and MLS state are erased |
 
-Custody is applied on every save. Once active, the temporary formation keys and cached transfers are erased. When aborted, expired, stopped without exposure, or discarded, the MLS state is erased as well. `Sources/CircleFormation` (Swift) carries the requests over `CirclePostClient`.
+Custody is applied on every save. Once active, the temporary formation keys and cached transfers are erased. When aborted, expired, stopped without exposure, or discarded, the MLS state is erased as well. `Sources/CirclePost/Formation` (Swift) carries the requests over `CirclePostClient`.
 
 Engine work (KeyPackage, group creation, Welcome, exporter) runs in the same SQLite transaction as the formation state. If E passes without the complete readiness set, the attempt stops.
 
@@ -123,7 +123,7 @@ scripts/circle-s04-interop.sh ../CirclePost-Cloudflare   # S04–S06: interop ag
 scripts/build-xcframework.sh            # macOS only: CirclePostFFI.xcframework + zip checksum
 ```
 
-The XCFramework holds static libraries for `aarch64-apple-ios`, the iOS simulator (`arm64` + `x86_64`) and macOS (`arm64` + `x86_64`). Deployment targets are iOS 17 and macOS 14, matching `Package.swift`. The first build ran on 2026-12-09 on macOS 27.3 with Xcode 27.2 and rustc 1.94.1. The 86 MB zip is not committed. The root `Package.swift` picks it up from `build/xcframework` as the binary target `CirclePostFFI` behind the `CircleMLS` product. The first build of `CirclePostFFI.xcframework` (S16b-1) still has to run on a Mac. A hosted, checksummed zip replaces the local path once distribution is decided.
+The XCFramework holds static libraries for `aarch64-apple-ios`, the iOS simulator (`arm64` + `x86_64`) and macOS (`arm64` + `x86_64`). Deployment targets are iOS 17 and macOS 14, matching `Package.swift`. The first build ran on 2026-12-09 on macOS 27.3 with Xcode 27.2 and rustc 1.94.1. The 86 MB zip is not committed. The root `Package.swift` picks it up from `build/xcframework` as the binary target `CirclePostFFI` behind the `CirclePost` product. The first build of `CirclePostFFI.xcframework` (S16b-1) still has to run on a Mac. A hosted, checksummed zip replaces the local path once distribution is decided.
 
 ## Evidence
 
