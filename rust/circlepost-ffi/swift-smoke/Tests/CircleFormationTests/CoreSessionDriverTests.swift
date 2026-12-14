@@ -144,7 +144,7 @@ extension FormationDeliveryDriverTests {
             let id: String
             init(_ id: String) { self.id = id }
             func keyId() -> String { id }
-            func sign(message: Data) throws -> Data { throw SignerError.KeyStore(message: "device locked") }
+            func sign(message: Data) throws -> Data { throw SignerError.KeyStore(detail: "device locked") }
         }
         let before = provider.seen.count
         do {

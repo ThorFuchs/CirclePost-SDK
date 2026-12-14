@@ -1845,15 +1845,15 @@ enum SessionException: Swift.Error, Equatable, Hashable, Foundation.LocalizedErr
     )
     case Busy
     case MissingNewKey
-    case Engine(message: String
+    case Engine(detail: String
     )
     /**
-     * A CirclePost error; `outcome_unknown` says whether a mutating request
+     * A CirclePost error (`detail` names it); `outcome_unknown` says whether a mutating request
      * may have been applied. `code` is the Problem code, if any.
      */
-    case CirclePost(message: String, code: String?, httpStatus: UInt16?, outcomeUnknown: Bool
+    case CirclePost(detail: String, code: String?, httpStatus: UInt16?, outcomeUnknown: Bool
     )
-    case InvalidInput(message: String
+    case InvalidInput(detail: String
     )
 
     
@@ -1904,16 +1904,16 @@ public struct FfiConverterTypeSessionException: FfiConverterRustBuffer {
         case 7: return .Busy
         case 8: return .MissingNewKey
         case 9: return .Engine(
-            message: try FfiConverterString.read(from: &buf)
+            detail: try FfiConverterString.read(from: &buf)
             )
         case 10: return .CirclePost(
-            message: try FfiConverterString.read(from: &buf), 
+            detail: try FfiConverterString.read(from: &buf), 
             code: try FfiConverterOptionString.read(from: &buf), 
             httpStatus: try FfiConverterOptionUInt16.read(from: &buf), 
             outcomeUnknown: try FfiConverterBool.read(from: &buf)
             )
         case 11: return .InvalidInput(
-            message: try FfiConverterString.read(from: &buf)
+            detail: try FfiConverterString.read(from: &buf)
             )
 
          default: throw UniffiInternalError.unexpectedEnumCase
@@ -1965,22 +1965,22 @@ public struct FfiConverterTypeSessionException: FfiConverterRustBuffer {
             writeInt(&buf, Int32(8))
         
         
-        case let .Engine(message):
+        case let .Engine(detail):
             writeInt(&buf, Int32(9))
-            FfiConverterString.write(message, into: &buf)
+            FfiConverterString.write(detail, into: &buf)
             
         
-        case let .CirclePost(message,code,httpStatus,outcomeUnknown):
+        case let .CirclePost(detail,code,httpStatus,outcomeUnknown):
             writeInt(&buf, Int32(10))
-            FfiConverterString.write(message, into: &buf)
+            FfiConverterString.write(detail, into: &buf)
             FfiConverterOptionString.write(code, into: &buf)
             FfiConverterOptionUInt16.write(httpStatus, into: &buf)
             FfiConverterBool.write(outcomeUnknown, into: &buf)
             
         
-        case let .InvalidInput(message):
+        case let .InvalidInput(detail):
             writeInt(&buf, Int32(11))
-            FfiConverterString.write(message, into: &buf)
+            FfiConverterString.write(detail, into: &buf)
             
         }
     }
@@ -2194,7 +2194,7 @@ enum SignerError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
     /**
      * The key store refused or failed (locked device, missing key, …).
      */
-    case KeyStore(message: String
+    case KeyStore(detail: String
     )
 
     
@@ -2226,7 +2226,7 @@ public struct FfiConverterTypeSignerError: FfiConverterRustBuffer {
 
         
         case 1: return .KeyStore(
-            message: try FfiConverterString.read(from: &buf)
+            detail: try FfiConverterString.read(from: &buf)
             )
 
          default: throw UniffiInternalError.unexpectedEnumCase
@@ -2240,9 +2240,9 @@ public struct FfiConverterTypeSignerError: FfiConverterRustBuffer {
 
         
         
-        case let .KeyStore(message):
+        case let .KeyStore(detail):
             writeInt(&buf, Int32(1))
-            FfiConverterString.write(message, into: &buf)
+            FfiConverterString.write(detail, into: &buf)
             
         }
     }

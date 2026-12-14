@@ -27,8 +27,8 @@ use circlepost_mls::CircleMls;
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, uniffi::Error)]
 pub enum SignerError {
     /// The key store refused or failed (locked device, missing key, …).
-    #[error("key store: {message}")]
-    KeyStore { message: String },
+    #[error("key store: {detail}")]
+    KeyStore { detail: String },
 }
 
 /// A Circle-membership authorization key held by the platform (Keychain,
@@ -209,18 +209,18 @@ pub enum SessionException {
     Busy,
     #[error("no new key for the rotation")]
     MissingNewKey,
-    #[error("engine: {message}")]
-    Engine { message: String },
-    /// A CirclePost error; `outcome_unknown` says whether a mutating request
+    #[error("engine: {detail}")]
+    Engine { detail: String },
+    /// A CirclePost error (`detail` names it); `outcome_unknown` says whether a mutating request
     /// may have been applied. `code` is the Problem code, if any.
-    #[error("CirclePost: {message}")]
-    CirclePost { message: String, code: Option<String>, http_status: Option<u16>, outcome_unknown: bool },
-    #[error("invalid input: {message}")]
-    InvalidInput { message: String },
+    #[error("CirclePost: {detail}")]
+    CirclePost { detail: String, code: Option<String>, http_status: Option<u16>, outcome_unknown: bool },
+    #[error("invalid input: {detail}")]
+    InvalidInput { detail: String },
 }
 
 fn invalid(message: &str) -> SessionException {
-    SessionException::InvalidInput { message: message.into() }
+    SessionException::InvalidInput { detail: message.into() }
 }
 
 impl From<SessionError> for SessionException {
@@ -234,7 +234,7 @@ impl From<SessionError> for SessionException {
             SessionError::RotationExpired { new_key_id } => SessionException::RotationExpired { new_key_id: new_key_id.text() },
             SessionError::Busy => SessionException::Busy,
             SessionError::MissingNewKey => SessionException::MissingNewKey,
-            SessionError::Engine(e) => SessionException::Engine { message: e.to_string() },
+            SessionError::Engine(e) => SessionException::Engine { detail: e.to_string() },
             SessionError::CirclePost(e) => circlepost(e),
         }
     }
@@ -243,7 +243,7 @@ impl From<SessionError> for SessionException {
 fn circlepost(e: CirclePostError) -> SessionException {
     let problem = e.problem();
     SessionException::CirclePost {
-        message: e.to_string(),
+        detail: e.to_string(),
         code: problem.map(|p| p.code.clone()),
         http_status: problem.map(|p| p.status),
         outcome_unknown: e.outcome_unknown(),
@@ -374,7 +374,7 @@ impl CoreSession {
             current: Credential { member_id: self.member_id, signer: &current },
             next: next.as_ref().map(|n| Credential { member_id: self.member_id, signer: n }),
         };
-        let mut session = self.session.lock().map_err(|_| SessionException::Engine { message: "session lock poisoned".into() })?;
+        let mut session = self.session.lock().map_err(|_| SessionException::Engine { detail: "session lock poisoned".into() })?;
         let mut engine = SessionEngine::new(&self.engine, self.circle_id.clone());
         Ok(step(f(&mut session, &mut engine, keys)?))
     }
