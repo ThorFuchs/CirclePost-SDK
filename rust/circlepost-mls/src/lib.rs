@@ -5,6 +5,7 @@
 
 pub mod admission;
 mod circle;
+mod code_pairing_api;
 mod error;
 mod formation_api;
 /// CP-FP-001 formation, now in `circlepost-core` (SDK-D18).
@@ -17,6 +18,7 @@ mod types;
 
 pub use admission::*;
 pub use circle::CircleMls;
+pub use code_pairing_api::*;
 pub use error::{CircleMlsError, Result};
 pub use formation_api::*;
 pub use types::*;

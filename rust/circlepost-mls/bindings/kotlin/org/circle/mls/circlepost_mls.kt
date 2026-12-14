@@ -751,6 +751,10 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_circlepost_mls_checksum_func_admission_verify_token(
     ): Int
+    external fun uniffi_circlepost_mls_checksum_func_code_message_info(
+    ): Int
+    external fun uniffi_circlepost_mls_checksum_func_code_nameplate(
+    ): Int
     external fun uniffi_circlepost_mls_checksum_func_circlepost_edition(
     ): Int
     external fun uniffi_circlepost_mls_checksum_method_circlemls_acknowledge_events(
@@ -791,6 +795,18 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_circlepost_mls_checksum_method_circlemls_status(
     ): Int
+    external fun uniffi_circlepost_mls_checksum_method_circlemls_formation_code_check(
+    ): Int
+    external fun uniffi_circlepost_mls_checksum_method_circlemls_formation_code_join(
+    ): Int
+    external fun uniffi_circlepost_mls_checksum_method_circlemls_formation_confirm_code(
+    ): Int
+    external fun uniffi_circlepost_mls_checksum_method_circlemls_formation_continue_code_pairing(
+    ): Int
+    external fun uniffi_circlepost_mls_checksum_method_circlemls_formation_offer_code(
+    ): Int
+    external fun uniffi_circlepost_mls_checksum_method_circlemls_formation_reject_code(
+    ): Int
     external fun uniffi_circlepost_mls_checksum_method_circlemls_formation_abort(
     ): Int
     external fun uniffi_circlepost_mls_checksum_method_circlemls_formation_activation(
@@ -823,9 +839,25 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_circlepost_mls_checksum_method_circlemls_formation_stop(
     ): Int
+    external fun uniffi_circlepost_mls_checksum_method_formationcodeentry_c1(
+    ): Int
+    external fun uniffi_circlepost_mls_checksum_method_formationcodeoffer_announce(
+    ): Int
+    external fun uniffi_circlepost_mls_checksum_method_formationcodeoffer_code(
+    ): Int
+    external fun uniffi_circlepost_mls_checksum_method_formationcodeoffer_expires_at(
+    ): Int
+    external fun uniffi_circlepost_mls_checksum_method_formationcodeoffer_formation_id(
+    ): Int
+    external fun uniffi_circlepost_mls_checksum_method_formationcodeoffer_on_c1(
+    ): Int
+    external fun uniffi_circlepost_mls_checksum_method_formationcodeoffer_slot_id(
+    ): Int
     external fun uniffi_circlepost_mls_checksum_constructor_circlemls_open(
     ): Int
     external fun uniffi_circlepost_mls_checksum_constructor_circlemls_open_in_memory(
+    ): Int
+    external fun uniffi_circlepost_mls_checksum_constructor_formationcodeentry_new(
     ): Int
     external fun ffi_circlepost_mls_uniffi_contract_version(
     ): Int
@@ -894,6 +926,18 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_circlepost_mls_fn_method_circlemls_status(`ptr`: Long,`circleId`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_circlepost_mls_fn_method_circlemls_formation_code_check(`ptr`: Long,`offer`: Long,`c3`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circlepost_mls_fn_method_circlemls_formation_code_join(`ptr`: Long,`entry`: Long,`c2`: RustBuffer.ByValue,`authorizationKey`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circlepost_mls_fn_method_circlemls_formation_confirm_code(`ptr`: Long,`offer`: Long,`now`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circlepost_mls_fn_method_circlemls_formation_continue_code_pairing(`ptr`: Long,`formationId`: RustBuffer.ByValue,`slotId`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circlepost_mls_fn_method_circlemls_formation_offer_code(`ptr`: Long,`formationId`: RustBuffer.ByValue,`slotId`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_circlepost_mls_fn_method_circlemls_formation_reject_code(`ptr`: Long,`offer`: Long,uniffi_out_err: Pointer, 
+    ): Int
     external fun uniffi_circlepost_mls_fn_method_circlemls_formation_abort(`ptr`: Long,`formationId`: RustBuffer.ByValue,`reason`: RustBuffer.ByValue,`providerAbort`: Byte,`now`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_circlepost_mls_fn_method_circlemls_formation_activation(`ptr`: Long,`formationId`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -926,6 +970,30 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_circlepost_mls_fn_method_circlemls_formation_stop(`ptr`: Long,`formationId`: RustBuffer.ByValue,`reason`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_circlepost_mls_fn_clone_formationcodeentry(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_circlepost_mls_fn_free_formationcodeentry(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_circlepost_mls_fn_constructor_formationcodeentry_new(`code`: RustBuffer.ByValue,`announce`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_circlepost_mls_fn_method_formationcodeentry_c1(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circlepost_mls_fn_clone_formationcodeoffer(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_circlepost_mls_fn_free_formationcodeoffer(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_circlepost_mls_fn_method_formationcodeoffer_announce(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circlepost_mls_fn_method_formationcodeoffer_code(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circlepost_mls_fn_method_formationcodeoffer_expires_at(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_circlepost_mls_fn_method_formationcodeoffer_formation_id(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circlepost_mls_fn_method_formationcodeoffer_on_c1(`ptr`: Long,`c1`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circlepost_mls_fn_method_formationcodeoffer_slot_id(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_circlepost_mls_fn_func_admission_blind(`publicKeySpki`: RustBuffer.ByValue,`originAuthority`: RustBuffer.ByValue,`count`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_circlepost_mls_fn_func_admission_finalize(`publicKeySpki`: RustBuffer.ByValue,`originAuthority`: RustBuffer.ByValue,`pending`: RustBuffer.ByValue,`blindSignature`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -944,6 +1012,10 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_circlepost_mls_fn_func_admission_verify_token(`publicKeySpki`: RustBuffer.ByValue,`originAuthority`: RustBuffer.ByValue,`token`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
+    external fun uniffi_circlepost_mls_fn_func_code_message_info(`message`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circlepost_mls_fn_func_code_nameplate(`code`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_circlepost_mls_fn_func_circlepost_edition(uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_circlepost_mls_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
@@ -1092,6 +1164,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_circlepost_mls_checksum_func_admission_verify_token() and 0xFFFF) != 24624) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_circlepost_mls_checksum_func_code_message_info() and 0xFFFF) != 25503) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_mls_checksum_func_code_nameplate() and 0xFFFF) != 12396) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_circlepost_mls_checksum_func_circlepost_edition() and 0xFFFF) != 22106) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1152,6 +1230,24 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_status() and 0xFFFF) != 47807) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_code_check() and 0xFFFF) != 9993) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_code_join() and 0xFFFF) != 20001) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_confirm_code() and 0xFFFF) != 20198) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_continue_code_pairing() and 0xFFFF) != 51930) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_offer_code() and 0xFFFF) != 17905) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_reject_code() and 0xFFFF) != 12093) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_abort() and 0xFFFF) != 29872) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1200,10 +1296,34 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_stop() and 0xFFFF) != 42098) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_circlepost_mls_checksum_method_formationcodeentry_c1() and 0xFFFF) != 23476) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_mls_checksum_method_formationcodeoffer_announce() and 0xFFFF) != 51531) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_mls_checksum_method_formationcodeoffer_code() and 0xFFFF) != 6656) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_mls_checksum_method_formationcodeoffer_expires_at() and 0xFFFF) != 59426) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_mls_checksum_method_formationcodeoffer_formation_id() and 0xFFFF) != 31550) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_mls_checksum_method_formationcodeoffer_on_c1() and 0xFFFF) != 9490) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_mls_checksum_method_formationcodeoffer_slot_id() and 0xFFFF) != 47796) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_circlepost_mls_checksum_constructor_circlemls_open() and 0xFFFF) != 17802) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circlepost_mls_checksum_constructor_circlemls_open_in_memory() and 0xFFFF) != 28333) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_mls_checksum_constructor_formationcodeentry_new() and 0xFFFF) != 26057) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -1759,6 +1879,45 @@ public interface CircleMlsInterface {
     fun `recordReceipt`(`circleId`: kotlin.String, `messageId`: kotlin.String, `sequence`: kotlin.ULong, `digest`: kotlin.ByteArray)
     
     fun `status`(`circleId`: kotlin.String): CircleStatus
+    
+    /**
+     * Creator: checks C3. A wrong tag consumes the code and counts against
+     * the slot (PC-4, PC-5).
+     */
+    fun `formationCodeCheck`(`offer`: FormationCodeOffer, `c3`: kotlin.ByteArray, `now`: kotlin.ULong): CodeCheck
+    
+    /**
+     * Invitee: checks C2 (tagI before Q1 is used, PC-11), admits Q1 and
+     * stores the new attempt like `formation_scan_invitation`. The run ends
+     * here either way.
+     */
+    fun `formationCodeJoin`(`entry`: FormationCodeEntry, `c2`: kotlin.ByteArray, `authorizationKey`: AuthorizationKey, `now`: kotlin.ULong): CodeJoin
+    
+    /**
+     * Creator: the user confirmed that both screens show the same sas.
+     * Pins Q2 with the code-mode Q (PC-14) and returns the challenge
+     * envelope for the invitee.
+     */
+    fun `formationConfirmCode`(`offer`: FormationCodeOffer, `now`: kotlin.ULong): FormationOutput
+    
+    /**
+     * Creator: the user explicitly continues code pairing for a slot after
+     * the PC-5 stop.
+     */
+    fun `formationContinueCodePairing`(`formationId`: kotlin.String, `slotId`: kotlin.String): FormationStatus
+    
+    /**
+     * Creator: a new code for an unbound slot, with a fresh code-mode
+     * pairing session (PC-1). Refused after three failed runs of the slot
+     * until `formation_continue_code_pairing` (PC-5).
+     */
+    fun `formationOfferCode`(`formationId`: kotlin.String, `slotId`: kotlin.String, `now`: kotlin.ULong): FormationCodeOffer
+    
+    /**
+     * Creator: the sas differs. Counts as a failed run and retires the
+     * session (PC-4, PC-5). Returns the slot's failed-run count.
+     */
+    fun `formationRejectCode`(`offer`: FormationCodeOffer): kotlin.UInt
     
     /**
      * The person's explicit cancel of a bound attempt: records the sticky
@@ -2372,6 +2531,132 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
 
     
     /**
+     * Creator: checks C3. A wrong tag consumes the code and counts against
+     * the slot (PC-4, PC-5).
+     */
+    @Throws(CircleMlsException::class)override fun `formationCodeCheck`(`offer`: FormationCodeOffer, `c3`: kotlin.ByteArray, `now`: kotlin.ULong): CodeCheck {
+            return FfiConverterTypeCodeCheck.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circlepost_mls_fn_method_circlemls_formation_code_check(
+        it,
+        
+        FfiConverterTypeFormationCodeOffer.lower(`offer`),
+        FfiConverterByteArray.lower(`c3`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Invitee: checks C2 (tagI before Q1 is used, PC-11), admits Q1 and
+     * stores the new attempt like `formation_scan_invitation`. The run ends
+     * here either way.
+     */
+    @Throws(CircleMlsException::class)override fun `formationCodeJoin`(`entry`: FormationCodeEntry, `c2`: kotlin.ByteArray, `authorizationKey`: AuthorizationKey, `now`: kotlin.ULong): CodeJoin {
+            return FfiConverterTypeCodeJoin.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circlepost_mls_fn_method_circlemls_formation_code_join(
+        it,
+        
+        FfiConverterTypeFormationCodeEntry.lower(`entry`),
+        FfiConverterByteArray.lower(`c2`),
+        FfiConverterTypeAuthorizationKey.lower(`authorizationKey`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Creator: the user confirmed that both screens show the same sas.
+     * Pins Q2 with the code-mode Q (PC-14) and returns the challenge
+     * envelope for the invitee.
+     */
+    @Throws(CircleMlsException::class)override fun `formationConfirmCode`(`offer`: FormationCodeOffer, `now`: kotlin.ULong): FormationOutput {
+            return FfiConverterTypeFormationOutput.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circlepost_mls_fn_method_circlemls_formation_confirm_code(
+        it,
+        
+        FfiConverterTypeFormationCodeOffer.lower(`offer`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Creator: the user explicitly continues code pairing for a slot after
+     * the PC-5 stop.
+     */
+    @Throws(CircleMlsException::class)override fun `formationContinueCodePairing`(`formationId`: kotlin.String, `slotId`: kotlin.String): FormationStatus {
+            return FfiConverterTypeFormationStatus.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circlepost_mls_fn_method_circlemls_formation_continue_code_pairing(
+        it,
+        
+        FfiConverterString.lower(`formationId`),
+        FfiConverterString.lower(`slotId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Creator: a new code for an unbound slot, with a fresh code-mode
+     * pairing session (PC-1). Refused after three failed runs of the slot
+     * until `formation_continue_code_pairing` (PC-5).
+     */
+    @Throws(CircleMlsException::class)override fun `formationOfferCode`(`formationId`: kotlin.String, `slotId`: kotlin.String, `now`: kotlin.ULong): FormationCodeOffer {
+            return FfiConverterTypeFormationCodeOffer.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circlepost_mls_fn_method_circlemls_formation_offer_code(
+        it,
+        
+        FfiConverterString.lower(`formationId`),
+        FfiConverterString.lower(`slotId`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Creator: the sas differs. Counts as a failed run and retires the
+     * session (PC-4, PC-5). Returns the slot's failed-run count.
+     */
+    @Throws(CircleMlsException::class)override fun `formationRejectCode`(`offer`: FormationCodeOffer): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circlepost_mls_fn_method_circlemls_formation_reject_code(
+        it,
+        
+        FfiConverterTypeFormationCodeOffer.lower(`offer`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * The person's explicit cancel of a bound attempt: records the sticky
      * stop, then returns one signed advisory stop per bound counterpart
      * (none before the own binding: then the stop is local only). With
@@ -2777,6 +3062,667 @@ public object FfiConverterTypeCircleMls: FfiConverter<CircleMls, Long> {
 }
 
 
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * The invitee's side of one code run, after the code was typed.
+ */
+public interface FormationCodeEntryInterface {
+    
+    /**
+     * Message C1 (send again unchanged if needed).
+     */
+    fun `c1`(): kotlin.ByteArray
+    
+    companion object
+}
+
+/**
+ * The invitee's side of one code run, after the code was typed.
+ */
+open class FormationCodeEntry: Disposable, AutoCloseable, FormationCodeEntryInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+    /**
+     * Starts the run for a typed code and the announce message with the
+     * same nameplate.
+     */
+    constructor(`code`: kotlin.String, `announce`: kotlin.ByteArray) :
+        this(UniffiWithHandle, 
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circlepost_mls_fn_constructor_formationcodeentry_new(
+    
+        
+        FfiConverterString.lower(`code`),
+        FfiConverterByteArray.lower(`announce`),_status)
+}
+    )
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    /**
+     * Whether the current object has been destroyed and its reference is gone in the Rust side.
+     */
+    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_circlepost_mls_fn_free_formationcodeentry(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_circlepost_mls_fn_clone_formationcodeentry(handle, status).also {
+                // Use a reachability fence to ensure this object isn't finalized while `handle` is
+                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
+                // finalize this object and free the handle before Rust can clone it.
+                java.lang.ref.Reference.reachabilityFence(this)
+            }
+        }
+    }
+
+    
+    /**
+     * Message C1 (send again unchanged if needed).
+     */
+    @Throws(CircleMlsException::class)override fun `c1`(): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circlepost_mls_fn_method_formationcodeentry_c1(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFormationCodeEntry: FfiConverter<FormationCodeEntry, Long> {
+    override fun lower(value: FormationCodeEntry): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): FormationCodeEntry {
+        return FormationCodeEntry(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): FormationCodeEntry {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: FormationCodeEntry) = 8UL
+
+    override fun write(value: FormationCodeEntry, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * The creator's side of one code (one slot, one code session).
+ */
+public interface FormationCodeOfferInterface {
+    
+    /**
+     * Message A, to broadcast on the carrier.
+     */
+    fun `announce`(): kotlin.ByteArray
+    
+    /**
+     * The code to show, `NNN-PPPP-PPPP`.
+     */
+    fun `code`(): kotlin.String
+    
+    /**
+     * The code expires with its Q1 (PC-5).
+     */
+    fun `expiresAt`(): kotlin.ULong
+    
+    fun `formationId`(): kotlin.String
+    
+    /**
+     * C1 → C2. The first C1 runs CPace; the same C1 again gets the same C2;
+     * any other later C1 is ignored (`None`, PC-10).
+     */
+    fun `onC1`(`c1`: kotlin.ByteArray, `now`: kotlin.ULong): kotlin.ByteArray?
+    
+    fun `slotId`(): kotlin.String
+    
+    companion object
+}
+
+/**
+ * The creator's side of one code (one slot, one code session).
+ */
+open class FormationCodeOffer: Disposable, AutoCloseable, FormationCodeOfferInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    /**
+     * Whether the current object has been destroyed and its reference is gone in the Rust side.
+     */
+    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_circlepost_mls_fn_free_formationcodeoffer(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_circlepost_mls_fn_clone_formationcodeoffer(handle, status).also {
+                // Use a reachability fence to ensure this object isn't finalized while `handle` is
+                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
+                // finalize this object and free the handle before Rust can clone it.
+                java.lang.ref.Reference.reachabilityFence(this)
+            }
+        }
+    }
+
+    
+    /**
+     * Message A, to broadcast on the carrier.
+     */
+    @Throws(CircleMlsException::class)override fun `announce`(): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circlepost_mls_fn_method_formationcodeoffer_announce(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The code to show, `NNN-PPPP-PPPP`.
+     */
+    @Throws(CircleMlsException::class)override fun `code`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circlepost_mls_fn_method_formationcodeoffer_code(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The code expires with its Q1 (PC-5).
+     */
+    @Throws(CircleMlsException::class)override fun `expiresAt`(): kotlin.ULong {
+            return FfiConverterULong.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circlepost_mls_fn_method_formationcodeoffer_expires_at(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `formationId`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_circlepost_mls_fn_method_formationcodeoffer_formation_id(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * C1 → C2. The first C1 runs CPace; the same C1 again gets the same C2;
+     * any other later C1 is ignored (`None`, PC-10).
+     */
+    @Throws(CircleMlsException::class)override fun `onC1`(`c1`: kotlin.ByteArray, `now`: kotlin.ULong): kotlin.ByteArray? {
+            return FfiConverterOptionalByteArray.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circlepost_mls_fn_method_formationcodeoffer_on_c1(
+        it,
+        
+        FfiConverterByteArray.lower(`c1`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(CircleMlsException::class)override fun `slotId`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circlepost_mls_fn_method_formationcodeoffer_slot_id(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFormationCodeOffer: FfiConverter<FormationCodeOffer, Long> {
+    override fun lower(value: FormationCodeOffer): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): FormationCodeOffer {
+        return FormationCodeOffer(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): FormationCodeOffer {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: FormationCodeOffer) = 8UL
+
+    override fun write(value: FormationCodeOffer, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
 
 /**
  * The state of one token between issuance request and finalization.
@@ -3018,6 +3964,58 @@ public object FfiConverterTypeCircleStatus: FfiConverterRustBuffer<CircleStatus>
             FfiConverterOptionalString.write(value.`blocked`, buf)
             FfiConverterOptionalTypePreparedRecord.write(value.`pending`, buf)
             FfiConverterBoolean.write(value.`leaving`, buf)
+    }
+}
+
+
+
+/**
+ * Routing facts of one checked carrier message.
+ */
+data class CodeMessageInfo (
+    var `kind`: CodeMessageKind
+    , 
+    /**
+     * The 3-character nameplate (A and C1 only).
+     */
+    var `nameplate`: kotlin.String?
+    , 
+    /**
+     * The codeSessionID of the run.
+     */
+    var `codeSessionId`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCodeMessageInfo: FfiConverterRustBuffer<CodeMessageInfo> {
+    override fun read(buf: ByteBuffer): CodeMessageInfo {
+        return CodeMessageInfo(
+            FfiConverterTypeCodeMessageKind.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CodeMessageInfo) = (
+            FfiConverterTypeCodeMessageKind.allocationSize(value.`kind`) +
+            FfiConverterOptionalString.allocationSize(value.`nameplate`) +
+            FfiConverterString.allocationSize(value.`codeSessionId`)
+    )
+
+    override fun write(value: CodeMessageInfo, buf: ByteBuffer) {
+            FfiConverterTypeCodeMessageKind.write(value.`kind`, buf)
+            FfiConverterOptionalString.write(value.`nameplate`, buf)
+            FfiConverterString.write(value.`codeSessionId`, buf)
     }
 }
 
@@ -4043,6 +5041,243 @@ public object FfiConverterTypeCircleMlsError : FfiConverterRustBuffer<CircleMlsE
     }
 
 }
+
+
+
+/**
+ * The creator's result for C3.
+ */
+sealed class CodeCheck {
+    
+    /**
+     * tagV verified. Show `sas` and ask the user whether the other screen
+     * shows the same four digits (PC-15).
+     */
+    data class Verified(
+        val `sas`: kotlin.String) : CodeCheck()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Wrong code: the code is consumed. `failures` counts this slot's failed
+     * runs; after three no further code is offered until
+     * `formation_continue_code_pairing` (PC-5).
+     */
+    data class WrongCode(
+        val `failures`: kotlin.UInt) : CodeCheck()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCodeCheck : FfiConverterRustBuffer<CodeCheck>{
+    override fun read(buf: ByteBuffer): CodeCheck {
+        return when(buf.getInt()) {
+            1 -> CodeCheck.Verified(
+                FfiConverterString.read(buf),
+                )
+            2 -> CodeCheck.WrongCode(
+                FfiConverterUInt.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: CodeCheck): ULong = when(value) {
+        is CodeCheck.Verified -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`sas`)
+            )
+        }
+        is CodeCheck.WrongCode -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`failures`)
+            )
+        }
+    }
+
+    override fun write(value: CodeCheck, buf: ByteBuffer) {
+        when(value) {
+            is CodeCheck.Verified -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`sas`, buf)
+                Unit
+            }
+            is CodeCheck.WrongCode -> {
+                buf.putInt(2)
+                FfiConverterUInt.write(value.`failures`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * The invitee's result for C2.
+ */
+sealed class CodeJoin {
+    
+    /**
+     * Q1 verified and admitted. Show `sas` (PC-15), send `c3`; the formation
+     * continues as after `formation_scan_invitation`.
+     */
+    data class Joined(
+        val `c3`: kotlin.ByteArray, 
+        val `sas`: kotlin.String, 
+        val `status`: org.circle.mls.FormationStatus) : CodeJoin()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * tagI did not verify: wrong code. Nothing was sent or stored (PC-11).
+     */
+    object WrongCode : CodeJoin()
+    
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCodeJoin : FfiConverterRustBuffer<CodeJoin>{
+    override fun read(buf: ByteBuffer): CodeJoin {
+        return when(buf.getInt()) {
+            1 -> CodeJoin.Joined(
+                FfiConverterByteArray.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterTypeFormationStatus.read(buf),
+                )
+            2 -> CodeJoin.WrongCode
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: CodeJoin): ULong = when(value) {
+        is CodeJoin.Joined -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterByteArray.allocationSize(value.`c3`)
+                + FfiConverterString.allocationSize(value.`sas`)
+                + FfiConverterTypeFormationStatus.allocationSize(value.`status`)
+            )
+        }
+        is CodeJoin.WrongCode -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: CodeJoin, buf: ByteBuffer) {
+        when(value) {
+            is CodeJoin.Joined -> {
+                buf.putInt(1)
+                FfiConverterByteArray.write(value.`c3`, buf)
+                FfiConverterString.write(value.`sas`, buf)
+                FfiConverterTypeFormationStatus.write(value.`status`, buf)
+                Unit
+            }
+            is CodeJoin.WrongCode -> {
+                buf.putInt(2)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * The four CP-PC-001 carrier messages.
+ */
+
+enum class CodeMessageKind {
+    
+    /**
+     * A: initiator → broadcast (`pair-code-announce`).
+     */
+    ANNOUNCE,
+    /**
+     * C1: invitee → initiator (`pair-code-1`).
+     */
+    ONE,
+    /**
+     * C2: initiator → invitee (`pair-code-2`).
+     */
+    TWO,
+    /**
+     * C3: invitee → initiator (`pair-code-3`).
+     */
+    THREE;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCodeMessageKind: FfiConverterRustBuffer<CodeMessageKind> {
+    override fun read(buf: ByteBuffer) = try {
+        CodeMessageKind.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: CodeMessageKind) = 4UL
+
+    override fun write(value: CodeMessageKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
 
 
 
@@ -5371,6 +6606,38 @@ public object FfiConverterSequenceTypeRosterEntry: FfiConverterRustBuffer<List<R
         FfiConverterByteArray.lower(`token`),_status)
 }
     
+    
+
+        /**
+         * What a carrier message is, or an error if it is not a well-formed
+         * CP-PC-001 message (for example a circlepost-oob-v1 envelope).
+         */
+    @Throws(CircleMlsException::class) fun `codeMessageInfo`(`message`: kotlin.ByteArray): CodeMessageInfo {
+            return FfiConverterTypeCodeMessageInfo.lift(
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circlepost_mls_fn_func_code_message_info(
+    
+        
+        FfiConverterByteArray.lower(`message`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The nameplate of a typed code (case-insensitive input), to find the
+         * matching announce. Fails if the text is not a well-formed code.
+         */
+    @Throws(CircleMlsException::class) fun `codeNameplate`(`code`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circlepost_mls_fn_func_code_nameplate(
+    
+        
+        FfiConverterString.lower(`code`),_status)
+}
+    )
+    }
     
 
         /**

@@ -309,11 +309,11 @@ pub struct InvitationScan {
     pub status: FormationStatus,
 }
 
-fn auth_value(key: &AuthorizationKey) -> Value {
+pub(crate) fn auth_value(key: &AuthorizationKey) -> Value {
     json!({"keyID": key.key_id, "algorithm": "ed25519", "publicKey": encode_b64url(&key.public_key)})
 }
 
-fn load(tx: &rusqlite::Transaction, formation_id: &str) -> Result<(FormationState, Option<Vec<u8>>)> {
+pub(crate) fn load(tx: &rusqlite::Transaction, formation_id: &str) -> Result<(FormationState, Option<Vec<u8>>)> {
     let (text, engine) = store::load_formation(tx, formation_id)?;
     let state = serde_json::from_str(&text).map_err(|e| CircleMlsError::Storage(format!("formation state: {e}")))?;
     Ok((state, engine))
@@ -322,7 +322,7 @@ fn load(tx: &rusqlite::Transaction, formation_id: &str) -> Result<(FormationStat
 /// Writes the state after applying custody (§5.5): temporary keys, caches
 /// and, where the no-exposure predicate or a terminal outcome allows,
 /// unfinished MLS state are erased in the same transaction.
-fn save(tx: &rusqlite::Transaction, state: &mut FormationState, engine: Option<&[u8]>) -> Result<()> {
+pub(crate) fn save(tx: &rusqlite::Transaction, state: &mut FormationState, engine: Option<&[u8]>) -> Result<()> {
     let mut engine = engine;
     match state.custody() {
         Discard::Nothing => {}
@@ -342,7 +342,7 @@ fn save(tx: &rusqlite::Transaction, state: &mut FormationState, engine: Option<&
     store::save_formation(tx, &state.formation_id, &text, engine)
 }
 
-fn status(state: &FormationState) -> Result<FormationStatus> {
+pub(crate) fn status(state: &FormationState) -> Result<FormationStatus> {
     let manifest = state.manifest.as_ref();
     let initiator = manifest.and_then(|m| m["initiatorSlotID"].as_str()).unwrap_or_default();
     let fin = state.finalization.as_ref();
@@ -465,7 +465,7 @@ fn status(state: &FormationState) -> Result<FormationStatus> {
     })
 }
 
-fn output(o: Output, state: &FormationState) -> Result<FormationOutput> {
+pub(crate) fn output(o: Output, state: &FormationState) -> Result<FormationOutput> {
     Ok(FormationOutput {
         disposition: match o.disposition {
             Disposition::Accepted => TransferDisposition::Accepted,
@@ -477,7 +477,7 @@ fn output(o: Output, state: &FormationState) -> Result<FormationOutput> {
     })
 }
 
-fn random_member_id() -> String {
+pub(crate) fn random_member_id() -> String {
     encode_b64url(&random_bytes::<16>(&mut OsRng))
 }
 
