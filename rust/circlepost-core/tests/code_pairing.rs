@@ -136,3 +136,166 @@ fn carrier_messages_are_closed_and_checked() {
         assert!(Message::decode(b.as_bytes()).is_err(), "{b}");
     }
 }
+
+// ------------------------------------------------- end to end (SDK-D19)
+
+mod e2e {
+    use circlepost_core::engine::{FormationResult, MlsEngine, Result, RosterEntry};
+    use circlepost_core::formation::code::MAX_FAILED_RUNS;
+    use circlepost_core::formation::code_session::{CodeEntry, InitiatorOutcome, InviteeOutcome, NewCodeInvitee};
+    use circlepost_core::formation::keys::FormationSigner;
+    use circlepost_core::formation::pairing::{create, receive, FormationState, NewCreator, Output};
+    use circlepost_core::formation::util::encode_b64url;
+    use circlepost_core::formation::code::Message;
+    use circlepost_core::rng::OsRng;
+    use serde_json::{json, Value};
+    use sha2::{Digest, Sha256};
+
+    const NOW: u64 = 1_796_040_000;
+
+    struct NoMls;
+    impl MlsEngine for NoMls {
+        fn key_package(&mut self, _: u64, _: u64) -> Result<Vec<u8>> {
+            unreachable!()
+        }
+        fn check_key_package(&mut self, _: &[u8], _: &str, _: &[u8], _: u64) -> Result<()> {
+            unreachable!()
+        }
+        fn create_group(&mut self, _: Vec<RosterEntry>, _: Vec<Vec<u8>>, _: u64) -> Result<FormationResult> {
+            unreachable!()
+        }
+        fn join_group(&mut self, _: Vec<RosterEntry>, _: Vec<u8>) -> Result<FormationResult> {
+            unreachable!()
+        }
+        fn exporter(&mut self, _: &[u8]) -> Result<Vec<u8>> {
+            unreachable!()
+        }
+    }
+
+    fn key(label: &str) -> [u8; 32] {
+        let seed: [u8; 32] = Sha256::digest(format!("code pairing test/{label}")).into();
+        FormationSigner::from_seed(&seed).unwrap().public_key()
+    }
+    fn id(label: &str) -> String {
+        encode_b64url(&Sha256::digest(format!("code pairing id/{label}"))[..16])
+    }
+    fn authorization(label: &str) -> Value {
+        json!({"keyID": id(&format!("{label}/key")), "algorithm": "ed25519", "publicKey": encode_b64url(&key(&format!("{label}/http")))})
+    }
+
+    fn creator() -> (FormationState, String) {
+        let mls = key("creator/mls");
+        let state = create(NewCreator {
+            origin: "https://delivery.example",
+            own_label: "Anna",
+            other_labels: &["Petra".to_string()],
+            authorization_key: authorization("creator"),
+            mls_signature_key: &mls,
+            formation_id: id("formation"),
+            member_id: id("creator"),
+            now: NOW,
+        })
+        .unwrap();
+        let slot = state.slots.iter().find(|s| !s.own).unwrap().slot_id.clone();
+        (state, slot)
+    }
+
+    fn invitee_keys(mls: &[u8; 32]) -> NewCodeInvitee<'_> {
+        NewCodeInvitee { authorization_key: authorization("invitee"), mls_signature_key: mls, member_id: id("invitee"), now: NOW + 10 }
+    }
+
+    /// One admitted envelope, with in-memory replay custody.
+    fn deliver(state: &mut FormationState, bytes: &[u8], now: u64) -> Output {
+        let (out, _) = receive(state, bytes, now, &|_| Ok(None), &|_| Ok(false), 0, &mut NoMls).unwrap();
+        out
+    }
+
+    #[test]
+    fn a_code_run_pairs_and_binds_the_slot() {
+        let (mut creator, slot) = creator();
+        let rng = &mut OsRng;
+        let mut offer = creator.offer_code(&slot, NOW, rng).unwrap();
+        let code = offer.code();
+
+        let mut entry = CodeEntry::start(&code.to_lowercase(), &offer.announce().unwrap(), rng).unwrap();
+        let c2 = offer.on_c1(entry.c1(), NOW + 5, rng).unwrap().unwrap();
+        // PC-10: the same C1 gets the same C2; a different later C1 is ignored.
+        assert_eq!(offer.on_c1(entry.c1(), NOW + 6, rng).unwrap().unwrap(), c2);
+        let other = CodeEntry::start(&code, &offer.announce().unwrap(), rng).unwrap();
+        assert!(offer.on_c1(other.c1(), NOW + 6, rng).unwrap().is_none());
+
+        let mls = key("invitee/mls");
+        let InviteeOutcome::Joined { state: mut invitee, c3, sas: invitee_sas } = entry.on_c2(&c2, invitee_keys(&mls)).unwrap() else {
+            panic!("right code must verify")
+        };
+        let InitiatorOutcome::Verified(verified) = offer.on_c3(&mut creator, &c3, NOW + 15).unwrap() else {
+            panic!("tagV must verify")
+        };
+        assert_eq!(verified.sas, invitee_sas);
+        assert_eq!(verified.sas.len(), 4);
+
+        // The code-mode session never accepts a QR observation (PC-13).
+        let q2_text = circlepost_core::formation::qr::encode(&invitee.invitee.as_ref().unwrap().q2).unwrap();
+        assert!(creator.scan_response(&q2_text, NOW + 16).is_err());
+
+        // Both sides use the code-mode Q (PC-14), so the CP-FP-001 exchange
+        // runs through to the attestation.
+        let challenge = creator.confirm_code(verified, NOW + 20).unwrap().outbound;
+        assert_eq!(challenge.len(), 1);
+        let session = creator.slots.iter().find(|s| s.slot_id == slot).unwrap().session.clone().unwrap();
+        assert!(session.code);
+        assert_eq!(session.q.as_deref(), Some(invitee.invitee.as_ref().unwrap().q.as_str()));
+
+        let response = deliver(&mut invitee, &challenge[0], NOW + 21).outbound;
+        let confirm = deliver(&mut creator, &response[0], NOW + 22).outbound;
+        assert!(deliver(&mut invitee, &confirm[0], NOW + 23).outbound.is_empty());
+        let acceptance = invitee.consent(NOW + 24).unwrap().outbound;
+        let attestation = deliver(&mut creator, &acceptance[0], NOW + 25).outbound;
+        deliver(&mut invitee, &attestation[0], NOW + 26);
+        assert!(invitee.invitee.as_ref().unwrap().attestation.is_some());
+        assert!(creator.slots.iter().find(|s| s.slot_id == slot).unwrap().binding.is_some());
+    }
+
+    #[test]
+    fn a_wrong_code_fails_on_both_sides_and_stops_after_three_runs() {
+        let (mut creator, slot) = creator();
+        let rng = &mut OsRng;
+        for run in 1..=MAX_FAILED_RUNS {
+            let mut offer = creator.offer_code(&slot, NOW + u64::from(run), rng).unwrap();
+            let right = offer.code();
+            // Same nameplate, one password symbol changed.
+            let last = if right.ends_with('0') { '1' } else { '0' };
+            let wrong = format!("{}{last}", &right[..right.len() - 1]);
+            let mut entry = CodeEntry::start(&wrong, &offer.announce().unwrap(), rng).unwrap();
+            let c2 = offer.on_c1(entry.c1(), NOW + u64::from(run), rng).unwrap().unwrap();
+            let mls = key("invitee/mls");
+            // PC-11: the invitee detects it and sends no C3.
+            assert!(matches!(entry.on_c2(&c2, invitee_keys(&mls)).unwrap(), InviteeOutcome::WrongCode));
+            assert!(entry.on_c2(&c2, invitee_keys(&mls)).is_err(), "the run is over");
+        }
+    }
+
+    #[test]
+    fn a_bad_tag_v_consumes_the_code_and_three_stop_the_slot() {
+        let (mut creator, slot) = creator();
+        let rng = &mut OsRng;
+        let q2 = super::vectors()["inputs"]["qr2Text"].as_str().unwrap().to_string();
+        for run in 1..=MAX_FAILED_RUNS {
+            let mut offer = creator.offer_code(&slot, NOW, rng).unwrap();
+            let entry = CodeEntry::start(&offer.code(), &offer.announce().unwrap(), rng).unwrap();
+            let c2: Value = serde_json::from_slice(&offer.on_c1(entry.c1(), NOW, rng).unwrap().unwrap()).unwrap();
+            let forged = Message::Three {
+                code_session_id: c2["codeSessionID"].as_str().unwrap().into(),
+                q2: q2.clone(),
+                tag_v: encode_b64url(&[7u8; 32]),
+            }
+            .encode()
+            .unwrap();
+            assert!(matches!(offer.on_c3(&mut creator, &forged, NOW).unwrap(), InitiatorOutcome::WrongCode { failures } if failures == run));
+            assert!(offer.on_c3(&mut creator, &forged, NOW).is_err(), "the code is consumed");
+        }
+        assert!(creator.offer_code(&slot, NOW, rng).is_err(), "PC-5 stop");
+        creator.continue_code_pairing(&slot).unwrap();
+        assert!(creator.offer_code(&slot, NOW, rng).is_ok());
+    }
+}
