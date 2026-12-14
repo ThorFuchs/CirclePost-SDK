@@ -26,8 +26,8 @@ use serde_json::json;
 use super::finalize::members;
 use super::jcs::canonical;
 use super::pairing::{FormationState, Role};
-use crate::error::{CircleMlsError, Result};
-use crate::profile::identifier;
+use crate::engine::{EngineError, Result};
+use super::util::identifier;
 
 /// Automatic or user-resumed pre-E provision/activation attempts per attempt.
 pub const MAX_ATTEMPTS: u32 = 64;
@@ -38,14 +38,14 @@ pub const RECONCILE_ATTEMPTS: u32 = 8;
 /// Upper bound of the exponential delay between attempts of one episode.
 pub const MAX_BACKOFF: u64 = 60;
 
-fn not_permitted(reason: impl Into<String>) -> CircleMlsError {
-    CircleMlsError::NotPermitted(reason.into())
+fn not_permitted(reason: impl Into<String>) -> EngineError {
+    EngineError::NotPermitted(reason.into())
 }
 
 /// The three formation operations at the provider, all under
 /// `/v1/formations/{formationID}` (CP-FP-001 §6.1–6.3).
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Op {
+pub enum Op {
     Provision,
     Activate,
     Abort,
@@ -54,7 +54,7 @@ pub(crate) enum Op {
 /// The validated provider observation (§5.5). Only correlated, validated
 /// responses change it; a generic 401/404 or a timeout never does.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub(crate) enum Observation {
+pub enum Observation {
     #[default]
     Unknown,
     Pending,
@@ -80,7 +80,7 @@ impl Observation {
 
 /// Durable provider-side custody of one attempt.
 #[derive(Serialize, Deserialize, Clone, Default)]
-pub(crate) struct ProviderState {
+pub struct ProviderState {
     /// Own readiness may have escaped.
     pub r_exp: bool,
     /// Own creator provision may have escaped.
@@ -111,14 +111,14 @@ pub(crate) struct ProviderState {
 }
 
 /// What the app should do next.
-pub(crate) enum Step {
+pub enum Step {
     Send { dispatch: u64, op: Op, body: Vec<u8> },
     Wait(u64),
     Idle(String),
 }
 
 /// A provider CircleStatus as the app's validated client decoded it.
-pub(crate) struct Status {
+pub struct Status {
     /// The provider-assigned CircleID.
     pub circle_id: String,
     /// This CircleID is already pinned locally by another formation.
@@ -133,7 +133,7 @@ pub(crate) struct Status {
 }
 
 /// One correlated result of a dispatched request.
-pub(crate) enum Outcome {
+pub enum Outcome {
     Status { http: u16, status: Status },
     Problem { http: u16, code: String, retry_after: Option<u64> },
     /// Timeout, lost response, transport failure or an untrusted or
@@ -155,7 +155,7 @@ impl FormationState {
     }
 
     /// The exact next provider request, a wait, or why nothing is due.
-    pub(crate) fn provider_step(&mut self, now: u64) -> Result<Step> {
+    pub fn provider_step(&mut self, now: u64) -> Result<Step> {
         let Some(fin) = &self.finalization else { return Ok(Step::Idle("finalization not started".into())) };
         let p = &fin.provider;
         if fin.activated {
@@ -228,7 +228,7 @@ impl FormationState {
 
     /// Explicit user resume or foreground re-entry: a new episode within the
     /// remaining total. Never shortens a pending delay or Retry-After.
-    pub(crate) fn provider_resume(&mut self, now: u64) -> Result<()> {
+    pub fn provider_resume(&mut self, now: u64) -> Result<()> {
         let e = self.fin()?.e();
         let p = self.provider();
         p.paused = None;
@@ -239,7 +239,7 @@ impl FormationState {
 
     /// Integrates one correlated outcome. Returns false for a reply to a
     /// superseded or unknown dispatch, which changes nothing.
-    pub(crate) fn provider_outcome(&mut self, dispatch: u64, outcome: Outcome, now: u64) -> Result<bool> {
+    pub fn provider_outcome(&mut self, dispatch: u64, outcome: Outcome, now: u64) -> Result<bool> {
         let fin = self.fin()?;
         let (e, r) = (fin.e(), fin.r.clone());
         let n = members(&fin.bound_roster).len() as u64;

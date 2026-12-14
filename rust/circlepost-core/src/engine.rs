@@ -1,0 +1,71 @@
+//! The contract between the protocol state machines of this crate and an
+//! MLS engine (SDK-D18 §1).
+//!
+//! `circlepost-core` does not depend on OpenMLS. Formation (CP-FP-001) and,
+//! later, the session machine call the engine through [`MlsEngine`].
+//! `circlepost-mls` implements it over OpenMLS, bound to the caller's SQLite
+//! transaction, so formation state and MLS state still change in one
+//! transaction (SDK-D02).
+
+use serde::{Deserialize, Serialize};
+
+/// Errors of the state machines and of the engine they drive. None of them
+/// changes durable state: the caller rolls its transaction back on error.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum EngineError {
+    /// An argument violates a CirclePost or CP-MLS-001 domain rule.
+    #[error("invalid input: {0}")]
+    InvalidInput(String),
+    /// The state does not permit the operation.
+    #[error("not permitted in current state: {0}")]
+    NotPermitted(String),
+    /// Formation material failed verification (KeyPackage, Welcome, roster).
+    #[error("formation verification failed: {0}")]
+    Formation(String),
+    /// No Circle or formation with this ID is stored.
+    #[error("unknown circle")]
+    UnknownCircle,
+    /// The MLS engine reported an error.
+    #[error("engine: {0}")]
+    Engine(String),
+    /// The durable store failed.
+    #[error("storage: {0}")]
+    Storage(String),
+}
+
+pub type Result<T> = std::result::Result<T, EngineError>;
+
+/// A pinned roster entry: raw-MemberID identity bound to the locally
+/// verified MLS signature public key (CP-MLS-001 §2, CP-FP-001).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RosterEntry {
+    /// Canonical base64url MemberID (22 characters).
+    pub member_id: String,
+    /// Raw Ed25519 MLS signature public key (32 octets).
+    pub signature_key: Vec<u8>,
+}
+
+/// Verified formation result at epoch 1.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FormationResult {
+    /// Complete TLS MLSMessage (mls_welcome) with ratchet_tree; creator only.
+    pub welcome: Option<Vec<u8>>,
+    pub epoch: u64,
+    /// Actual 32-octet epoch authenticator (formation transcript only; never
+    /// sent to CirclePost or logged).
+    pub epoch_authenticator: Vec<u8>,
+    /// Exact TLS serialization of the verified GroupContext.
+    pub group_context: Vec<u8>,
+}
+
+/// MLS engine operations on one formation attempt's Circle, inside the
+/// caller's transaction.
+pub trait MlsEngine {
+    fn key_package(&mut self, not_before: u64, not_after: u64) -> Result<Vec<u8>>;
+    /// Creator: an admissible KeyPackage of exactly this member and bound MLS
+    /// signature key, ending by `max_not_after`.
+    fn check_key_package(&mut self, key_package: &[u8], member_id: &str, signature_key: &[u8], max_not_after: u64) -> Result<()>;
+    fn create_group(&mut self, roster: Vec<RosterEntry>, key_packages: Vec<Vec<u8>>, max_not_after: u64) -> Result<FormationResult>;
+    fn join_group(&mut self, roster: Vec<RosterEntry>, welcome: Vec<u8>) -> Result<FormationResult>;
+    fn exporter(&mut self, context: &[u8]) -> Result<Vec<u8>>;
+}

@@ -8,8 +8,8 @@ use super::commitment::{commit, PAIR_CREDENTIALS, QR_INIT};
 use super::jcs::{canonical, parse_exact};
 use super::keys::{admit_ed25519_public, admit_x25519_public};
 use super::{decode_b64url_range, invalid, Closed, PROFILE};
-use crate::error::Result;
-use crate::profile::encode_b64url;
+use crate::engine::Result;
+use super::util::encode_b64url;
 
 pub const PREFIX: &str = "CP1:";
 /// Maximum QR text length in bytes.

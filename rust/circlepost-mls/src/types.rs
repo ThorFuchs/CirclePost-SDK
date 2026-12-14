@@ -210,3 +210,21 @@ pub struct CircleEvent {
     pub intent_ref: Option<String>,
     pub epoch: u64,
 }
+
+impl From<circlepost_core::engine::RosterEntry> for RosterEntry {
+    fn from(e: circlepost_core::engine::RosterEntry) -> Self {
+        Self { member_id: e.member_id, signature_key: e.signature_key }
+    }
+}
+
+impl From<RosterEntry> for circlepost_core::engine::RosterEntry {
+    fn from(e: RosterEntry) -> Self {
+        Self { member_id: e.member_id, signature_key: e.signature_key }
+    }
+}
+
+impl From<FormationResult> for circlepost_core::engine::FormationResult {
+    fn from(r: FormationResult) -> Self {
+        Self { welcome: r.welcome, epoch: r.epoch, epoch_authenticator: r.epoch_authenticator, group_context: r.group_context }
+    }
+}

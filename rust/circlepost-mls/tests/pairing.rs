@@ -309,7 +309,7 @@ impl FakeInvitee {
             "q1Commitment": qr::q1_commitment(&q1).unwrap(), "memberID": peer.member_id,
             "formationSigningKey": peer.formation_key(), "recipientKey": peer.recipient_key(), "credentialCommitment": credential});
         mutate_q2(&mut q2, &q1);
-        let text = qr::encode(&q2);
+        let text = qr::encode(&q2).map_err(circlepost_mls::CircleMlsError::from);
         let out = text.and_then(|t| creator.db.formation_scan_response(st.formation_id.clone(), t, T0));
         (FakeInvitee { creator, fid: st.formation_id, q1, q2, peer, auth: auth_v, mls }, out)
     }
