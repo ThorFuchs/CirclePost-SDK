@@ -22,13 +22,14 @@ Native SDK for accountless, local-first, end-to-end encrypted Circles on the Cir
 | `rust/Cargo.toml` | Cargo workspace of the `circlepost-*` crates ([SDK-D16](docs/decisions/SDK-D16-rust-sdk-architecture.md)); one lock file and one target directory `rust/target` |
 | `rust/circlepost-core` | Sans-I/O CirclePost client core: wire domains, strict JSON and JCS, the embedded wire contract, the 13 operations, RFC 9421 signing, the response contract, typed calls and the effect loop ([SDK-D17](docs/decisions/SDK-D17-s15a-rust-workspace-and-core.md), [README](rust/circlepost-core/README.md)) |
 | `rust/circlepost-mls` | CP-MLS-001 engine facade over OpenMLS 0.9.2 with transactional SQLite state ([SDK-D01](docs/decisions/SDK-D01-mls-engine.md), accepted); see its [README](rust/circlepost-mls/README.md) |
-| `rust/circlepost-mls/bindings/swift` | Committed UniFFI 0.33 Swift bindings (generated; CI fails if they drift from the Rust interface) |
-| `rust/circlepost-mls/swift-smoke` | Swift smoke test of the bindings against the static library |
+| `rust/circlepost-ffi` | The one UniFFI library the platforms link (`libcirclepost_ffi`): the `circlepost_mls` namespace and its own `circlepost_ffi` namespace over `circlepost-core` ([SDK-D21](docs/decisions/SDK-D21-s16b-circlepost-ffi.md)) |
+| `rust/circlepost-ffi/bindings/swift` | Committed UniFFI 0.33 Swift bindings of both namespaces over one C module `circlepost_ffiFFI` (generated; CI fails if they drift from the Rust interface) |
+| `rust/circlepost-ffi/swift-smoke` | Swift smoke test of the bindings against the static library |
 | *(moved)* | The Swift local Delivery Service (formerly `provider/`) and the Circle Monitor app (formerly `monitor/`) now live in [CirclePost-Server](https://github.com/ThorFuchs/CirclePost-Server) (CP-E01 §6); [SDK-D08](docs/decisions/SDK-D08-s10-swift-provider.md) and [SDK-D09](docs/decisions/SDK-D09-s11-monitor-app.md) record their origin |
 | `Sources/CircleChatSQLite`, `docs/spec` | The ChatStore on Swift-SQLite; SDK-level specifications such as [CSDK-LP-001 local profiles](docs/spec/CSDK-LP-001-local-profiles.md) |
 | `Sources/CircleChatKit`, `demo/ios` | Demo chat: platform-neutral chat logic (formation over a nearby carrier, archive, chat) and the iOS SwiftUI app with MultipeerConnectivity and QR pairing ([SDK-D11](docs/decisions/SDK-D11-s13-ios-demo-chat.md), [README](demo/ios/README.md)) |
 | `kotlin/` | Kotlin SDK for the JVM and Android (Gradle 9.9.4, Kotlin 2.5.0, JVM 17): `circle-sdk` (CirclePost layer), `circle-mls` (UniFFI Kotlin bindings over JNA), `circle-core` (`CircleSession`, formation driver) ([SDK-D10](docs/decisions/SDK-D10-s12-kotlin-sdk.md), [README](kotlin/README.md)) |
-| `rust/circlepost-mls/bindings/kotlin` | Committed UniFFI Kotlin bindings, package `org.circle.mls` (generated; CI fails if they drift) |
+| `rust/circlepost-ffi/bindings/kotlin` | Committed UniFFI Kotlin bindings, packages `org.circle.mls` and `org.circlepost.ffi` (generated; CI fails if they drift) |
 | `scripts/` | Wire-contract generator (Swift and Kotlin), bindings generator/check (Swift and Kotlin), Swift smoke runner, macOS XCFramework build, iOS demo chat (`circle-chat-ios.sh`), S04 interop runner against a CirclePost-Cloudflare or CirclePost-Server checkout (`CIRCLE_INTEROP_PROVIDER=node\|swift\|monitor`, `CIRCLE_INTEROP_CLIENT=swift\|kotlin`) |
 
 ## Build and test
@@ -37,17 +38,17 @@ Native SDK for accountless, local-first, end-to-end encrypted Circles on the Cir
 swift test
 ```
 
-On a Mac, the package also has a `CircleMLS` product (Swift API of `rust/circlepost-mls`) once `scripts/build-xcframework.sh` has built `build/xcframework/CircleMLSFFI.xcframework`. Until then, and on Linux, the package has `CircleSDK` only. An app such as EquiVetica uses it as a local package (`.package(path: "../Circle-SDK")`) until a hosted, checksummed XCFramework release exists.
+On a Mac, the package also has a `CircleMLS` product (Swift API of `libcirclepost_ffi`) once `scripts/build-xcframework.sh` has built `build/xcframework/CirclePostFFI.xcframework`. Until then, and on Linux, the package has `CircleSDK` only. An app such as EquiVetica uses it as a local package (`.package(path: "../Circle-SDK")`) until a hosted, checksummed XCFramework release exists.
 
 ```bash
 cargo test --workspace --manifest-path rust/Cargo.toml
 ```
 
 ```bash
-scripts/circlepost-mls-swift-smoke.sh
+scripts/circlepost-ffi-swift-smoke.sh
 ```
 
-On a Mac, `scripts/build-xcframework.sh` builds `build/xcframework/CircleMLSFFI.xcframework` (iOS device, iOS simulator and macOS; arm64 and x86_64) with its zip checksum.
+On a Mac, `scripts/build-xcframework.sh` builds `build/xcframework/CirclePostFFI.xcframework` (iOS device, iOS simulator and macOS; arm64 and x86_64) with its zip checksum.
 
 ## Verified so far
 
@@ -120,7 +121,7 @@ This is local evidence only. It is not CirclePost conformance, not native-device
 | S15b | Session and formation in `circlepost-core`; direct code pairing (CP-PC-001) | S15b-1 done for Linux ([SDK-D18](docs/decisions/SDK-D18-s15b-session-formation-pairing.md), accepted): formation (CP-FP-001) moved into `circlepost-core` behind `MlsEngine`, `circlepost-mls` depends on the core and keeps its UniFFI surface; formation delivery exchange and the session machine in the core. S15b-2 done for Linux ([SDK-D19](docs/decisions/SDK-D19-cpace-admission-code-pairing.md)): `pakery-cpace` 0.6.2 admitted against the draft-21 B.3 vectors, CP-PC-001 code pairing in the formation machine (CP-E04 in force). |
 | S15c | Rust SDK `circlepost` (tokio, reqwest, keyring) and `circlepost-cli`; interop with the Rust client against both servers | planned |
 | S15d | `circlepost-chat`, `circlepost-localhost`, `tauri-plugin-circlepost`; chat examples (web, Tauri, local); desktop ↔ iPhone in one Circle | planned |
-| S16 | `circlepost-ffi`; Swift SDK onto the FFI, one `CirclePost` product, `FormationDelivery*` names | split ([SDK-D20](docs/decisions/SDK-D20-s16a-code-pairing-ffi-formation-rng.md), accepted). S16a done for Linux: formation randomness through the core's `Rng`; CP-PC-001 code pairing in the `circlepost-mls` UniFFI surface (Swift and Kotlin bindings) and over the carrier in `FormationHub`. S16b planned: `circlepost-ffi`, Swift onto it, names of SDK-D16 item 9, iOS app. |
+| S16 | `circlepost-ffi`; Swift SDK onto the FFI, one `CirclePost` product, `FormationDelivery*` names | split ([SDK-D20](docs/decisions/SDK-D20-s16a-code-pairing-ffi-formation-rng.md), accepted). S16a done for Linux: formation randomness through the core's `Rng`; CP-PC-001 code pairing in the `circlepost-mls` UniFFI surface (Swift and Kotlin bindings) and over the carrier in `FormationHub`. S16b ([SDK-D21](docs/decisions/SDK-D21-s16b-circlepost-ffi.md)) in three steps: S16b-1 done for Linux: `circlepost-ffi` is the one UniFFI library (two namespaces, one Swift C module), `Delivery*` names of SDK-D16 item 9. S16b-2 planned: core client and session over the FFI, one `CirclePost` Swift product. S16b-3 planned: iOS app on the new XCFramework. |
 | S17 | Kotlin SDK onto the FFI (`org.circlepost.*`); Android demo chat, iOS ↔ Android | planned |
 | S18 | Linux terminal chat on `circlepost-cli` (supersedes the SwiftTUI plan of [SDK-D12](docs/decisions/SDK-D12-tui-library-spike.md)) | planned |
 | S19 | Network carrier (DNS-SD + TCP) for desktop and Android | planned |
