@@ -54,8 +54,8 @@ jobs:
       - run: cargo test --locked --workspace --manifest-path rust/Cargo.toml
       - run: cargo build --locked --workspace --manifest-path rust/Cargo.toml
       - name: UniFFI Swift and Kotlin bindings are current
-        run: scripts/circlepost-mls-bindings.sh --check
-      # Kotlin SDK (kotlin/): CirclePost client, the circlepost-mls bindings over JNA
+        run: scripts/circlepost-ffi-bindings.sh --check
+      # Kotlin SDK (kotlin/): CirclePost client, the circlepost-ffi bindings over JNA
       # against the library just built, and the session layer. Runner JDK.
       - name: Kotlin SDK tests (JVM)
         run: |
@@ -64,4 +64,4 @@ jobs:
       - name: Swift smoke test of the bindings (runner toolchain)
         run: |
           swift --version
-          scripts/circlepost-mls-swift-smoke.sh
+          scripts/circlepost-ffi-swift-smoke.sh

@@ -17,7 +17,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 project="$root/demo/ios"
 derived="${CIRCLE_CHAT_DERIVED_DATA:-${TMPDIR:-/tmp}/circle-chat-derived}"
-[ -d "$root/build/xcframework/CircleMLSFFI.xcframework" ] || { echo "build the XCFramework first (scripts/build-xcframework.sh)" >&2; exit 1; }
+[ -d "$root/build/xcframework/CirclePostFFI.xcframework" ] || { echo "build the XCFramework first (scripts/build-xcframework.sh)" >&2; exit 1; }
 
 generate() { (cd "$project" && xcodegen generate --quiet); }
 build() {

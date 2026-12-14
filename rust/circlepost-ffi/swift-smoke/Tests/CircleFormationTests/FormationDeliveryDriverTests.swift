@@ -1,5 +1,5 @@
 // End-to-end evidence for S03d on the Swift side: the real circlepost-mls core
-// schedules the CP-FP-001 provider requests, FormationProviderDriver signs and
+// schedules the CP-FP-001 provider requests, FormationDeliveryDriver signs and
 // sends them through CirclePostClient, and an in-process fake provider answers on the
 // wire (status codes, headers, JSON bodies) the way CP-FP-001 §6 describes.
 // It is not a conformance run against a real provider.
@@ -320,7 +320,7 @@ final class FakeProvider: CirclePostTransport, @unchecked Sendable {
     }
 }
 
-final class FormationProviderDriverTests: XCTestCase {
+final class FormationDeliveryDriverTests: XCTestCase {
     struct Device {
         let engine: CircleMls
         let formationID: String
@@ -362,8 +362,8 @@ final class FormationProviderDriverTests: XCTestCase {
                 try device(b, scan.status.formationId, inviteeSigning))
     }
 
-    func driver(_ d: Device, _ provider: FakeProvider, _ clock: TestClock, maxWait: UInt64 = 60) throws -> FormationProviderDriver {
-        FormationProviderDriver(
+    func driver(_ d: Device, _ provider: FakeProvider, _ clock: TestClock, maxWait: UInt64 = 60) throws -> FormationDeliveryDriver {
+        FormationDeliveryDriver(
             engine: d.engine,
             client: CirclePostClient(origin: try DeliveryOrigin(origin), transport: provider),
             credential: d.credential,
@@ -404,8 +404,8 @@ final class FormationProviderDriverTests: XCTestCase {
         // After 202 pending the creator backs off; the run defers past maxWait.
         guard case let .deferred(_, pending) = creatorRun else { return XCTFail("\(creatorRun)") }
         XCTAssertNotEqual(pending.stage, .activated)
-        XCTAssertEqual(pending.provider?.observation, .pending)
-        XCTAssertTrue(pending.provider?.confirmationExposed ?? false)
+        XCTAssertEqual(pending.delivery?.observation, .pending)
+        XCTAssertTrue(pending.delivery?.confirmationExposed ?? false)
         XCTAssertThrowsError(try a.engine.prepareApplication(
             circleId: circle, atHead: 0, messageId: "m1.1796040000.AAAAAAAAAAAAAAAAAAAAAA",
             plaintext: Data("x".utf8), intentRef: nil))
@@ -414,7 +414,7 @@ final class FormationProviderDriverTests: XCTestCase {
         let inviteeRun = try await driver(b, provider, clock).run(formationID: b.formationID)
         guard case let .idle(_, inviteeStatus) = inviteeRun else { return XCTFail("\(inviteeRun)") }
         XCTAssertEqual(inviteeStatus.stage, .activated)
-        XCTAssertEqual(inviteeStatus.provider?.observation, .active)
+        XCTAssertEqual(inviteeStatus.delivery?.observation, .active)
         XCTAssertEqual(inviteeStatus.circleId, circle, "the invitee pins it from its activation answer")
 
         let creatorAgain = try await driver(a, provider, clock).run(formationID: a.formationID)
@@ -440,7 +440,7 @@ final class FormationProviderDriverTests: XCTestCase {
             _ = try await driver(foreign, provider, clock).run(formationID: a.formationID)
             XCTFail("sent with a foreign credential")
         } catch {
-            XCTAssertEqual(error as? FormationProviderError, .credentialMismatch)
+            XCTAssertEqual(error as? FormationDeliveryError, .credentialMismatch)
         }
         XCTAssertTrue(provider.seen.isEmpty)
 
@@ -454,7 +454,7 @@ final class FormationProviderDriverTests: XCTestCase {
         let run = try await driver(a, provider, clock).run(formationID: a.formationID)
         guard case let .idle(_, status) = run else { return XCTFail("\(run)") }
         XCTAssertEqual(provider.seen.last?.path, "/v1/formations/\(a.formationID)/formation-abort")
-        XCTAssertEqual(status.provider?.observation, .aborted)
+        XCTAssertEqual(status.delivery?.observation, .aborted)
         XCTAssertTrue(status.mlsStateErased, "an aborted formation discards keys and MLS state")
     }
 }

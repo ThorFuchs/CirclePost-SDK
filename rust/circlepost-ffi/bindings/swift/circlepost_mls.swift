@@ -714,7 +714,7 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
      * blocked and stays pinned to the first value. A CircleID already pinned
      * by another local membership is refused and changes nothing.
      *
-     * Callers of [`Self::formation_provider_outcome`] never need this: the
+     * Callers of [`Self::formation_delivery_outcome`] never need this: the
      * formation state machine pins the CircleID itself.
      */
     func pinCircleId(formationId: String, circleId: String) throws 
@@ -796,13 +796,13 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
      * stop, then returns one signed advisory stop per bound counterpart
      * (none before the own binding: then the stop is local only). With
      * `provider_abort`, also schedules the provider formation-abort (needs a
-     * fixed R, before E) through [`Self::formation_provider_step`].
+     * fixed R, before E) through [`Self::formation_delivery_step`].
      */
     func formationAbort(formationId: String, reason: String, providerAbort: Bool, now: UInt64) throws  -> FormationOutput
     
     /**
      * After G03: the values for CirclePost activation (informational; the requests
-     * themselves come from [`Self::formation_provider_step`]).
+     * themselves come from [`Self::formation_delivery_step`]).
      */
     func formationActivation(formationId: String) throws  -> FormationActivation
     
@@ -821,6 +821,30 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
      * be the participant-approved canonical HTTPS origin.
      */
     func formationCreate(deliveryOrigin: String, ownLabel: String, otherLabels: [String], authorizationKey: AuthorizationKey, now: UInt64) throws  -> FormationStatus
+    
+    /**
+     * Integrates the correlated outcome of request `dispatch`. A reply to a
+     * superseded dispatch changes nothing. The first validated CircleStatus
+     * pins the provider-assigned CircleID (attempt and MLS membership, same
+     * transaction); a later different CircleID halts the attempt. Local
+     * activation (the gate for application records) happens only here, on a
+     * matching `200 active`.
+     */
+    func formationDeliveryOutcome(formationId: String, dispatch: UInt64, outcome: DeliveryOutcome, now: UInt64) throws  -> FormationStatus
+    
+    /**
+     * Explicit user resume or foreground re-entry: a new bounded episode
+     * (after E: an explicit reconciliation of already exposed requests).
+     */
+    func formationDeliveryResume(formationId: String, now: UInt64) throws  -> FormationStatus
+    
+    /**
+     * The next provider request, a wait, or why nothing is due. A returned
+     * request is already durably recorded as possibly exposed and counted;
+     * send it at most once and report with [`Self::formation_delivery_outcome`].
+     * A later step supersedes an unreported request.
+     */
+    func formationDeliveryStep(formationId: String, now: UInt64) throws  -> DeliveryStep
     
     /**
      * Explicit irreversible local discard of a stopped attempt: formation
@@ -842,30 +866,6 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
      * generation (at most 32) with a fresh session.
      */
     func formationPairingQr(formationId: String, slotId: String, now: UInt64) throws  -> String
-    
-    /**
-     * Integrates the correlated outcome of request `dispatch`. A reply to a
-     * superseded dispatch changes nothing. The first validated CircleStatus
-     * pins the provider-assigned CircleID (attempt and MLS membership, same
-     * transaction); a later different CircleID halts the attempt. Local
-     * activation (the gate for application records) happens only here, on a
-     * matching `200 active`.
-     */
-    func formationProviderOutcome(formationId: String, dispatch: UInt64, outcome: ProviderOutcome, now: UInt64) throws  -> FormationStatus
-    
-    /**
-     * Explicit user resume or foreground re-entry: a new bounded episode
-     * (after E: an explicit reconciliation of already exposed requests).
-     */
-    func formationProviderResume(formationId: String, now: UInt64) throws  -> FormationStatus
-    
-    /**
-     * The next provider request, a wait, or why nothing is due. A returned
-     * request is already durably recorded as possibly exposed and counted;
-     * send it at most once and report with [`Self::formation_provider_outcome`].
-     * A later step supersedes an unreported request.
-     */
-    func formationProviderStep(formationId: String, now: UInt64) throws  -> ProviderStep
     
     /**
      * Either role: admits one received circlepost-oob-v1 envelope. The attempt is
@@ -1167,7 +1167,7 @@ open func pendingRecord(circleId: String)throws  -> PreparedRecord?  {
      * blocked and stays pinned to the first value. A CircleID already pinned
      * by another local membership is refused and changes nothing.
      *
-     * Callers of [`Self::formation_provider_outcome`] never need this: the
+     * Callers of [`Self::formation_delivery_outcome`] never need this: the
      * formation state machine pins the CircleID itself.
      */
 open func pinCircleId(formationId: String, circleId: String)throws   {try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
@@ -1372,7 +1372,7 @@ open func formationRejectCode(offer: FormationCodeOffer)throws  -> UInt32  {
      * stop, then returns one signed advisory stop per bound counterpart
      * (none before the own binding: then the stop is local only). With
      * `provider_abort`, also schedules the provider formation-abort (needs a
-     * fixed R, before E) through [`Self::formation_provider_step`].
+     * fixed R, before E) through [`Self::formation_delivery_step`].
      */
 open func formationAbort(formationId: String, reason: String, providerAbort: Bool, now: UInt64)throws  -> FormationOutput  {
     return try  FfiConverterTypeFormationOutput_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
@@ -1389,7 +1389,7 @@ open func formationAbort(formationId: String, reason: String, providerAbort: Boo
     
     /**
      * After G03: the values for CirclePost activation (informational; the requests
-     * themselves come from [`Self::formation_provider_step`]).
+     * themselves come from [`Self::formation_delivery_step`]).
      */
 open func formationActivation(formationId: String)throws  -> FormationActivation  {
     return try  FfiConverterTypeFormationActivation_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
@@ -1439,6 +1439,59 @@ open func formationCreate(deliveryOrigin: String, ownLabel: String, otherLabels:
 }
     
     /**
+     * Integrates the correlated outcome of request `dispatch`. A reply to a
+     * superseded dispatch changes nothing. The first validated CircleStatus
+     * pins the provider-assigned CircleID (attempt and MLS membership, same
+     * transaction); a later different CircleID halts the attempt. Local
+     * activation (the gate for application records) happens only here, on a
+     * matching `200 active`.
+     */
+open func formationDeliveryOutcome(formationId: String, dispatch: UInt64, outcome: DeliveryOutcome, now: UInt64)throws  -> FormationStatus  {
+    return try  FfiConverterTypeFormationStatus_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_mls_fn_method_circlemls_formation_delivery_outcome(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),
+        FfiConverterUInt64.lower(dispatch),
+        FfiConverterTypeDeliveryOutcome_lower(outcome),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Explicit user resume or foreground re-entry: a new bounded episode
+     * (after E: an explicit reconciliation of already exposed requests).
+     */
+open func formationDeliveryResume(formationId: String, now: UInt64)throws  -> FormationStatus  {
+    return try  FfiConverterTypeFormationStatus_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_mls_fn_method_circlemls_formation_delivery_resume(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The next provider request, a wait, or why nothing is due. A returned
+     * request is already durably recorded as possibly exposed and counted;
+     * send it at most once and report with [`Self::formation_delivery_outcome`].
+     * A later step supersedes an unreported request.
+     */
+open func formationDeliveryStep(formationId: String, now: UInt64)throws  -> DeliveryStep  {
+    return try  FfiConverterTypeDeliveryStep_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_mls_fn_method_circlemls_formation_delivery_step(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
      * Explicit irreversible local discard of a stopped attempt: formation
      * keys and the unfinished MLS state are erased; reconciliation and Leave
      * for it are no longer possible. Makes no claim about the provider.
@@ -1481,59 +1534,6 @@ open func formationPairingQr(formationId: String, slotId: String, now: UInt64)th
             self.uniffiCloneHandle(),
         FfiConverterString.lower(formationId),
         FfiConverterString.lower(slotId),
-        FfiConverterUInt64.lower(now),uniffiCallStatus
-    )
-})
-}
-    
-    /**
-     * Integrates the correlated outcome of request `dispatch`. A reply to a
-     * superseded dispatch changes nothing. The first validated CircleStatus
-     * pins the provider-assigned CircleID (attempt and MLS membership, same
-     * transaction); a later different CircleID halts the attempt. Local
-     * activation (the gate for application records) happens only here, on a
-     * matching `200 active`.
-     */
-open func formationProviderOutcome(formationId: String, dispatch: UInt64, outcome: ProviderOutcome, now: UInt64)throws  -> FormationStatus  {
-    return try  FfiConverterTypeFormationStatus_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
-        uniffiCallStatus in
-    uniffi_circlepost_mls_fn_method_circlemls_formation_provider_outcome(
-            self.uniffiCloneHandle(),
-        FfiConverterString.lower(formationId),
-        FfiConverterUInt64.lower(dispatch),
-        FfiConverterTypeProviderOutcome_lower(outcome),
-        FfiConverterUInt64.lower(now),uniffiCallStatus
-    )
-})
-}
-    
-    /**
-     * Explicit user resume or foreground re-entry: a new bounded episode
-     * (after E: an explicit reconciliation of already exposed requests).
-     */
-open func formationProviderResume(formationId: String, now: UInt64)throws  -> FormationStatus  {
-    return try  FfiConverterTypeFormationStatus_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
-        uniffiCallStatus in
-    uniffi_circlepost_mls_fn_method_circlemls_formation_provider_resume(
-            self.uniffiCloneHandle(),
-        FfiConverterString.lower(formationId),
-        FfiConverterUInt64.lower(now),uniffiCallStatus
-    )
-})
-}
-    
-    /**
-     * The next provider request, a wait, or why nothing is due. A returned
-     * request is already durably recorded as possibly exposed and counted;
-     * send it at most once and report with [`Self::formation_provider_outcome`].
-     * A later step supersedes an unreported request.
-     */
-open func formationProviderStep(formationId: String, now: UInt64)throws  -> ProviderStep  {
-    return try  FfiConverterTypeProviderStep_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
-        uniffiCallStatus in
-    uniffi_circlepost_mls_fn_method_circlemls_formation_provider_step(
-            self.uniffiCloneHandle(),
-        FfiConverterString.lower(formationId),
         FfiConverterUInt64.lower(now),uniffiCallStatus
     )
 })
@@ -2345,6 +2345,296 @@ public func FfiConverterTypeCircleStatus_lift(_ buf: RustBuffer) throws -> Circl
 
 
 /**
+ * A CircleStatus decoded by the validating CirclePost client.
+ */
+public struct DeliveryCircleStatus: Equatable, Hashable {
+    /**
+     * The provider-assigned CircleID. Pinned from the first validated
+     * status; a different value later halts the attempt (sticky conflict).
+     */
+    public var circleId: String
+    public var formationId: String
+    /**
+     * Canonical base64url of the 32-octet roster commitment.
+     */
+    public var rosterCommitment: String
+    public var rosterSize: UInt64
+    public var confirmationsReceived: UInt64
+    public var expiresAt: UInt64
+    /**
+     * `pending`, `active` or `closed`.
+     */
+    public var state: String
+    /**
+     * `pending`, `activated`, `aborted` or `expired`.
+     */
+    public var formationOutcome: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * The provider-assigned CircleID. Pinned from the first validated
+         * status; a different value later halts the attempt (sticky conflict).
+         */circleId: String, formationId: String, 
+        /**
+         * Canonical base64url of the 32-octet roster commitment.
+         */rosterCommitment: String, rosterSize: UInt64, confirmationsReceived: UInt64, expiresAt: UInt64, 
+        /**
+         * `pending`, `active` or `closed`.
+         */state: String, 
+        /**
+         * `pending`, `activated`, `aborted` or `expired`.
+         */formationOutcome: String) {
+        self.circleId = circleId
+        self.formationId = formationId
+        self.rosterCommitment = rosterCommitment
+        self.rosterSize = rosterSize
+        self.confirmationsReceived = confirmationsReceived
+        self.expiresAt = expiresAt
+        self.state = state
+        self.formationOutcome = formationOutcome
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension DeliveryCircleStatus: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeDeliveryCircleStatus: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DeliveryCircleStatus {
+        return
+            try DeliveryCircleStatus(
+                circleId: FfiConverterString.read(from: &buf), 
+                formationId: FfiConverterString.read(from: &buf), 
+                rosterCommitment: FfiConverterString.read(from: &buf), 
+                rosterSize: FfiConverterUInt64.read(from: &buf), 
+                confirmationsReceived: FfiConverterUInt64.read(from: &buf), 
+                expiresAt: FfiConverterUInt64.read(from: &buf), 
+                state: FfiConverterString.read(from: &buf), 
+                formationOutcome: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: DeliveryCircleStatus, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.circleId, into: &buf)
+        FfiConverterString.write(value.formationId, into: &buf)
+        FfiConverterString.write(value.rosterCommitment, into: &buf)
+        FfiConverterUInt64.write(value.rosterSize, into: &buf)
+        FfiConverterUInt64.write(value.confirmationsReceived, into: &buf)
+        FfiConverterUInt64.write(value.expiresAt, into: &buf)
+        FfiConverterString.write(value.state, into: &buf)
+        FfiConverterString.write(value.formationOutcome, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDeliveryCircleStatus_lift(_ buf: RustBuffer) throws -> DeliveryCircleStatus {
+    return try FfiConverterTypeDeliveryCircleStatus.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeDeliveryCircleStatus_lower(_ value: DeliveryCircleStatus) -> RustBuffer {
+    return FfiConverterTypeDeliveryCircleStatus.lower(value)
+}
+
+
+public struct DeliveryProgress: Equatable, Hashable {
+    public var observation: DeliveryObservation
+    /**
+     * Pre-E attempts used of 64.
+     */
+    public var attemptsUsed: UInt32
+    /**
+     * No request before this time.
+     */
+    public var nextAttemptAt: UInt64
+    /**
+     * Automatic scheduling is paused until an explicit resume.
+     */
+    public var paused: String?
+    public var readinessExposed: Bool
+    public var provisionExposed: Bool
+    public var confirmationExposed: Bool
+    public var abortExposed: Bool
+    public var abortRequested: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(observation: DeliveryObservation, 
+        /**
+         * Pre-E attempts used of 64.
+         */attemptsUsed: UInt32, 
+        /**
+         * No request before this time.
+         */nextAttemptAt: UInt64, 
+        /**
+         * Automatic scheduling is paused until an explicit resume.
+         */paused: String?, readinessExposed: Bool, provisionExposed: Bool, confirmationExposed: Bool, abortExposed: Bool, abortRequested: Bool) {
+        self.observation = observation
+        self.attemptsUsed = attemptsUsed
+        self.nextAttemptAt = nextAttemptAt
+        self.paused = paused
+        self.readinessExposed = readinessExposed
+        self.provisionExposed = provisionExposed
+        self.confirmationExposed = confirmationExposed
+        self.abortExposed = abortExposed
+        self.abortRequested = abortRequested
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension DeliveryProgress: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeDeliveryProgress: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DeliveryProgress {
+        return
+            try DeliveryProgress(
+                observation: FfiConverterTypeDeliveryObservation.read(from: &buf), 
+                attemptsUsed: FfiConverterUInt32.read(from: &buf), 
+                nextAttemptAt: FfiConverterUInt64.read(from: &buf), 
+                paused: FfiConverterOptionString.read(from: &buf), 
+                readinessExposed: FfiConverterBool.read(from: &buf), 
+                provisionExposed: FfiConverterBool.read(from: &buf), 
+                confirmationExposed: FfiConverterBool.read(from: &buf), 
+                abortExposed: FfiConverterBool.read(from: &buf), 
+                abortRequested: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: DeliveryProgress, into buf: inout [UInt8]) {
+        FfiConverterTypeDeliveryObservation.write(value.observation, into: &buf)
+        FfiConverterUInt32.write(value.attemptsUsed, into: &buf)
+        FfiConverterUInt64.write(value.nextAttemptAt, into: &buf)
+        FfiConverterOptionString.write(value.paused, into: &buf)
+        FfiConverterBool.write(value.readinessExposed, into: &buf)
+        FfiConverterBool.write(value.provisionExposed, into: &buf)
+        FfiConverterBool.write(value.confirmationExposed, into: &buf)
+        FfiConverterBool.write(value.abortExposed, into: &buf)
+        FfiConverterBool.write(value.abortRequested, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDeliveryProgress_lift(_ buf: RustBuffer) throws -> DeliveryProgress {
+    return try FfiConverterTypeDeliveryProgress.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeDeliveryProgress_lower(_ value: DeliveryProgress) -> RustBuffer {
+    return FfiConverterTypeDeliveryProgress.lower(value)
+}
+
+
+/**
+ * One exact provider request to `/v1/formations/{formation_id}...`. Send
+ * `body` unchanged, signed by the initial authorization key `key_id` of
+ * `member_id` with a fresh HTTP signature over the formation scope {origin,
+ * formationID, memberID, keyID}, and report the result with the same
+ * `dispatch`. No CircleID is sent: the provider assigns it.
+ */
+public struct DeliveryRequest: Equatable, Hashable {
+    public var dispatch: UInt64
+    public var operation: DeliveryOperation
+    public var formationId: String
+    public var memberId: String
+    public var keyId: String
+    /**
+     * Exact JCS request body.
+     */
+    public var body: Data
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(dispatch: UInt64, operation: DeliveryOperation, formationId: String, memberId: String, keyId: String, 
+        /**
+         * Exact JCS request body.
+         */body: Data) {
+        self.dispatch = dispatch
+        self.operation = operation
+        self.formationId = formationId
+        self.memberId = memberId
+        self.keyId = keyId
+        self.body = body
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension DeliveryRequest: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeDeliveryRequest: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DeliveryRequest {
+        return
+            try DeliveryRequest(
+                dispatch: FfiConverterUInt64.read(from: &buf), 
+                operation: FfiConverterTypeDeliveryOperation.read(from: &buf), 
+                formationId: FfiConverterString.read(from: &buf), 
+                memberId: FfiConverterString.read(from: &buf), 
+                keyId: FfiConverterString.read(from: &buf), 
+                body: FfiConverterData.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: DeliveryRequest, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.dispatch, into: &buf)
+        FfiConverterTypeDeliveryOperation.write(value.operation, into: &buf)
+        FfiConverterString.write(value.formationId, into: &buf)
+        FfiConverterString.write(value.memberId, into: &buf)
+        FfiConverterString.write(value.keyId, into: &buf)
+        FfiConverterData.write(value.body, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDeliveryRequest_lift(_ buf: RustBuffer) throws -> DeliveryRequest {
+    return try FfiConverterTypeDeliveryRequest.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeDeliveryRequest_lower(_ value: DeliveryRequest) -> RustBuffer {
+    return FfiConverterTypeDeliveryRequest.lower(value)
+}
+
+
+/**
  * What the app needs to activate the formed Circle at the CirclePost provider
  * (available after G03).
  */
@@ -2718,7 +3008,7 @@ public struct FormationStatus: Equatable, Hashable {
     /**
      * CirclePost provider custody, once finalization has started.
      */
-    public var provider: ProviderProgress?
+    public var delivery: DeliveryProgress?
     /**
      * Temporary formation keys and caches are erased (§5.5).
      */
@@ -2762,7 +3052,7 @@ public struct FormationStatus: Equatable, Hashable {
          */readinessCount: UInt32, memberCount: UInt32, 
         /**
          * CirclePost provider custody, once finalization has started.
-         */provider: ProviderProgress?, 
+         */delivery: DeliveryProgress?, 
         /**
          * Temporary formation keys and caches are erased (§5.5).
          */keysErased: Bool, 
@@ -2785,7 +3075,7 @@ public struct FormationStatus: Equatable, Hashable {
         self.rosterCommitment = rosterCommitment
         self.readinessCount = readinessCount
         self.memberCount = memberCount
-        self.provider = provider
+        self.delivery = delivery
         self.keysErased = keysErased
         self.mlsStateErased = mlsStateErased
     }
@@ -2822,7 +3112,7 @@ public struct FfiConverterTypeFormationStatus: FfiConverterRustBuffer {
                 rosterCommitment: FfiConverterOptionString.read(from: &buf), 
                 readinessCount: FfiConverterUInt32.read(from: &buf), 
                 memberCount: FfiConverterUInt32.read(from: &buf), 
-                provider: FfiConverterOptionTypeProviderProgress.read(from: &buf), 
+                delivery: FfiConverterOptionTypeDeliveryProgress.read(from: &buf), 
                 keysErased: FfiConverterBool.read(from: &buf), 
                 mlsStateErased: FfiConverterBool.read(from: &buf)
         )
@@ -2845,7 +3135,7 @@ public struct FfiConverterTypeFormationStatus: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.rosterCommitment, into: &buf)
         FfiConverterUInt32.write(value.readinessCount, into: &buf)
         FfiConverterUInt32.write(value.memberCount, into: &buf)
-        FfiConverterOptionTypeProviderProgress.write(value.provider, into: &buf)
+        FfiConverterOptionTypeDeliveryProgress.write(value.delivery, into: &buf)
         FfiConverterBool.write(value.keysErased, into: &buf)
         FfiConverterBool.write(value.mlsStateErased, into: &buf)
     }
@@ -3075,296 +3365,6 @@ public func FfiConverterTypePreparedRecord_lift(_ buf: RustBuffer) throws -> Pre
 #endif
 @Sendable public func FfiConverterTypePreparedRecord_lower(_ value: PreparedRecord) -> RustBuffer {
     return FfiConverterTypePreparedRecord.lower(value)
-}
-
-
-/**
- * A CircleStatus decoded by the validating CirclePost client.
- */
-public struct ProviderCircleStatus: Equatable, Hashable {
-    /**
-     * The provider-assigned CircleID. Pinned from the first validated
-     * status; a different value later halts the attempt (sticky conflict).
-     */
-    public var circleId: String
-    public var formationId: String
-    /**
-     * Canonical base64url of the 32-octet roster commitment.
-     */
-    public var rosterCommitment: String
-    public var rosterSize: UInt64
-    public var confirmationsReceived: UInt64
-    public var expiresAt: UInt64
-    /**
-     * `pending`, `active` or `closed`.
-     */
-    public var state: String
-    /**
-     * `pending`, `activated`, `aborted` or `expired`.
-     */
-    public var formationOutcome: String
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(
-        /**
-         * The provider-assigned CircleID. Pinned from the first validated
-         * status; a different value later halts the attempt (sticky conflict).
-         */circleId: String, formationId: String, 
-        /**
-         * Canonical base64url of the 32-octet roster commitment.
-         */rosterCommitment: String, rosterSize: UInt64, confirmationsReceived: UInt64, expiresAt: UInt64, 
-        /**
-         * `pending`, `active` or `closed`.
-         */state: String, 
-        /**
-         * `pending`, `activated`, `aborted` or `expired`.
-         */formationOutcome: String) {
-        self.circleId = circleId
-        self.formationId = formationId
-        self.rosterCommitment = rosterCommitment
-        self.rosterSize = rosterSize
-        self.confirmationsReceived = confirmationsReceived
-        self.expiresAt = expiresAt
-        self.state = state
-        self.formationOutcome = formationOutcome
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension ProviderCircleStatus: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeProviderCircleStatus: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProviderCircleStatus {
-        return
-            try ProviderCircleStatus(
-                circleId: FfiConverterString.read(from: &buf), 
-                formationId: FfiConverterString.read(from: &buf), 
-                rosterCommitment: FfiConverterString.read(from: &buf), 
-                rosterSize: FfiConverterUInt64.read(from: &buf), 
-                confirmationsReceived: FfiConverterUInt64.read(from: &buf), 
-                expiresAt: FfiConverterUInt64.read(from: &buf), 
-                state: FfiConverterString.read(from: &buf), 
-                formationOutcome: FfiConverterString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: ProviderCircleStatus, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.circleId, into: &buf)
-        FfiConverterString.write(value.formationId, into: &buf)
-        FfiConverterString.write(value.rosterCommitment, into: &buf)
-        FfiConverterUInt64.write(value.rosterSize, into: &buf)
-        FfiConverterUInt64.write(value.confirmationsReceived, into: &buf)
-        FfiConverterUInt64.write(value.expiresAt, into: &buf)
-        FfiConverterString.write(value.state, into: &buf)
-        FfiConverterString.write(value.formationOutcome, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeProviderCircleStatus_lift(_ buf: RustBuffer) throws -> ProviderCircleStatus {
-    return try FfiConverterTypeProviderCircleStatus.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-@Sendable public func FfiConverterTypeProviderCircleStatus_lower(_ value: ProviderCircleStatus) -> RustBuffer {
-    return FfiConverterTypeProviderCircleStatus.lower(value)
-}
-
-
-public struct ProviderProgress: Equatable, Hashable {
-    public var observation: ProviderObservation
-    /**
-     * Pre-E attempts used of 64.
-     */
-    public var attemptsUsed: UInt32
-    /**
-     * No request before this time.
-     */
-    public var nextAttemptAt: UInt64
-    /**
-     * Automatic scheduling is paused until an explicit resume.
-     */
-    public var paused: String?
-    public var readinessExposed: Bool
-    public var provisionExposed: Bool
-    public var confirmationExposed: Bool
-    public var abortExposed: Bool
-    public var abortRequested: Bool
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(observation: ProviderObservation, 
-        /**
-         * Pre-E attempts used of 64.
-         */attemptsUsed: UInt32, 
-        /**
-         * No request before this time.
-         */nextAttemptAt: UInt64, 
-        /**
-         * Automatic scheduling is paused until an explicit resume.
-         */paused: String?, readinessExposed: Bool, provisionExposed: Bool, confirmationExposed: Bool, abortExposed: Bool, abortRequested: Bool) {
-        self.observation = observation
-        self.attemptsUsed = attemptsUsed
-        self.nextAttemptAt = nextAttemptAt
-        self.paused = paused
-        self.readinessExposed = readinessExposed
-        self.provisionExposed = provisionExposed
-        self.confirmationExposed = confirmationExposed
-        self.abortExposed = abortExposed
-        self.abortRequested = abortRequested
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension ProviderProgress: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeProviderProgress: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProviderProgress {
-        return
-            try ProviderProgress(
-                observation: FfiConverterTypeProviderObservation.read(from: &buf), 
-                attemptsUsed: FfiConverterUInt32.read(from: &buf), 
-                nextAttemptAt: FfiConverterUInt64.read(from: &buf), 
-                paused: FfiConverterOptionString.read(from: &buf), 
-                readinessExposed: FfiConverterBool.read(from: &buf), 
-                provisionExposed: FfiConverterBool.read(from: &buf), 
-                confirmationExposed: FfiConverterBool.read(from: &buf), 
-                abortExposed: FfiConverterBool.read(from: &buf), 
-                abortRequested: FfiConverterBool.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: ProviderProgress, into buf: inout [UInt8]) {
-        FfiConverterTypeProviderObservation.write(value.observation, into: &buf)
-        FfiConverterUInt32.write(value.attemptsUsed, into: &buf)
-        FfiConverterUInt64.write(value.nextAttemptAt, into: &buf)
-        FfiConverterOptionString.write(value.paused, into: &buf)
-        FfiConverterBool.write(value.readinessExposed, into: &buf)
-        FfiConverterBool.write(value.provisionExposed, into: &buf)
-        FfiConverterBool.write(value.confirmationExposed, into: &buf)
-        FfiConverterBool.write(value.abortExposed, into: &buf)
-        FfiConverterBool.write(value.abortRequested, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeProviderProgress_lift(_ buf: RustBuffer) throws -> ProviderProgress {
-    return try FfiConverterTypeProviderProgress.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-@Sendable public func FfiConverterTypeProviderProgress_lower(_ value: ProviderProgress) -> RustBuffer {
-    return FfiConverterTypeProviderProgress.lower(value)
-}
-
-
-/**
- * One exact provider request to `/v1/formations/{formation_id}...`. Send
- * `body` unchanged, signed by the initial authorization key `key_id` of
- * `member_id` with a fresh HTTP signature over the formation scope {origin,
- * formationID, memberID, keyID}, and report the result with the same
- * `dispatch`. No CircleID is sent: the provider assigns it.
- */
-public struct ProviderRequest: Equatable, Hashable {
-    public var dispatch: UInt64
-    public var operation: ProviderOperation
-    public var formationId: String
-    public var memberId: String
-    public var keyId: String
-    /**
-     * Exact JCS request body.
-     */
-    public var body: Data
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(dispatch: UInt64, operation: ProviderOperation, formationId: String, memberId: String, keyId: String, 
-        /**
-         * Exact JCS request body.
-         */body: Data) {
-        self.dispatch = dispatch
-        self.operation = operation
-        self.formationId = formationId
-        self.memberId = memberId
-        self.keyId = keyId
-        self.body = body
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension ProviderRequest: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeProviderRequest: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProviderRequest {
-        return
-            try ProviderRequest(
-                dispatch: FfiConverterUInt64.read(from: &buf), 
-                operation: FfiConverterTypeProviderOperation.read(from: &buf), 
-                formationId: FfiConverterString.read(from: &buf), 
-                memberId: FfiConverterString.read(from: &buf), 
-                keyId: FfiConverterString.read(from: &buf), 
-                body: FfiConverterData.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: ProviderRequest, into buf: inout [UInt8]) {
-        FfiConverterUInt64.write(value.dispatch, into: &buf)
-        FfiConverterTypeProviderOperation.write(value.operation, into: &buf)
-        FfiConverterString.write(value.formationId, into: &buf)
-        FfiConverterString.write(value.memberId, into: &buf)
-        FfiConverterString.write(value.keyId, into: &buf)
-        FfiConverterData.write(value.body, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeProviderRequest_lift(_ buf: RustBuffer) throws -> ProviderRequest {
-    return try FfiConverterTypeProviderRequest.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-@Sendable public func FfiConverterTypeProviderRequest_lower(_ value: ProviderRequest) -> RustBuffer {
-    return FfiConverterTypeProviderRequest.lower(value)
 }
 
 
@@ -3889,6 +3889,394 @@ public func FfiConverterTypeCodeJoin_lift(_ buf: RustBuffer) throws -> CodeJoin 
 
 
 
+/**
+ * Validated provider observation (CP-FP-001 §5.5).
+ */
+
+public enum DeliveryObservation: Equatable, Hashable {
+    
+    case unknown
+    case pending
+    /**
+     * `409 formation_already_active` to an abort: not a full active status.
+     */
+    case activeReported
+    case active
+    case aborted
+    case expired
+    /**
+     * A first provision answered `410 formation_expired`: remote history unknown.
+     */
+    case expiredHistoryUnknown
+    /**
+     * Closed after activation.
+     */
+    case closed
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension DeliveryObservation: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeDeliveryObservation: FfiConverterRustBuffer {
+    typealias SwiftType = DeliveryObservation
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DeliveryObservation {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .unknown
+        
+        case 2: return .pending
+        
+        case 3: return .activeReported
+        
+        case 4: return .active
+        
+        case 5: return .aborted
+        
+        case 6: return .expired
+        
+        case 7: return .expiredHistoryUnknown
+        
+        case 8: return .closed
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: DeliveryObservation, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .unknown:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .pending:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .activeReported:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .active:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .aborted:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .expired:
+            writeInt(&buf, Int32(6))
+        
+        
+        case .expiredHistoryUnknown:
+            writeInt(&buf, Int32(7))
+        
+        
+        case .closed:
+            writeInt(&buf, Int32(8))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDeliveryObservation_lift(_ buf: RustBuffer) throws -> DeliveryObservation {
+    return try FfiConverterTypeDeliveryObservation.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeDeliveryObservation_lower(_ value: DeliveryObservation) -> RustBuffer {
+    return FfiConverterTypeDeliveryObservation.lower(value)
+}
+
+
+
+
+public enum DeliveryOperation: Equatable, Hashable {
+    
+    /**
+     * `PUT /v1/formations/{formationID}` (creator).
+     */
+    case provision
+    /**
+     * `POST /v1/formations/{formationID}/activation`.
+     */
+    case activate
+    /**
+     * `POST /v1/formations/{formationID}/formation-abort`.
+     */
+    case abort
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension DeliveryOperation: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeDeliveryOperation: FfiConverterRustBuffer {
+    typealias SwiftType = DeliveryOperation
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DeliveryOperation {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .provision
+        
+        case 2: return .activate
+        
+        case 3: return .abort
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: DeliveryOperation, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .provision:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .activate:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .abort:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDeliveryOperation_lift(_ buf: RustBuffer) throws -> DeliveryOperation {
+    return try FfiConverterTypeDeliveryOperation.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeDeliveryOperation_lower(_ value: DeliveryOperation) -> RustBuffer {
+    return FfiConverterTypeDeliveryOperation.lower(value)
+}
+
+
+
+/**
+ * The correlated result of one dispatched request.
+ */
+
+public enum DeliveryOutcome: Equatable, Hashable {
+    
+    /**
+     * A contract-validated CircleStatus success.
+     */
+    case status(httpStatus: UInt16, status: DeliveryCircleStatus
+    )
+    /**
+     * A contract-validated CirclePost Problem.
+     */
+    case problem(httpStatus: UInt16, code: String, retryAfter: UInt64?
+    )
+    /**
+     * Timeout, transport failure, untrusted or inconsistent response: the
+     * provider outcome is unknown.
+     */
+    case unknown(reason: String
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension DeliveryOutcome: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeDeliveryOutcome: FfiConverterRustBuffer {
+    typealias SwiftType = DeliveryOutcome
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DeliveryOutcome {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .status(httpStatus: try FfiConverterUInt16.read(from: &buf), status: try FfiConverterTypeDeliveryCircleStatus.read(from: &buf)
+        )
+        
+        case 2: return .problem(httpStatus: try FfiConverterUInt16.read(from: &buf), code: try FfiConverterString.read(from: &buf), retryAfter: try FfiConverterOptionUInt64.read(from: &buf)
+        )
+        
+        case 3: return .unknown(reason: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: DeliveryOutcome, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .status(httpStatus,status):
+            writeInt(&buf, Int32(1))
+            FfiConverterUInt16.write(httpStatus, into: &buf)
+            FfiConverterTypeDeliveryCircleStatus.write(status, into: &buf)
+            
+        
+        case let .problem(httpStatus,code,retryAfter):
+            writeInt(&buf, Int32(2))
+            FfiConverterUInt16.write(httpStatus, into: &buf)
+            FfiConverterString.write(code, into: &buf)
+            FfiConverterOptionUInt64.write(retryAfter, into: &buf)
+            
+        
+        case let .unknown(reason):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(reason, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDeliveryOutcome_lift(_ buf: RustBuffer) throws -> DeliveryOutcome {
+    return try FfiConverterTypeDeliveryOutcome.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeDeliveryOutcome_lower(_ value: DeliveryOutcome) -> RustBuffer {
+    return FfiConverterTypeDeliveryOutcome.lower(value)
+}
+
+
+
+
+public enum DeliveryStep: Equatable, Hashable {
+    
+    case send(request: DeliveryRequest
+    )
+    /**
+     * Nothing before this trusted time (backoff or Retry-After).
+     */
+    case wait(notBefore: UInt64
+    )
+    /**
+     * Nothing to send automatically; the reason is for the UI.
+     */
+    case idle(reason: String
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension DeliveryStep: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeDeliveryStep: FfiConverterRustBuffer {
+    typealias SwiftType = DeliveryStep
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DeliveryStep {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .send(request: try FfiConverterTypeDeliveryRequest.read(from: &buf)
+        )
+        
+        case 2: return .wait(notBefore: try FfiConverterUInt64.read(from: &buf)
+        )
+        
+        case 3: return .idle(reason: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: DeliveryStep, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .send(request):
+            writeInt(&buf, Int32(1))
+            FfiConverterTypeDeliveryRequest.write(request, into: &buf)
+            
+        
+        case let .wait(notBefore):
+            writeInt(&buf, Int32(2))
+            FfiConverterUInt64.write(notBefore, into: &buf)
+            
+        
+        case let .idle(reason):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(reason, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDeliveryStep_lift(_ buf: RustBuffer) throws -> DeliveryStep {
+    return try FfiConverterTypeDeliveryStep.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeDeliveryStep_lower(_ value: DeliveryStep) -> RustBuffer {
+    return FfiConverterTypeDeliveryStep.lower(value)
+}
+
+
+
 
 public enum EventKind: Equatable, Hashable {
     
@@ -4298,394 +4686,6 @@ public func FfiConverterTypePhase_lift(_ buf: RustBuffer) throws -> Phase {
 #endif
 @Sendable public func FfiConverterTypePhase_lower(_ value: Phase) -> RustBuffer {
     return FfiConverterTypePhase.lower(value)
-}
-
-
-
-/**
- * Validated provider observation (CP-FP-001 §5.5).
- */
-
-public enum ProviderObservation: Equatable, Hashable {
-    
-    case unknown
-    case pending
-    /**
-     * `409 formation_already_active` to an abort: not a full active status.
-     */
-    case activeReported
-    case active
-    case aborted
-    case expired
-    /**
-     * A first provision answered `410 formation_expired`: remote history unknown.
-     */
-    case expiredHistoryUnknown
-    /**
-     * Closed after activation.
-     */
-    case closed
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension ProviderObservation: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeProviderObservation: FfiConverterRustBuffer {
-    typealias SwiftType = ProviderObservation
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProviderObservation {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .unknown
-        
-        case 2: return .pending
-        
-        case 3: return .activeReported
-        
-        case 4: return .active
-        
-        case 5: return .aborted
-        
-        case 6: return .expired
-        
-        case 7: return .expiredHistoryUnknown
-        
-        case 8: return .closed
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: ProviderObservation, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case .unknown:
-            writeInt(&buf, Int32(1))
-        
-        
-        case .pending:
-            writeInt(&buf, Int32(2))
-        
-        
-        case .activeReported:
-            writeInt(&buf, Int32(3))
-        
-        
-        case .active:
-            writeInt(&buf, Int32(4))
-        
-        
-        case .aborted:
-            writeInt(&buf, Int32(5))
-        
-        
-        case .expired:
-            writeInt(&buf, Int32(6))
-        
-        
-        case .expiredHistoryUnknown:
-            writeInt(&buf, Int32(7))
-        
-        
-        case .closed:
-            writeInt(&buf, Int32(8))
-        
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeProviderObservation_lift(_ buf: RustBuffer) throws -> ProviderObservation {
-    return try FfiConverterTypeProviderObservation.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-@Sendable public func FfiConverterTypeProviderObservation_lower(_ value: ProviderObservation) -> RustBuffer {
-    return FfiConverterTypeProviderObservation.lower(value)
-}
-
-
-
-
-public enum ProviderOperation: Equatable, Hashable {
-    
-    /**
-     * `PUT /v1/formations/{formationID}` (creator).
-     */
-    case provision
-    /**
-     * `POST /v1/formations/{formationID}/activation`.
-     */
-    case activate
-    /**
-     * `POST /v1/formations/{formationID}/formation-abort`.
-     */
-    case abort
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension ProviderOperation: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeProviderOperation: FfiConverterRustBuffer {
-    typealias SwiftType = ProviderOperation
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProviderOperation {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .provision
-        
-        case 2: return .activate
-        
-        case 3: return .abort
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: ProviderOperation, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case .provision:
-            writeInt(&buf, Int32(1))
-        
-        
-        case .activate:
-            writeInt(&buf, Int32(2))
-        
-        
-        case .abort:
-            writeInt(&buf, Int32(3))
-        
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeProviderOperation_lift(_ buf: RustBuffer) throws -> ProviderOperation {
-    return try FfiConverterTypeProviderOperation.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-@Sendable public func FfiConverterTypeProviderOperation_lower(_ value: ProviderOperation) -> RustBuffer {
-    return FfiConverterTypeProviderOperation.lower(value)
-}
-
-
-
-/**
- * The correlated result of one dispatched request.
- */
-
-public enum ProviderOutcome: Equatable, Hashable {
-    
-    /**
-     * A contract-validated CircleStatus success.
-     */
-    case status(httpStatus: UInt16, status: ProviderCircleStatus
-    )
-    /**
-     * A contract-validated CirclePost Problem.
-     */
-    case problem(httpStatus: UInt16, code: String, retryAfter: UInt64?
-    )
-    /**
-     * Timeout, transport failure, untrusted or inconsistent response: the
-     * provider outcome is unknown.
-     */
-    case unknown(reason: String
-    )
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension ProviderOutcome: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeProviderOutcome: FfiConverterRustBuffer {
-    typealias SwiftType = ProviderOutcome
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProviderOutcome {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .status(httpStatus: try FfiConverterUInt16.read(from: &buf), status: try FfiConverterTypeProviderCircleStatus.read(from: &buf)
-        )
-        
-        case 2: return .problem(httpStatus: try FfiConverterUInt16.read(from: &buf), code: try FfiConverterString.read(from: &buf), retryAfter: try FfiConverterOptionUInt64.read(from: &buf)
-        )
-        
-        case 3: return .unknown(reason: try FfiConverterString.read(from: &buf)
-        )
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: ProviderOutcome, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case let .status(httpStatus,status):
-            writeInt(&buf, Int32(1))
-            FfiConverterUInt16.write(httpStatus, into: &buf)
-            FfiConverterTypeProviderCircleStatus.write(status, into: &buf)
-            
-        
-        case let .problem(httpStatus,code,retryAfter):
-            writeInt(&buf, Int32(2))
-            FfiConverterUInt16.write(httpStatus, into: &buf)
-            FfiConverterString.write(code, into: &buf)
-            FfiConverterOptionUInt64.write(retryAfter, into: &buf)
-            
-        
-        case let .unknown(reason):
-            writeInt(&buf, Int32(3))
-            FfiConverterString.write(reason, into: &buf)
-            
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeProviderOutcome_lift(_ buf: RustBuffer) throws -> ProviderOutcome {
-    return try FfiConverterTypeProviderOutcome.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-@Sendable public func FfiConverterTypeProviderOutcome_lower(_ value: ProviderOutcome) -> RustBuffer {
-    return FfiConverterTypeProviderOutcome.lower(value)
-}
-
-
-
-
-public enum ProviderStep: Equatable, Hashable {
-    
-    case send(request: ProviderRequest
-    )
-    /**
-     * Nothing before this trusted time (backoff or Retry-After).
-     */
-    case wait(notBefore: UInt64
-    )
-    /**
-     * Nothing to send automatically; the reason is for the UI.
-     */
-    case idle(reason: String
-    )
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension ProviderStep: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeProviderStep: FfiConverterRustBuffer {
-    typealias SwiftType = ProviderStep
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProviderStep {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .send(request: try FfiConverterTypeProviderRequest.read(from: &buf)
-        )
-        
-        case 2: return .wait(notBefore: try FfiConverterUInt64.read(from: &buf)
-        )
-        
-        case 3: return .idle(reason: try FfiConverterString.read(from: &buf)
-        )
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: ProviderStep, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case let .send(request):
-            writeInt(&buf, Int32(1))
-            FfiConverterTypeProviderRequest.write(request, into: &buf)
-            
-        
-        case let .wait(notBefore):
-            writeInt(&buf, Int32(2))
-            FfiConverterUInt64.write(notBefore, into: &buf)
-            
-        
-        case let .idle(reason):
-            writeInt(&buf, Int32(3))
-            FfiConverterString.write(reason, into: &buf)
-            
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeProviderStep_lift(_ buf: RustBuffer) throws -> ProviderStep {
-    return try FfiConverterTypeProviderStep.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-@Sendable public func FfiConverterTypeProviderStep_lower(_ value: ProviderStep) -> RustBuffer {
-    return FfiConverterTypeProviderStep.lower(value)
 }
 
 
@@ -5116,6 +5116,30 @@ fileprivate struct FfiConverterOptionData: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeDeliveryProgress: FfiConverterRustBuffer {
+    typealias SwiftType = DeliveryProgress?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeDeliveryProgress.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeDeliveryProgress.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypePreparedRecord: FfiConverterRustBuffer {
     typealias SwiftType = PreparedRecord?
 
@@ -5132,30 +5156,6 @@ fileprivate struct FfiConverterOptionTypePreparedRecord: FfiConverterRustBuffer 
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypePreparedRecord.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterOptionTypeProviderProgress: FfiConverterRustBuffer {
-    typealias SwiftType = ProviderProgress?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeProviderProgress.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeProviderProgress.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -5529,7 +5529,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_circlepost_mls_checksum_method_circlemls_pending_record() != 34202) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_circlepost_mls_checksum_method_circlemls_pin_circle_id() != 37037) {
+    if (uniffi_circlepost_mls_checksum_method_circlemls_pin_circle_id() != 19137) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circlepost_mls_checksum_method_circlemls_prepare_application() != 29569) {
@@ -5568,16 +5568,25 @@ private let initializationResult: InitializationResult = {
     if (uniffi_circlepost_mls_checksum_method_circlemls_formation_reject_code() != 12093) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_abort() != 29872) {
+    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_abort() != 321) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_activation() != 58438) {
+    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_activation() != 43086) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circlepost_mls_checksum_method_circlemls_formation_consent() != 53506) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circlepost_mls_checksum_method_circlemls_formation_create() != 33800) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_delivery_outcome() != 40579) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_delivery_resume() != 23133) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_delivery_step() != 52020) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circlepost_mls_checksum_method_circlemls_formation_discard() != 6181) {
@@ -5587,15 +5596,6 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circlepost_mls_checksum_method_circlemls_formation_pairing_qr() != 21981) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_provider_outcome() != 44057) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_provider_resume() != 21404) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_provider_step() != 23896) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circlepost_mls_checksum_method_circlemls_formation_receive() != 57190) {

@@ -101,8 +101,8 @@ final class TwoEndpointInteropTests: XCTestCase {
                 try endpoint(b, scan.status.formationId, inviteeSigning))
     }
 
-    private func driver(_ e: Endpoint, maxWait: UInt64) throws -> FormationProviderDriver {
-        FormationProviderDriver(engine: e.engine, client: try client, credential: e.credential, maxWait: maxWait)
+    private func driver(_ e: Endpoint, maxWait: UInt64) throws -> FormationDeliveryDriver {
+        FormationDeliveryDriver(engine: e.engine, client: try client, credential: e.credential, maxWait: maxWait)
     }
 
     private func session(_ e: Endpoint, _ circle: CircleID) throws -> CircleSession {
@@ -129,7 +129,7 @@ final class TwoEndpointInteropTests: XCTestCase {
         // confirms again and observes active.
         let first = try await driver(a, maxWait: 0).run(formationID: a.formationID)
         guard case let .deferred(_, pending) = first else { return XCTFail("\(first)") }
-        XCTAssertEqual(pending.provider?.observation, .pending)
+        XCTAssertEqual(pending.delivery?.observation, .pending)
         let inviteeRun = try await driver(b, maxWait: 5).run(formationID: b.formationID)
         guard case let .idle(_, inviteeStatus) = inviteeRun else { return XCTFail("\(inviteeRun)") }
         XCTAssertEqual(inviteeStatus.stage, .activated)

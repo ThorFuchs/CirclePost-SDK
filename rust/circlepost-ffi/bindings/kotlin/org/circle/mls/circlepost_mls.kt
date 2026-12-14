@@ -811,17 +811,17 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_circlepost_mls_checksum_method_circlemls_formation_create(
     ): Int
+    external fun uniffi_circlepost_mls_checksum_method_circlemls_formation_delivery_outcome(
+    ): Int
+    external fun uniffi_circlepost_mls_checksum_method_circlemls_formation_delivery_resume(
+    ): Int
+    external fun uniffi_circlepost_mls_checksum_method_circlemls_formation_delivery_step(
+    ): Int
     external fun uniffi_circlepost_mls_checksum_method_circlemls_formation_discard(
     ): Int
     external fun uniffi_circlepost_mls_checksum_method_circlemls_formation_finalize(
     ): Int
     external fun uniffi_circlepost_mls_checksum_method_circlemls_formation_pairing_qr(
-    ): Int
-    external fun uniffi_circlepost_mls_checksum_method_circlemls_formation_provider_outcome(
-    ): Int
-    external fun uniffi_circlepost_mls_checksum_method_circlemls_formation_provider_resume(
-    ): Int
-    external fun uniffi_circlepost_mls_checksum_method_circlemls_formation_provider_step(
     ): Int
     external fun uniffi_circlepost_mls_checksum_method_circlemls_formation_receive(
     ): Int
@@ -942,17 +942,17 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_circlepost_mls_fn_method_circlemls_formation_create(`ptr`: Long,`deliveryOrigin`: RustBuffer.ByValue,`ownLabel`: RustBuffer.ByValue,`otherLabels`: RustBuffer.ByValue,`authorizationKey`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_circlepost_mls_fn_method_circlemls_formation_delivery_outcome(`ptr`: Long,`formationId`: RustBuffer.ByValue,`dispatch`: Long,`outcome`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circlepost_mls_fn_method_circlemls_formation_delivery_resume(`ptr`: Long,`formationId`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circlepost_mls_fn_method_circlemls_formation_delivery_step(`ptr`: Long,`formationId`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_circlepost_mls_fn_method_circlemls_formation_discard(`ptr`: Long,`formationId`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_circlepost_mls_fn_method_circlemls_formation_finalize(`ptr`: Long,`formationId`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_circlepost_mls_fn_method_circlemls_formation_pairing_qr(`ptr`: Long,`formationId`: RustBuffer.ByValue,`slotId`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
-    ): RustBuffer.ByValue
-    external fun uniffi_circlepost_mls_fn_method_circlemls_formation_provider_outcome(`ptr`: Long,`formationId`: RustBuffer.ByValue,`dispatch`: Long,`outcome`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
-    ): RustBuffer.ByValue
-    external fun uniffi_circlepost_mls_fn_method_circlemls_formation_provider_resume(`ptr`: Long,`formationId`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
-    ): RustBuffer.ByValue
-    external fun uniffi_circlepost_mls_fn_method_circlemls_formation_provider_step(`ptr`: Long,`formationId`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_circlepost_mls_fn_method_circlemls_formation_receive(`ptr`: Long,`envelope`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1195,7 +1195,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_pending_record() and 0xFFFF) != 34202) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_pin_circle_id() and 0xFFFF) != 37037) {
+    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_pin_circle_id() and 0xFFFF) != 19137) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_prepare_application() and 0xFFFF) != 29569) {
@@ -1234,16 +1234,25 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_reject_code() and 0xFFFF) != 12093) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_abort() and 0xFFFF) != 29872) {
+    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_abort() and 0xFFFF) != 321) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_activation() and 0xFFFF) != 58438) {
+    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_activation() and 0xFFFF) != 43086) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_consent() and 0xFFFF) != 53506) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_create() and 0xFFFF) != 33800) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_delivery_outcome() and 0xFFFF) != 40579) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_delivery_resume() and 0xFFFF) != 23133) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_delivery_step() and 0xFFFF) != 52020) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_discard() and 0xFFFF) != 6181) {
@@ -1253,15 +1262,6 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_pairing_qr() and 0xFFFF) != 21981) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_provider_outcome() and 0xFFFF) != 44057) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_provider_resume() and 0xFFFF) != 21404) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_provider_step() and 0xFFFF) != 23896) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_formation_receive() and 0xFFFF) != 57190) {
@@ -1828,7 +1828,7 @@ public interface CircleMlsInterface {
      * blocked and stays pinned to the first value. A CircleID already pinned
      * by another local membership is refused and changes nothing.
      *
-     * Callers of [`Self::formation_provider_outcome`] never need this: the
+     * Callers of [`Self::formation_delivery_outcome`] never need this: the
      * formation state machine pins the CircleID itself.
      */
     fun `pinCircleId`(`formationId`: kotlin.String, `circleId`: kotlin.String)
@@ -1910,13 +1910,13 @@ public interface CircleMlsInterface {
      * stop, then returns one signed advisory stop per bound counterpart
      * (none before the own binding: then the stop is local only). With
      * `provider_abort`, also schedules the provider formation-abort (needs a
-     * fixed R, before E) through [`Self::formation_provider_step`].
+     * fixed R, before E) through [`Self::formation_delivery_step`].
      */
     fun `formationAbort`(`formationId`: kotlin.String, `reason`: kotlin.String, `providerAbort`: kotlin.Boolean, `now`: kotlin.ULong): FormationOutput
     
     /**
      * After G03: the values for CirclePost activation (informational; the requests
-     * themselves come from [`Self::formation_provider_step`]).
+     * themselves come from [`Self::formation_delivery_step`]).
      */
     fun `formationActivation`(`formationId`: kotlin.String): FormationActivation
     
@@ -1935,6 +1935,30 @@ public interface CircleMlsInterface {
      * be the participant-approved canonical HTTPS origin.
      */
     fun `formationCreate`(`deliveryOrigin`: kotlin.String, `ownLabel`: kotlin.String, `otherLabels`: List<kotlin.String>, `authorizationKey`: AuthorizationKey, `now`: kotlin.ULong): FormationStatus
+    
+    /**
+     * Integrates the correlated outcome of request `dispatch`. A reply to a
+     * superseded dispatch changes nothing. The first validated CircleStatus
+     * pins the provider-assigned CircleID (attempt and MLS membership, same
+     * transaction); a later different CircleID halts the attempt. Local
+     * activation (the gate for application records) happens only here, on a
+     * matching `200 active`.
+     */
+    fun `formationDeliveryOutcome`(`formationId`: kotlin.String, `dispatch`: kotlin.ULong, `outcome`: DeliveryOutcome, `now`: kotlin.ULong): FormationStatus
+    
+    /**
+     * Explicit user resume or foreground re-entry: a new bounded episode
+     * (after E: an explicit reconciliation of already exposed requests).
+     */
+    fun `formationDeliveryResume`(`formationId`: kotlin.String, `now`: kotlin.ULong): FormationStatus
+    
+    /**
+     * The next provider request, a wait, or why nothing is due. A returned
+     * request is already durably recorded as possibly exposed and counted;
+     * send it at most once and report with [`Self::formation_delivery_outcome`].
+     * A later step supersedes an unreported request.
+     */
+    fun `formationDeliveryStep`(`formationId`: kotlin.String, `now`: kotlin.ULong): DeliveryStep
     
     /**
      * Explicit irreversible local discard of a stopped attempt: formation
@@ -1956,30 +1980,6 @@ public interface CircleMlsInterface {
      * generation (at most 32) with a fresh session.
      */
     fun `formationPairingQr`(`formationId`: kotlin.String, `slotId`: kotlin.String, `now`: kotlin.ULong): kotlin.String
-    
-    /**
-     * Integrates the correlated outcome of request `dispatch`. A reply to a
-     * superseded dispatch changes nothing. The first validated CircleStatus
-     * pins the provider-assigned CircleID (attempt and MLS membership, same
-     * transaction); a later different CircleID halts the attempt. Local
-     * activation (the gate for application records) happens only here, on a
-     * matching `200 active`.
-     */
-    fun `formationProviderOutcome`(`formationId`: kotlin.String, `dispatch`: kotlin.ULong, `outcome`: ProviderOutcome, `now`: kotlin.ULong): FormationStatus
-    
-    /**
-     * Explicit user resume or foreground re-entry: a new bounded episode
-     * (after E: an explicit reconciliation of already exposed requests).
-     */
-    fun `formationProviderResume`(`formationId`: kotlin.String, `now`: kotlin.ULong): FormationStatus
-    
-    /**
-     * The next provider request, a wait, or why nothing is due. A returned
-     * request is already durably recorded as possibly exposed and counted;
-     * send it at most once and report with [`Self::formation_provider_outcome`].
-     * A later step supersedes an unreported request.
-     */
-    fun `formationProviderStep`(`formationId`: kotlin.String, `now`: kotlin.ULong): ProviderStep
     
     /**
      * Either role: admits one received circlepost-oob-v1 envelope. The attempt is
@@ -2377,7 +2377,7 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
      * blocked and stays pinned to the first value. A CircleID already pinned
      * by another local membership is refused and changes nothing.
      *
-     * Callers of [`Self::formation_provider_outcome`] never need this: the
+     * Callers of [`Self::formation_delivery_outcome`] never need this: the
      * formation state machine pins the CircleID itself.
      */
     @Throws(CircleMlsException::class)override fun `pinCircleId`(`formationId`: kotlin.String, `circleId`: kotlin.String)
@@ -2647,7 +2647,7 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
      * stop, then returns one signed advisory stop per bound counterpart
      * (none before the own binding: then the stop is local only). With
      * `provider_abort`, also schedules the provider formation-abort (needs a
-     * fixed R, before E) through [`Self::formation_provider_step`].
+     * fixed R, before E) through [`Self::formation_delivery_step`].
      */
     @Throws(CircleMlsException::class)override fun `formationAbort`(`formationId`: kotlin.String, `reason`: kotlin.String, `providerAbort`: kotlin.Boolean, `now`: kotlin.ULong): FormationOutput {
             return FfiConverterTypeFormationOutput.lift(
@@ -2669,7 +2669,7 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
     
     /**
      * After G03: the values for CirclePost activation (informational; the requests
-     * themselves come from [`Self::formation_provider_step`]).
+     * themselves come from [`Self::formation_delivery_step`]).
      */
     @Throws(CircleMlsException::class)override fun `formationActivation`(`formationId`: kotlin.String): FormationActivation {
             return FfiConverterTypeFormationActivation.lift(
@@ -2734,6 +2734,74 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
 
     
     /**
+     * Integrates the correlated outcome of request `dispatch`. A reply to a
+     * superseded dispatch changes nothing. The first validated CircleStatus
+     * pins the provider-assigned CircleID (attempt and MLS membership, same
+     * transaction); a later different CircleID halts the attempt. Local
+     * activation (the gate for application records) happens only here, on a
+     * matching `200 active`.
+     */
+    @Throws(CircleMlsException::class)override fun `formationDeliveryOutcome`(`formationId`: kotlin.String, `dispatch`: kotlin.ULong, `outcome`: DeliveryOutcome, `now`: kotlin.ULong): FormationStatus {
+            return FfiConverterTypeFormationStatus.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circlepost_mls_fn_method_circlemls_formation_delivery_outcome(
+        it,
+        
+        FfiConverterString.lower(`formationId`),
+        FfiConverterULong.lower(`dispatch`),
+        FfiConverterTypeDeliveryOutcome.lower(`outcome`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Explicit user resume or foreground re-entry: a new bounded episode
+     * (after E: an explicit reconciliation of already exposed requests).
+     */
+    @Throws(CircleMlsException::class)override fun `formationDeliveryResume`(`formationId`: kotlin.String, `now`: kotlin.ULong): FormationStatus {
+            return FfiConverterTypeFormationStatus.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circlepost_mls_fn_method_circlemls_formation_delivery_resume(
+        it,
+        
+        FfiConverterString.lower(`formationId`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The next provider request, a wait, or why nothing is due. A returned
+     * request is already durably recorded as possibly exposed and counted;
+     * send it at most once and report with [`Self::formation_delivery_outcome`].
+     * A later step supersedes an unreported request.
+     */
+    @Throws(CircleMlsException::class)override fun `formationDeliveryStep`(`formationId`: kotlin.String, `now`: kotlin.ULong): DeliveryStep {
+            return FfiConverterTypeDeliveryStep.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circlepost_mls_fn_method_circlemls_formation_delivery_step(
+        it,
+        
+        FfiConverterString.lower(`formationId`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Explicit irreversible local discard of a stopped attempt: formation
      * keys and the unfinished MLS state are erased; reconciliation and Leave
      * for it are no longer possible. Makes no claim about the provider.
@@ -2788,74 +2856,6 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
         
         FfiConverterString.lower(`formationId`),
         FfiConverterString.lower(`slotId`),
-        FfiConverterULong.lower(`now`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    /**
-     * Integrates the correlated outcome of request `dispatch`. A reply to a
-     * superseded dispatch changes nothing. The first validated CircleStatus
-     * pins the provider-assigned CircleID (attempt and MLS membership, same
-     * transaction); a later different CircleID halts the attempt. Local
-     * activation (the gate for application records) happens only here, on a
-     * matching `200 active`.
-     */
-    @Throws(CircleMlsException::class)override fun `formationProviderOutcome`(`formationId`: kotlin.String, `dispatch`: kotlin.ULong, `outcome`: ProviderOutcome, `now`: kotlin.ULong): FormationStatus {
-            return FfiConverterTypeFormationStatus.lift(
-    callWithHandle {
-    uniffiRustCallWithError(CircleMlsException) { _status ->
-    UniffiLib.uniffi_circlepost_mls_fn_method_circlemls_formation_provider_outcome(
-        it,
-        
-        FfiConverterString.lower(`formationId`),
-        FfiConverterULong.lower(`dispatch`),
-        FfiConverterTypeProviderOutcome.lower(`outcome`),
-        FfiConverterULong.lower(`now`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    /**
-     * Explicit user resume or foreground re-entry: a new bounded episode
-     * (after E: an explicit reconciliation of already exposed requests).
-     */
-    @Throws(CircleMlsException::class)override fun `formationProviderResume`(`formationId`: kotlin.String, `now`: kotlin.ULong): FormationStatus {
-            return FfiConverterTypeFormationStatus.lift(
-    callWithHandle {
-    uniffiRustCallWithError(CircleMlsException) { _status ->
-    UniffiLib.uniffi_circlepost_mls_fn_method_circlemls_formation_provider_resume(
-        it,
-        
-        FfiConverterString.lower(`formationId`),
-        FfiConverterULong.lower(`now`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    /**
-     * The next provider request, a wait, or why nothing is due. A returned
-     * request is already durably recorded as possibly exposed and counted;
-     * send it at most once and report with [`Self::formation_provider_outcome`].
-     * A later step supersedes an unreported request.
-     */
-    @Throws(CircleMlsException::class)override fun `formationProviderStep`(`formationId`: kotlin.String, `now`: kotlin.ULong): ProviderStep {
-            return FfiConverterTypeProviderStep.lift(
-    callWithHandle {
-    uniffiRustCallWithError(CircleMlsException) { _status ->
-    UniffiLib.uniffi_circlepost_mls_fn_method_circlemls_formation_provider_step(
-        it,
-        
-        FfiConverterString.lower(`formationId`),
         FfiConverterULong.lower(`now`),_status)
 }
     }
@@ -3956,6 +3956,240 @@ public object FfiConverterTypeCircleStatus: FfiConverterRustBuffer<CircleStatus>
 
 
 /**
+ * A CircleStatus decoded by the validating CirclePost client.
+ */
+data class DeliveryCircleStatus (
+    /**
+     * The provider-assigned CircleID. Pinned from the first validated
+     * status; a different value later halts the attempt (sticky conflict).
+     */
+    var `circleId`: kotlin.String
+    , 
+    var `formationId`: kotlin.String
+    , 
+    /**
+     * Canonical base64url of the 32-octet roster commitment.
+     */
+    var `rosterCommitment`: kotlin.String
+    , 
+    var `rosterSize`: kotlin.ULong
+    , 
+    var `confirmationsReceived`: kotlin.ULong
+    , 
+    var `expiresAt`: kotlin.ULong
+    , 
+    /**
+     * `pending`, `active` or `closed`.
+     */
+    var `state`: kotlin.String
+    , 
+    /**
+     * `pending`, `activated`, `aborted` or `expired`.
+     */
+    var `formationOutcome`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDeliveryCircleStatus: FfiConverterRustBuffer<DeliveryCircleStatus> {
+    override fun read(buf: ByteBuffer): DeliveryCircleStatus {
+        return DeliveryCircleStatus(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DeliveryCircleStatus) = (
+            FfiConverterString.allocationSize(value.`circleId`) +
+            FfiConverterString.allocationSize(value.`formationId`) +
+            FfiConverterString.allocationSize(value.`rosterCommitment`) +
+            FfiConverterULong.allocationSize(value.`rosterSize`) +
+            FfiConverterULong.allocationSize(value.`confirmationsReceived`) +
+            FfiConverterULong.allocationSize(value.`expiresAt`) +
+            FfiConverterString.allocationSize(value.`state`) +
+            FfiConverterString.allocationSize(value.`formationOutcome`)
+    )
+
+    override fun write(value: DeliveryCircleStatus, buf: ByteBuffer) {
+            FfiConverterString.write(value.`circleId`, buf)
+            FfiConverterString.write(value.`formationId`, buf)
+            FfiConverterString.write(value.`rosterCommitment`, buf)
+            FfiConverterULong.write(value.`rosterSize`, buf)
+            FfiConverterULong.write(value.`confirmationsReceived`, buf)
+            FfiConverterULong.write(value.`expiresAt`, buf)
+            FfiConverterString.write(value.`state`, buf)
+            FfiConverterString.write(value.`formationOutcome`, buf)
+    }
+}
+
+
+
+data class DeliveryProgress (
+    var `observation`: DeliveryObservation
+    , 
+    /**
+     * Pre-E attempts used of 64.
+     */
+    var `attemptsUsed`: kotlin.UInt
+    , 
+    /**
+     * No request before this time.
+     */
+    var `nextAttemptAt`: kotlin.ULong
+    , 
+    /**
+     * Automatic scheduling is paused until an explicit resume.
+     */
+    var `paused`: kotlin.String?
+    , 
+    var `readinessExposed`: kotlin.Boolean
+    , 
+    var `provisionExposed`: kotlin.Boolean
+    , 
+    var `confirmationExposed`: kotlin.Boolean
+    , 
+    var `abortExposed`: kotlin.Boolean
+    , 
+    var `abortRequested`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDeliveryProgress: FfiConverterRustBuffer<DeliveryProgress> {
+    override fun read(buf: ByteBuffer): DeliveryProgress {
+        return DeliveryProgress(
+            FfiConverterTypeDeliveryObservation.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DeliveryProgress) = (
+            FfiConverterTypeDeliveryObservation.allocationSize(value.`observation`) +
+            FfiConverterUInt.allocationSize(value.`attemptsUsed`) +
+            FfiConverterULong.allocationSize(value.`nextAttemptAt`) +
+            FfiConverterOptionalString.allocationSize(value.`paused`) +
+            FfiConverterBoolean.allocationSize(value.`readinessExposed`) +
+            FfiConverterBoolean.allocationSize(value.`provisionExposed`) +
+            FfiConverterBoolean.allocationSize(value.`confirmationExposed`) +
+            FfiConverterBoolean.allocationSize(value.`abortExposed`) +
+            FfiConverterBoolean.allocationSize(value.`abortRequested`)
+    )
+
+    override fun write(value: DeliveryProgress, buf: ByteBuffer) {
+            FfiConverterTypeDeliveryObservation.write(value.`observation`, buf)
+            FfiConverterUInt.write(value.`attemptsUsed`, buf)
+            FfiConverterULong.write(value.`nextAttemptAt`, buf)
+            FfiConverterOptionalString.write(value.`paused`, buf)
+            FfiConverterBoolean.write(value.`readinessExposed`, buf)
+            FfiConverterBoolean.write(value.`provisionExposed`, buf)
+            FfiConverterBoolean.write(value.`confirmationExposed`, buf)
+            FfiConverterBoolean.write(value.`abortExposed`, buf)
+            FfiConverterBoolean.write(value.`abortRequested`, buf)
+    }
+}
+
+
+
+/**
+ * One exact provider request to `/v1/formations/{formation_id}...`. Send
+ * `body` unchanged, signed by the initial authorization key `key_id` of
+ * `member_id` with a fresh HTTP signature over the formation scope {origin,
+ * formationID, memberID, keyID}, and report the result with the same
+ * `dispatch`. No CircleID is sent: the provider assigns it.
+ */
+data class DeliveryRequest (
+    var `dispatch`: kotlin.ULong
+    , 
+    var `operation`: DeliveryOperation
+    , 
+    var `formationId`: kotlin.String
+    , 
+    var `memberId`: kotlin.String
+    , 
+    var `keyId`: kotlin.String
+    , 
+    /**
+     * Exact JCS request body.
+     */
+    var `body`: kotlin.ByteArray
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDeliveryRequest: FfiConverterRustBuffer<DeliveryRequest> {
+    override fun read(buf: ByteBuffer): DeliveryRequest {
+        return DeliveryRequest(
+            FfiConverterULong.read(buf),
+            FfiConverterTypeDeliveryOperation.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DeliveryRequest) = (
+            FfiConverterULong.allocationSize(value.`dispatch`) +
+            FfiConverterTypeDeliveryOperation.allocationSize(value.`operation`) +
+            FfiConverterString.allocationSize(value.`formationId`) +
+            FfiConverterString.allocationSize(value.`memberId`) +
+            FfiConverterString.allocationSize(value.`keyId`) +
+            FfiConverterByteArray.allocationSize(value.`body`)
+    )
+
+    override fun write(value: DeliveryRequest, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`dispatch`, buf)
+            FfiConverterTypeDeliveryOperation.write(value.`operation`, buf)
+            FfiConverterString.write(value.`formationId`, buf)
+            FfiConverterString.write(value.`memberId`, buf)
+            FfiConverterString.write(value.`keyId`, buf)
+            FfiConverterByteArray.write(value.`body`, buf)
+    }
+}
+
+
+
+/**
  * What the app needs to activate the formed Circle at the CirclePost provider
  * (available after G03).
  */
@@ -4266,7 +4500,7 @@ data class FormationStatus (
     /**
      * CirclePost provider custody, once finalization has started.
      */
-    var `provider`: ProviderProgress?
+    var `delivery`: DeliveryProgress?
     , 
     /**
      * Temporary formation keys and caches are erased (§5.5).
@@ -4309,7 +4543,7 @@ public object FfiConverterTypeFormationStatus: FfiConverterRustBuffer<FormationS
             FfiConverterOptionalString.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterUInt.read(buf),
-            FfiConverterOptionalTypeProviderProgress.read(buf),
+            FfiConverterOptionalTypeDeliveryProgress.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
         )
@@ -4332,7 +4566,7 @@ public object FfiConverterTypeFormationStatus: FfiConverterRustBuffer<FormationS
             FfiConverterOptionalString.allocationSize(value.`rosterCommitment`) +
             FfiConverterUInt.allocationSize(value.`readinessCount`) +
             FfiConverterUInt.allocationSize(value.`memberCount`) +
-            FfiConverterOptionalTypeProviderProgress.allocationSize(value.`provider`) +
+            FfiConverterOptionalTypeDeliveryProgress.allocationSize(value.`delivery`) +
             FfiConverterBoolean.allocationSize(value.`keysErased`) +
             FfiConverterBoolean.allocationSize(value.`mlsStateErased`)
     )
@@ -4354,7 +4588,7 @@ public object FfiConverterTypeFormationStatus: FfiConverterRustBuffer<FormationS
             FfiConverterOptionalString.write(value.`rosterCommitment`, buf)
             FfiConverterUInt.write(value.`readinessCount`, buf)
             FfiConverterUInt.write(value.`memberCount`, buf)
-            FfiConverterOptionalTypeProviderProgress.write(value.`provider`, buf)
+            FfiConverterOptionalTypeDeliveryProgress.write(value.`delivery`, buf)
             FfiConverterBoolean.write(value.`keysErased`, buf)
             FfiConverterBoolean.write(value.`mlsStateErased`, buf)
     }
@@ -4517,240 +4751,6 @@ public object FfiConverterTypePreparedRecord: FfiConverterRustBuffer<PreparedRec
             FfiConverterByteArray.write(value.`bytes`, buf)
             FfiConverterOptionalString.write(value.`intentRef`, buf)
             FfiConverterBoolean.write(value.`cancelled`, buf)
-    }
-}
-
-
-
-/**
- * A CircleStatus decoded by the validating CirclePost client.
- */
-data class ProviderCircleStatus (
-    /**
-     * The provider-assigned CircleID. Pinned from the first validated
-     * status; a different value later halts the attempt (sticky conflict).
-     */
-    var `circleId`: kotlin.String
-    , 
-    var `formationId`: kotlin.String
-    , 
-    /**
-     * Canonical base64url of the 32-octet roster commitment.
-     */
-    var `rosterCommitment`: kotlin.String
-    , 
-    var `rosterSize`: kotlin.ULong
-    , 
-    var `confirmationsReceived`: kotlin.ULong
-    , 
-    var `expiresAt`: kotlin.ULong
-    , 
-    /**
-     * `pending`, `active` or `closed`.
-     */
-    var `state`: kotlin.String
-    , 
-    /**
-     * `pending`, `activated`, `aborted` or `expired`.
-     */
-    var `formationOutcome`: kotlin.String
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeProviderCircleStatus: FfiConverterRustBuffer<ProviderCircleStatus> {
-    override fun read(buf: ByteBuffer): ProviderCircleStatus {
-        return ProviderCircleStatus(
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterULong.read(buf),
-            FfiConverterULong.read(buf),
-            FfiConverterULong.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: ProviderCircleStatus) = (
-            FfiConverterString.allocationSize(value.`circleId`) +
-            FfiConverterString.allocationSize(value.`formationId`) +
-            FfiConverterString.allocationSize(value.`rosterCommitment`) +
-            FfiConverterULong.allocationSize(value.`rosterSize`) +
-            FfiConverterULong.allocationSize(value.`confirmationsReceived`) +
-            FfiConverterULong.allocationSize(value.`expiresAt`) +
-            FfiConverterString.allocationSize(value.`state`) +
-            FfiConverterString.allocationSize(value.`formationOutcome`)
-    )
-
-    override fun write(value: ProviderCircleStatus, buf: ByteBuffer) {
-            FfiConverterString.write(value.`circleId`, buf)
-            FfiConverterString.write(value.`formationId`, buf)
-            FfiConverterString.write(value.`rosterCommitment`, buf)
-            FfiConverterULong.write(value.`rosterSize`, buf)
-            FfiConverterULong.write(value.`confirmationsReceived`, buf)
-            FfiConverterULong.write(value.`expiresAt`, buf)
-            FfiConverterString.write(value.`state`, buf)
-            FfiConverterString.write(value.`formationOutcome`, buf)
-    }
-}
-
-
-
-data class ProviderProgress (
-    var `observation`: ProviderObservation
-    , 
-    /**
-     * Pre-E attempts used of 64.
-     */
-    var `attemptsUsed`: kotlin.UInt
-    , 
-    /**
-     * No request before this time.
-     */
-    var `nextAttemptAt`: kotlin.ULong
-    , 
-    /**
-     * Automatic scheduling is paused until an explicit resume.
-     */
-    var `paused`: kotlin.String?
-    , 
-    var `readinessExposed`: kotlin.Boolean
-    , 
-    var `provisionExposed`: kotlin.Boolean
-    , 
-    var `confirmationExposed`: kotlin.Boolean
-    , 
-    var `abortExposed`: kotlin.Boolean
-    , 
-    var `abortRequested`: kotlin.Boolean
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeProviderProgress: FfiConverterRustBuffer<ProviderProgress> {
-    override fun read(buf: ByteBuffer): ProviderProgress {
-        return ProviderProgress(
-            FfiConverterTypeProviderObservation.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterULong.read(buf),
-            FfiConverterOptionalString.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: ProviderProgress) = (
-            FfiConverterTypeProviderObservation.allocationSize(value.`observation`) +
-            FfiConverterUInt.allocationSize(value.`attemptsUsed`) +
-            FfiConverterULong.allocationSize(value.`nextAttemptAt`) +
-            FfiConverterOptionalString.allocationSize(value.`paused`) +
-            FfiConverterBoolean.allocationSize(value.`readinessExposed`) +
-            FfiConverterBoolean.allocationSize(value.`provisionExposed`) +
-            FfiConverterBoolean.allocationSize(value.`confirmationExposed`) +
-            FfiConverterBoolean.allocationSize(value.`abortExposed`) +
-            FfiConverterBoolean.allocationSize(value.`abortRequested`)
-    )
-
-    override fun write(value: ProviderProgress, buf: ByteBuffer) {
-            FfiConverterTypeProviderObservation.write(value.`observation`, buf)
-            FfiConverterUInt.write(value.`attemptsUsed`, buf)
-            FfiConverterULong.write(value.`nextAttemptAt`, buf)
-            FfiConverterOptionalString.write(value.`paused`, buf)
-            FfiConverterBoolean.write(value.`readinessExposed`, buf)
-            FfiConverterBoolean.write(value.`provisionExposed`, buf)
-            FfiConverterBoolean.write(value.`confirmationExposed`, buf)
-            FfiConverterBoolean.write(value.`abortExposed`, buf)
-            FfiConverterBoolean.write(value.`abortRequested`, buf)
-    }
-}
-
-
-
-/**
- * One exact provider request to `/v1/formations/{formation_id}...`. Send
- * `body` unchanged, signed by the initial authorization key `key_id` of
- * `member_id` with a fresh HTTP signature over the formation scope {origin,
- * formationID, memberID, keyID}, and report the result with the same
- * `dispatch`. No CircleID is sent: the provider assigns it.
- */
-data class ProviderRequest (
-    var `dispatch`: kotlin.ULong
-    , 
-    var `operation`: ProviderOperation
-    , 
-    var `formationId`: kotlin.String
-    , 
-    var `memberId`: kotlin.String
-    , 
-    var `keyId`: kotlin.String
-    , 
-    /**
-     * Exact JCS request body.
-     */
-    var `body`: kotlin.ByteArray
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeProviderRequest: FfiConverterRustBuffer<ProviderRequest> {
-    override fun read(buf: ByteBuffer): ProviderRequest {
-        return ProviderRequest(
-            FfiConverterULong.read(buf),
-            FfiConverterTypeProviderOperation.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterByteArray.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: ProviderRequest) = (
-            FfiConverterULong.allocationSize(value.`dispatch`) +
-            FfiConverterTypeProviderOperation.allocationSize(value.`operation`) +
-            FfiConverterString.allocationSize(value.`formationId`) +
-            FfiConverterString.allocationSize(value.`memberId`) +
-            FfiConverterString.allocationSize(value.`keyId`) +
-            FfiConverterByteArray.allocationSize(value.`body`)
-    )
-
-    override fun write(value: ProviderRequest, buf: ByteBuffer) {
-            FfiConverterULong.write(value.`dispatch`, buf)
-            FfiConverterTypeProviderOperation.write(value.`operation`, buf)
-            FfiConverterString.write(value.`formationId`, buf)
-            FfiConverterString.write(value.`memberId`, buf)
-            FfiConverterString.write(value.`keyId`, buf)
-            FfiConverterByteArray.write(value.`body`, buf)
     }
 }
 
@@ -5164,6 +5164,347 @@ public object FfiConverterTypeCodeJoin : FfiConverterRustBuffer<CodeJoin>{
 
 
 
+/**
+ * Validated provider observation (CP-FP-001 §5.5).
+ */
+
+enum class DeliveryObservation {
+    
+    UNKNOWN,
+    PENDING,
+    /**
+     * `409 formation_already_active` to an abort: not a full active status.
+     */
+    ACTIVE_REPORTED,
+    ACTIVE,
+    ABORTED,
+    EXPIRED,
+    /**
+     * A first provision answered `410 formation_expired`: remote history unknown.
+     */
+    EXPIRED_HISTORY_UNKNOWN,
+    /**
+     * Closed after activation.
+     */
+    CLOSED;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDeliveryObservation: FfiConverterRustBuffer<DeliveryObservation> {
+    override fun read(buf: ByteBuffer) = try {
+        DeliveryObservation.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: DeliveryObservation) = 4UL
+
+    override fun write(value: DeliveryObservation, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class DeliveryOperation {
+    
+    /**
+     * `PUT /v1/formations/{formationID}` (creator).
+     */
+    PROVISION,
+    /**
+     * `POST /v1/formations/{formationID}/activation`.
+     */
+    ACTIVATE,
+    /**
+     * `POST /v1/formations/{formationID}/formation-abort`.
+     */
+    ABORT;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDeliveryOperation: FfiConverterRustBuffer<DeliveryOperation> {
+    override fun read(buf: ByteBuffer) = try {
+        DeliveryOperation.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: DeliveryOperation) = 4UL
+
+    override fun write(value: DeliveryOperation, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * The correlated result of one dispatched request.
+ */
+sealed class DeliveryOutcome {
+    
+    /**
+     * A contract-validated CircleStatus success.
+     */
+    data class Status(
+        val `httpStatus`: kotlin.UShort, 
+        val `status`: org.circle.mls.DeliveryCircleStatus) : DeliveryOutcome()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * A contract-validated CirclePost Problem.
+     */
+    data class Problem(
+        val `httpStatus`: kotlin.UShort, 
+        val `code`: kotlin.String, 
+        val `retryAfter`: kotlin.ULong?) : DeliveryOutcome()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Timeout, transport failure, untrusted or inconsistent response: the
+     * provider outcome is unknown.
+     */
+    data class Unknown(
+        val `reason`: kotlin.String) : DeliveryOutcome()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDeliveryOutcome : FfiConverterRustBuffer<DeliveryOutcome>{
+    override fun read(buf: ByteBuffer): DeliveryOutcome {
+        return when(buf.getInt()) {
+            1 -> DeliveryOutcome.Status(
+                FfiConverterUShort.read(buf),
+                FfiConverterTypeDeliveryCircleStatus.read(buf),
+                )
+            2 -> DeliveryOutcome.Problem(
+                FfiConverterUShort.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterOptionalULong.read(buf),
+                )
+            3 -> DeliveryOutcome.Unknown(
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: DeliveryOutcome): ULong = when(value) {
+        is DeliveryOutcome.Status -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUShort.allocationSize(value.`httpStatus`)
+                + FfiConverterTypeDeliveryCircleStatus.allocationSize(value.`status`)
+            )
+        }
+        is DeliveryOutcome.Problem -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUShort.allocationSize(value.`httpStatus`)
+                + FfiConverterString.allocationSize(value.`code`)
+                + FfiConverterOptionalULong.allocationSize(value.`retryAfter`)
+            )
+        }
+        is DeliveryOutcome.Unknown -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
+        }
+    }
+
+    override fun write(value: DeliveryOutcome, buf: ByteBuffer) {
+        when(value) {
+            is DeliveryOutcome.Status -> {
+                buf.putInt(1)
+                FfiConverterUShort.write(value.`httpStatus`, buf)
+                FfiConverterTypeDeliveryCircleStatus.write(value.`status`, buf)
+                Unit
+            }
+            is DeliveryOutcome.Problem -> {
+                buf.putInt(2)
+                FfiConverterUShort.write(value.`httpStatus`, buf)
+                FfiConverterString.write(value.`code`, buf)
+                FfiConverterOptionalULong.write(value.`retryAfter`, buf)
+                Unit
+            }
+            is DeliveryOutcome.Unknown -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+sealed class DeliveryStep {
+    
+    data class Send(
+        val `request`: org.circle.mls.DeliveryRequest) : DeliveryStep()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Nothing before this trusted time (backoff or Retry-After).
+     */
+    data class Wait(
+        val `notBefore`: kotlin.ULong) : DeliveryStep()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Nothing to send automatically; the reason is for the UI.
+     */
+    data class Idle(
+        val `reason`: kotlin.String) : DeliveryStep()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDeliveryStep : FfiConverterRustBuffer<DeliveryStep>{
+    override fun read(buf: ByteBuffer): DeliveryStep {
+        return when(buf.getInt()) {
+            1 -> DeliveryStep.Send(
+                FfiConverterTypeDeliveryRequest.read(buf),
+                )
+            2 -> DeliveryStep.Wait(
+                FfiConverterULong.read(buf),
+                )
+            3 -> DeliveryStep.Idle(
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: DeliveryStep): ULong = when(value) {
+        is DeliveryStep.Send -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeDeliveryRequest.allocationSize(value.`request`)
+            )
+        }
+        is DeliveryStep.Wait -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterULong.allocationSize(value.`notBefore`)
+            )
+        }
+        is DeliveryStep.Idle -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
+        }
+    }
+
+    override fun write(value: DeliveryStep, buf: ByteBuffer) {
+        when(value) {
+            is DeliveryStep.Send -> {
+                buf.putInt(1)
+                FfiConverterTypeDeliveryRequest.write(value.`request`, buf)
+                Unit
+            }
+            is DeliveryStep.Wait -> {
+                buf.putInt(2)
+                FfiConverterULong.write(value.`notBefore`, buf)
+                Unit
+            }
+            is DeliveryStep.Idle -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
 
 enum class EventKind {
     
@@ -5358,347 +5699,6 @@ public object FfiConverterTypePhase: FfiConverterRustBuffer<Phase> {
 
     override fun write(value: Phase, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
-    }
-}
-
-
-
-
-
-/**
- * Validated provider observation (CP-FP-001 §5.5).
- */
-
-enum class ProviderObservation {
-    
-    UNKNOWN,
-    PENDING,
-    /**
-     * `409 formation_already_active` to an abort: not a full active status.
-     */
-    ACTIVE_REPORTED,
-    ACTIVE,
-    ABORTED,
-    EXPIRED,
-    /**
-     * A first provision answered `410 formation_expired`: remote history unknown.
-     */
-    EXPIRED_HISTORY_UNKNOWN,
-    /**
-     * Closed after activation.
-     */
-    CLOSED;
-
-    
-
-
-    companion object
-}
-
-
-/**
- * @suppress
- */
-public object FfiConverterTypeProviderObservation: FfiConverterRustBuffer<ProviderObservation> {
-    override fun read(buf: ByteBuffer) = try {
-        ProviderObservation.values()[buf.getInt() - 1]
-    } catch (e: IndexOutOfBoundsException) {
-        throw RuntimeException("invalid enum value, something is very wrong!!", e)
-    }
-
-    override fun allocationSize(value: ProviderObservation) = 4UL
-
-    override fun write(value: ProviderObservation, buf: ByteBuffer) {
-        buf.putInt(value.ordinal + 1)
-    }
-}
-
-
-
-
-
-
-enum class ProviderOperation {
-    
-    /**
-     * `PUT /v1/formations/{formationID}` (creator).
-     */
-    PROVISION,
-    /**
-     * `POST /v1/formations/{formationID}/activation`.
-     */
-    ACTIVATE,
-    /**
-     * `POST /v1/formations/{formationID}/formation-abort`.
-     */
-    ABORT;
-
-    
-
-
-    companion object
-}
-
-
-/**
- * @suppress
- */
-public object FfiConverterTypeProviderOperation: FfiConverterRustBuffer<ProviderOperation> {
-    override fun read(buf: ByteBuffer) = try {
-        ProviderOperation.values()[buf.getInt() - 1]
-    } catch (e: IndexOutOfBoundsException) {
-        throw RuntimeException("invalid enum value, something is very wrong!!", e)
-    }
-
-    override fun allocationSize(value: ProviderOperation) = 4UL
-
-    override fun write(value: ProviderOperation, buf: ByteBuffer) {
-        buf.putInt(value.ordinal + 1)
-    }
-}
-
-
-
-
-
-/**
- * The correlated result of one dispatched request.
- */
-sealed class ProviderOutcome {
-    
-    /**
-     * A contract-validated CircleStatus success.
-     */
-    data class Status(
-        val `httpStatus`: kotlin.UShort, 
-        val `status`: org.circle.mls.ProviderCircleStatus) : ProviderOutcome()
-        
-    {
-        
-
-        companion object
-    }
-    
-    /**
-     * A contract-validated CirclePost Problem.
-     */
-    data class Problem(
-        val `httpStatus`: kotlin.UShort, 
-        val `code`: kotlin.String, 
-        val `retryAfter`: kotlin.ULong?) : ProviderOutcome()
-        
-    {
-        
-
-        companion object
-    }
-    
-    /**
-     * Timeout, transport failure, untrusted or inconsistent response: the
-     * provider outcome is unknown.
-     */
-    data class Unknown(
-        val `reason`: kotlin.String) : ProviderOutcome()
-        
-    {
-        
-
-        companion object
-    }
-    
-
-    
-
-    
-    
-
-
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeProviderOutcome : FfiConverterRustBuffer<ProviderOutcome>{
-    override fun read(buf: ByteBuffer): ProviderOutcome {
-        return when(buf.getInt()) {
-            1 -> ProviderOutcome.Status(
-                FfiConverterUShort.read(buf),
-                FfiConverterTypeProviderCircleStatus.read(buf),
-                )
-            2 -> ProviderOutcome.Problem(
-                FfiConverterUShort.read(buf),
-                FfiConverterString.read(buf),
-                FfiConverterOptionalULong.read(buf),
-                )
-            3 -> ProviderOutcome.Unknown(
-                FfiConverterString.read(buf),
-                )
-            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
-        }
-    }
-
-    override fun allocationSize(value: ProviderOutcome): ULong = when(value) {
-        is ProviderOutcome.Status -> {
-            // Add the size for the Int that specifies the variant plus the size needed for all fields
-            (
-                4UL
-                + FfiConverterUShort.allocationSize(value.`httpStatus`)
-                + FfiConverterTypeProviderCircleStatus.allocationSize(value.`status`)
-            )
-        }
-        is ProviderOutcome.Problem -> {
-            // Add the size for the Int that specifies the variant plus the size needed for all fields
-            (
-                4UL
-                + FfiConverterUShort.allocationSize(value.`httpStatus`)
-                + FfiConverterString.allocationSize(value.`code`)
-                + FfiConverterOptionalULong.allocationSize(value.`retryAfter`)
-            )
-        }
-        is ProviderOutcome.Unknown -> {
-            // Add the size for the Int that specifies the variant plus the size needed for all fields
-            (
-                4UL
-                + FfiConverterString.allocationSize(value.`reason`)
-            )
-        }
-    }
-
-    override fun write(value: ProviderOutcome, buf: ByteBuffer) {
-        when(value) {
-            is ProviderOutcome.Status -> {
-                buf.putInt(1)
-                FfiConverterUShort.write(value.`httpStatus`, buf)
-                FfiConverterTypeProviderCircleStatus.write(value.`status`, buf)
-                Unit
-            }
-            is ProviderOutcome.Problem -> {
-                buf.putInt(2)
-                FfiConverterUShort.write(value.`httpStatus`, buf)
-                FfiConverterString.write(value.`code`, buf)
-                FfiConverterOptionalULong.write(value.`retryAfter`, buf)
-                Unit
-            }
-            is ProviderOutcome.Unknown -> {
-                buf.putInt(3)
-                FfiConverterString.write(value.`reason`, buf)
-                Unit
-            }
-        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
-    }
-}
-
-
-
-
-
-sealed class ProviderStep {
-    
-    data class Send(
-        val `request`: org.circle.mls.ProviderRequest) : ProviderStep()
-        
-    {
-        
-
-        companion object
-    }
-    
-    /**
-     * Nothing before this trusted time (backoff or Retry-After).
-     */
-    data class Wait(
-        val `notBefore`: kotlin.ULong) : ProviderStep()
-        
-    {
-        
-
-        companion object
-    }
-    
-    /**
-     * Nothing to send automatically; the reason is for the UI.
-     */
-    data class Idle(
-        val `reason`: kotlin.String) : ProviderStep()
-        
-    {
-        
-
-        companion object
-    }
-    
-
-    
-
-    
-    
-
-
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeProviderStep : FfiConverterRustBuffer<ProviderStep>{
-    override fun read(buf: ByteBuffer): ProviderStep {
-        return when(buf.getInt()) {
-            1 -> ProviderStep.Send(
-                FfiConverterTypeProviderRequest.read(buf),
-                )
-            2 -> ProviderStep.Wait(
-                FfiConverterULong.read(buf),
-                )
-            3 -> ProviderStep.Idle(
-                FfiConverterString.read(buf),
-                )
-            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
-        }
-    }
-
-    override fun allocationSize(value: ProviderStep): ULong = when(value) {
-        is ProviderStep.Send -> {
-            // Add the size for the Int that specifies the variant plus the size needed for all fields
-            (
-                4UL
-                + FfiConverterTypeProviderRequest.allocationSize(value.`request`)
-            )
-        }
-        is ProviderStep.Wait -> {
-            // Add the size for the Int that specifies the variant plus the size needed for all fields
-            (
-                4UL
-                + FfiConverterULong.allocationSize(value.`notBefore`)
-            )
-        }
-        is ProviderStep.Idle -> {
-            // Add the size for the Int that specifies the variant plus the size needed for all fields
-            (
-                4UL
-                + FfiConverterString.allocationSize(value.`reason`)
-            )
-        }
-    }
-
-    override fun write(value: ProviderStep, buf: ByteBuffer) {
-        when(value) {
-            is ProviderStep.Send -> {
-                buf.putInt(1)
-                FfiConverterTypeProviderRequest.write(value.`request`, buf)
-                Unit
-            }
-            is ProviderStep.Wait -> {
-                buf.putInt(2)
-                FfiConverterULong.write(value.`notBefore`, buf)
-                Unit
-            }
-            is ProviderStep.Idle -> {
-                buf.putInt(3)
-                FfiConverterString.write(value.`reason`, buf)
-                Unit
-            }
-        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
     }
 }
 
@@ -6104,6 +6104,38 @@ public object FfiConverterOptionalByteArray: FfiConverterRustBuffer<kotlin.ByteA
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeDeliveryProgress: FfiConverterRustBuffer<DeliveryProgress?> {
+    override fun read(buf: ByteBuffer): DeliveryProgress? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeDeliveryProgress.read(buf)
+    }
+
+    override fun allocationSize(value: DeliveryProgress?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeDeliveryProgress.allocationSize(value)
+        }
+    }
+
+    override fun write(value: DeliveryProgress?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeDeliveryProgress.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypePreparedRecord: FfiConverterRustBuffer<PreparedRecord?> {
     override fun read(buf: ByteBuffer): PreparedRecord? {
         if (buf.get().toInt() == 0) {
@@ -6126,38 +6158,6 @@ public object FfiConverterOptionalTypePreparedRecord: FfiConverterRustBuffer<Pre
         } else {
             buf.put(1)
             FfiConverterTypePreparedRecord.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeProviderProgress: FfiConverterRustBuffer<ProviderProgress?> {
-    override fun read(buf: ByteBuffer): ProviderProgress? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeProviderProgress.read(buf)
-    }
-
-    override fun allocationSize(value: ProviderProgress?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeProviderProgress.allocationSize(value)
-        }
-    }
-
-    override fun write(value: ProviderProgress?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeProviderProgress.write(value, buf)
         }
     }
 }

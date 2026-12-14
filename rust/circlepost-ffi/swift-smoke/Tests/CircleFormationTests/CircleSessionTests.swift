@@ -10,7 +10,7 @@ import CircleSDK
 import Foundation
 import XCTest
 
-extension FormationProviderDriverTests {
+extension FormationDeliveryDriverTests {
     func activated() async throws -> (CircleSession, CircleSession, Device, Device, FakeProvider) {
         let h = UInt64(Date().timeIntervalSince1970) - 7200
         let (a, b) = try formed(at: h)

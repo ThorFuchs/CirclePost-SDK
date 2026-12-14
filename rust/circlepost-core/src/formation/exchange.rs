@@ -5,7 +5,7 @@
 //! the sans-I/O CirclePost client: it turns a due step into a fully signed
 //! [`PreparedCall`] and the completed call into an [`Outcome`]. It replaces
 //! the request building and the outcome mapping of the Swift
-//! `FormationProviderDriver` and its Kotlin counterpart, which keep only the
+//! `FormationDeliveryDriver` and its Kotlin counterpart, which keep only the
 //! transport and the admission wallet (CP-CA-001) until S16/S17.
 //!
 //! No CircleID is pinned in the call: the delivery machine compares every

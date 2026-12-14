@@ -16,11 +16,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import org.circle.mls.CircleMls
 import org.circle.mls.FormationStatus
-import org.circle.mls.ProviderCircleStatus
-import org.circle.mls.ProviderOperation
-import org.circle.mls.ProviderOutcome
-import org.circle.mls.ProviderRequest
-import org.circle.mls.ProviderStep
+import org.circle.mls.DeliveryCircleStatus
+import org.circle.mls.DeliveryOperation
+import org.circle.mls.DeliveryOutcome
+import org.circle.mls.DeliveryRequest
+import org.circle.mls.DeliveryStep
 import org.circle.sdk.Base64Url
 import org.circle.sdk.CirclePostClient
 import org.circle.sdk.CirclePostException
@@ -64,10 +64,10 @@ public sealed class FormationProviderException(message: String) : Exception(mess
  * Drives one formation's provider interaction (CP-FP-001 §6.1–6.3).
  *
  * The core persists each request's exposure flag and attempt count before it
- * returns the request, so a crash between `formationProviderStep` and the
+ * returns the request, so a crash between `formationDeliveryStep` and the
  * network never loses an exposure. A request whose outcome is not known
  * (transport failure, untrusted or inconsistent response) is reported as
- * [ProviderOutcome.Unknown]; the core then counts it as exposed and possibly
+ * [DeliveryOutcome.Unknown]; the core then counts it as exposed and possibly
  * applied.
  *
  * @param maxWait longest single wait the run performs before returning [FormationProviderRun.Deferred].
@@ -90,9 +90,9 @@ public class FormationProviderDriver(
     public suspend fun run(formationId: String): FormationProviderRun {
         while (true) {
             coroutineContext.ensureActive()
-            when (val step = engine.formationProviderStep(formationId, clock())) {
-                is ProviderStep.Idle -> return FormationProviderRun.Idle(step.reason, engine.formationStatus(formationId))
-                is ProviderStep.Wait -> {
+            when (val step = engine.formationDeliveryStep(formationId, clock())) {
+                is DeliveryStep.Idle -> return FormationProviderRun.Idle(step.reason, engine.formationStatus(formationId))
+                is DeliveryStep.Wait -> {
                     val now = clock()
                     if (step.notBefore > now) {
                         if (step.notBefore - now > maxWait) {
@@ -101,9 +101,9 @@ public class FormationProviderDriver(
                         sleep(step.notBefore - now)
                     }
                 }
-                is ProviderStep.Send -> {
+                is DeliveryStep.Send -> {
                     val outcome = send(step.request)
-                    engine.formationProviderOutcome(formationId, step.request.dispatch, outcome, clock())
+                    engine.formationDeliveryOutcome(formationId, step.request.dispatch, outcome, clock())
                 }
             }
         }
@@ -122,7 +122,7 @@ public class FormationProviderDriver(
      * Throws, without sending, when the request cannot be signed as asked;
      * the core then still counts it as possibly exposed (conservative).
      */
-    internal suspend fun send(request: ProviderRequest): ProviderOutcome {
+    internal suspend fun send(request: DeliveryRequest): DeliveryOutcome {
         val formationId = try {
             FormationId.parse(request.formationId)
         } catch (_: Exception) {
@@ -134,8 +134,8 @@ public class FormationProviderDriver(
         val wallet = admission
         val binding: AdmissionBinding? = when {
             wallet == null -> null
-            request.operation == ProviderOperation.PROVISION -> AdmissionBinding.Provision(request.formationId)
-            request.operation == ProviderOperation.ACTIVATE && wallet.requiredForActivation ->
+            request.operation == DeliveryOperation.PROVISION -> AdmissionBinding.Provision(request.formationId)
+            request.operation == DeliveryOperation.ACTIVATE && wallet.requiredForActivation ->
                 AdmissionBinding.Activation(request.formationId, request.memberId)
             else -> null
         }
@@ -147,9 +147,9 @@ public class FormationProviderDriver(
         while (true) {
             val outcome = exchange(request, formationId, token)
             if (binding == null || wallet == null) return outcome
-            if (outcome is ProviderOutcome.Status && outcome.httpStatus.toInt() in 200..299) {
+            if (outcome is DeliveryOutcome.Status && outcome.httpStatus.toInt() in 200..299) {
                 if (token != null) wallet.release(binding)
-            } else if (outcome is ProviderOutcome.Problem && outcome.httpStatus.toInt() == 403 &&
+            } else if (outcome is DeliveryOutcome.Problem && outcome.httpStatus.toInt() == 403 &&
                 outcome.code == "circlepost.admission_required" && token != null
             ) {
                 // CA-8: a definite refusal, so nothing was reserved: discard
@@ -168,26 +168,26 @@ public class FormationProviderDriver(
         }
     }
 
-    private suspend fun exchange(request: ProviderRequest, formationId: FormationId, token: String?): ProviderOutcome {
+    private suspend fun exchange(request: DeliveryRequest, formationId: FormationId, token: String?): DeliveryOutcome {
         val body = Octets(request.body)
         return try {
             val result: CircleStatusResult = when (request.operation) {
-                ProviderOperation.PROVISION -> client.provisionCircle(formationId, body, credential, token)
-                ProviderOperation.ACTIVATE -> client.confirmActivation(formationId, body, credential, token)
-                ProviderOperation.ABORT -> client.abortFormation(formationId, body, credential)
+                DeliveryOperation.PROVISION -> client.provisionCircle(formationId, body, credential, token)
+                DeliveryOperation.ACTIVATE -> client.confirmActivation(formationId, body, credential, token)
+                DeliveryOperation.ABORT -> client.abortFormation(formationId, body, credential)
             }
-            ProviderOutcome.Status(result.httpStatus.toUShort(), status(result.status))
+            DeliveryOutcome.Status(result.httpStatus.toUShort(), status(result.status))
         } catch (e: CirclePostException.ProblemResponse) {
-            ProviderOutcome.Problem(e.problem.status.toUShort(), e.problem.code, e.retryAfterSeconds)
+            DeliveryOutcome.Problem(e.problem.status.toUShort(), e.problem.code, e.retryAfterSeconds)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            ProviderOutcome.Unknown(e.toString())
+            DeliveryOutcome.Unknown(e.toString())
         }
     }
 
     internal companion object {
-        fun status(s: WireCircleStatus): ProviderCircleStatus = ProviderCircleStatus(
+        fun status(s: WireCircleStatus): DeliveryCircleStatus = DeliveryCircleStatus(
             circleId = s.circleId.text,
             formationId = s.formationId.text,
             rosterCommitment = Base64Url.encode(s.rosterCommitment),

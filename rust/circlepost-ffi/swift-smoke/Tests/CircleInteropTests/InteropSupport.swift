@@ -65,19 +65,19 @@ struct Harness: Sendable {
         return CircleSession(engine: m.engine, client: try client, credential: m.credential, circleID: circle, clock: { clock.now })
     }
 
-    func driver(_ m: Member, maxWait: UInt64, admission: AdmissionWallet? = nil) throws -> FormationProviderDriver {
+    func driver(_ m: Member, maxWait: UInt64, admission: AdmissionWallet? = nil) throws -> FormationDeliveryDriver {
         let clock = clock
-        return FormationProviderDriver(
+        return FormationDeliveryDriver(
             engine: m.engine, client: try client, credential: m.credential, maxWait: maxWait, admission: admission,
             clock: { clock.now })
     }
 
     /// A driver whose waits advance the harness test clock instead of
     /// sleeping (needs the control listener).
-    func fastDriver(_ m: Member, maxWait: UInt64) throws -> FormationProviderDriver {
+    func fastDriver(_ m: Member, maxWait: UInt64) throws -> FormationDeliveryDriver {
         let clock = clock
         let harness = self
-        return FormationProviderDriver(
+        return FormationDeliveryDriver(
             engine: m.engine, client: try client, credential: m.credential, maxWait: maxWait,
             clock: { clock.now }, sleep: { seconds in try await harness.advanceClock(by: seconds) })
     }

@@ -4,7 +4,7 @@
 // - a formation's authorization key is stored under its FormationID right
 //   after the core created or joined the attempt, before any provider
 //   request (the Provider assigns the CircleID only in its answer);
-// - activation runs the core's provider requests (FormationProviderDriver);
+// - activation runs the core's provider requests (FormationDeliveryDriver);
 //   the core pins the Provider-assigned CircleID from the first validated
 //   status and the record takes it over from the core's status;
 // - only a locally `activated` (hence pinned) formation becomes a chat;
@@ -147,7 +147,7 @@ public actor ChatDevice {
         if current.stage == .activated { return .activated }
         if let stopped = current.stopped { return .stopped(stopped) }
         guard current.stage == .readinessComplete else { return .waiting(reason: "readiness", notBefore: nil) }
-        let driver = FormationProviderDriver(engine: engine, client: try makeClient(record.deliveryOrigin),
+        let driver = FormationDeliveryDriver(engine: engine, client: try makeClient(record.deliveryOrigin),
                                              credential: try credential(record), maxWait: maxWait, clock: clock)
         let run = try await driver.run(formationID: formationID)
         let after = try await status(formationID)

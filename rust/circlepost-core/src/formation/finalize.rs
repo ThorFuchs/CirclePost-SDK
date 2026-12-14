@@ -68,7 +68,7 @@ pub struct Finalization {
     pub activated: bool,
     /// Provider custody: exposure flags, observation and scheduler (§5.5).
     #[serde(default)]
-    pub provider: super::delivery::ProviderState,
+    pub provider: super::delivery::DeliveryState,
 }
 
 impl Finalization {

@@ -2,9 +2,9 @@ package org.circle.core
 
 import kotlinx.coroutines.runBlocking
 import org.circle.mls.CircleMls
-import org.circle.mls.ProviderOperation
-import org.circle.mls.ProviderOutcome
-import org.circle.mls.ProviderRequest
+import org.circle.mls.DeliveryOperation
+import org.circle.mls.DeliveryOutcome
+import org.circle.mls.DeliveryRequest
 import org.circle.sdk.AuthorizationKey
 import org.circle.sdk.CirclePostClient
 import org.circle.sdk.CirclePostTransport
@@ -37,8 +37,8 @@ class FormationProviderDriverTest {
         return FormationProviderDriver(CircleMls.openInMemory(), client, credential)
     }
 
-    private fun request(operation: ProviderOperation, member: String = credential.memberId.text, key: String = credential.key.keyId.text) =
-        ProviderRequest(7uL, operation, formation.text, member, key, "{}".toByteArray())
+    private fun request(operation: DeliveryOperation, member: String = credential.memberId.text, key: String = credential.key.keyId.text) =
+        DeliveryRequest(7uL, operation, formation.text, member, key, "{}".toByteArray())
 
     private val statusBody = """{"circleID":"${circle.text}","state":"pending","rosterCommitment":"${"A".repeat(43)}",""" +
         """"rosterSize":2,"confirmationsReceived":0,"formationID":"${formation.text}","expiresAt":1796126400,"formationOutcome":"pending"}"""
@@ -48,7 +48,7 @@ class FormationProviderDriverTest {
 
     @Test
     fun mapsStatusProblemAndUnknownOutcomes() = runBlocking {
-        val created = driver { json(201, statusBody) }.send(request(ProviderOperation.PROVISION)) as ProviderOutcome.Status
+        val created = driver { json(201, statusBody) }.send(request(DeliveryOperation.PROVISION)) as DeliveryOutcome.Status
         assertEquals(201.toUShort(), created.httpStatus)
         assertEquals(FormationProviderDriver.status(CircleStatus.fromJson(StrictJson.parse(statusBody))), created.status)
         assertEquals("pending", created.status.state)
@@ -59,27 +59,27 @@ class FormationProviderDriverTest {
 
         val problem = driver {
             json(409, """{"type":"about:blank","title":"t","status":409,"code":"circlepost.circle_conflict"}""", "application/problem+json")
-        }.send(request(ProviderOperation.PROVISION)) as ProviderOutcome.Problem
+        }.send(request(DeliveryOperation.PROVISION)) as DeliveryOutcome.Problem
         assertEquals("circlepost.circle_conflict", problem.code)
 
-        val unknown = driver { throw TransportException.Network("reset") }.send(request(ProviderOperation.ACTIVATE))
-        assertTrue(unknown is ProviderOutcome.Unknown)
+        val unknown = driver { throw TransportException.Network("reset") }.send(request(DeliveryOperation.ACTIVATE))
+        assertTrue(unknown is DeliveryOutcome.Unknown)
         assertTrue(sent.last().targetUri.endsWith("/v1/formations/${formation.text}/activation"))
 
         // A status for another formation is not the answer to this request.
         val foreign = driver { json(201, statusBody.replace(formation.text, "EBESExQVFhcYGRobHB0eHw")) }
-            .send(request(ProviderOperation.PROVISION))
-        assertTrue(foreign is ProviderOutcome.Unknown)
+            .send(request(DeliveryOperation.PROVISION))
+        assertTrue(foreign is DeliveryOutcome.Unknown)
     }
 
     @Test
     fun refusesForeignCredentialsWithoutSending() = runBlocking {
         val d = driver { error("must not send") }
         assertThrows<FormationProviderException.CredentialMismatch> {
-            runBlocking { d.send(request(ProviderOperation.ABORT, key = AuthorizationKey.generate().keyId.text)) }
+            runBlocking { d.send(request(DeliveryOperation.ABORT, key = AuthorizationKey.generate().keyId.text)) }
         }
         assertThrows<FormationProviderException.InvalidFormationId> {
-            runBlocking { d.send(request(ProviderOperation.ABORT).copy(formationId = "x")) }
+            runBlocking { d.send(request(DeliveryOperation.ABORT).copy(formationId = "x")) }
         }
         assertTrue(sent.isEmpty())
     }

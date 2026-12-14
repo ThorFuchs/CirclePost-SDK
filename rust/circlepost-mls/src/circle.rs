@@ -665,7 +665,7 @@ impl CircleMls {
     /// blocked and stays pinned to the first value. A CircleID already pinned
     /// by another local membership is refused and changes nothing.
     ///
-    /// Callers of [`Self::formation_provider_outcome`] never need this: the
+    /// Callers of [`Self::formation_delivery_outcome`] never need this: the
     /// formation state machine pins the CircleID itself.
     pub fn pin_circle_id(&self, formation_id: &str, circle_id: &str) -> Result<()> {
         identifier(circle_id)?;
