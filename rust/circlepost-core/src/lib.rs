@@ -22,6 +22,7 @@ pub mod model;
 pub mod operation;
 pub mod response;
 pub mod rng;
+pub mod session;
 pub mod signing;
 
 pub use client::{CirclePostClient, Credential, PreparedCall, Reply};

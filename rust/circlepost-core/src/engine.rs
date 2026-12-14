@@ -69,3 +69,57 @@ pub trait MlsEngine {
     fn join_group(&mut self, roster: Vec<RosterEntry>, welcome: Vec<u8>) -> Result<FormationResult>;
     fn exporter(&mut self, context: &[u8]) -> Result<Vec<u8>>;
 }
+
+/// The single unresolved prepared outbound record of a Circle. Its bytes,
+/// MessageID and atHead are immutable: retransmission sends exactly these.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PreparedRecord {
+    pub message_id: String,
+    pub at_head: u64,
+    pub bytes: Vec<u8>,
+    /// User cancelled: never transmit again; kept for Pull reconciliation.
+    pub cancelled: bool,
+}
+
+/// One retained CirclePost log entry, already validated by the client.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LogEntry {
+    pub sequence: u64,
+    pub sender_member_id: String,
+    pub message_id: String,
+    pub payload: Vec<u8>,
+}
+
+/// What the session machine needs to know about one Circle's engine state.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EngineStatus {
+    /// The Circle is closed (CP-CL-001).
+    pub closed: bool,
+    /// Highest integrated sequence.
+    pub cursor: u64,
+    pub final_head: Option<u64>,
+    /// A sticky block (CP-MLS-001 §5), a retention gap included.
+    pub blocked: Option<String>,
+    pub pending: Option<PreparedRecord>,
+    /// A durable leave intent exists: no new record may be prepared.
+    pub leaving: bool,
+}
+
+/// MLS engine operations on one active Circle, used by
+/// [`crate::session::Session`]. Each call is one durable step of the engine.
+pub trait SessionEngine {
+    fn status(&mut self) -> Result<EngineStatus>;
+    /// Integrates the next log entry. `Some(reason)` when processing is
+    /// blocked and nothing was integrated.
+    fn receive(&mut self, entry: LogEntry) -> Result<Option<String>>;
+    /// Records a retention gap: the engine blocks at its durable cursor.
+    fn mark_gap(&mut self, retention_floor: u64) -> Result<()>;
+    /// Closes the engine at `final_head` (idempotent for the same value).
+    fn mark_closed(&mut self, final_head: u64) -> Result<()>;
+    fn prepare_application(&mut self, at_head: u64, message_id: &str, plaintext: &[u8], intent_ref: Option<&str>) -> Result<PreparedRecord>;
+    fn prepare_self_update(&mut self, at_head: u64, message_id: &str) -> Result<PreparedRecord>;
+    fn pending_record(&mut self) -> Result<Option<PreparedRecord>>;
+    fn record_receipt(&mut self, message_id: &str, sequence: u64, payload_sha256: &[u8; 32]) -> Result<()>;
+    /// Makes the leave intent durable.
+    fn begin_leave(&mut self) -> Result<()>;
+}
