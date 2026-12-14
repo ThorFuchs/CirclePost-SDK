@@ -25,6 +25,14 @@ hpke-rs = { version = "=0.7.0", features = ["rustcrypto"] }
 # CP-PC-001 derivations (HKDF-SHA-256, HMAC-SHA-256); same versions as in the lock file.
 hkdf = "0.12"
 hmac = "0.12"
+# CP-PC-001 PC-6: CPace-Ristretto255-SHA512 (draft-irtf-cfrg-cpace-21), admitted
+# in SDK-D19 against the draft's Appendix B.3 vectors (tests/cpace_vectors.rs).
+# Exact pins: a new version needs the vectors again. pakery-crypto brings its
+# own curve25519-dalek 5 and sha2 0.11 stack beside the OpenMLS one.
+pakery-cpace = { version = "=0.6.2", default-features = false, features = ["std"] }
+pakery-core = { version = "=0.6.2", default-features = false, features = ["std"] }
+pakery-crypto = { version = "=0.6.2", default-features = false, features = ["std", "ristretto255", "cpace"] }
+rand_core = "0.10"
 
 [dev-dependencies]
 serde_json = "1"
