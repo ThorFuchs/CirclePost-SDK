@@ -1,9 +1,7 @@
 // The chat of one active Circle: Pull and archive, send with the own echo as
 // the only proof of storage, Leave. Every operation runs alone (one at a
 // time per Circle), so a Pull never interleaves with a send's prepare.
-import CircleCore
-import CircleMLS
-import CircleSDK
+import CirclePost
 import Foundation
 
 /// What the last refresh found.

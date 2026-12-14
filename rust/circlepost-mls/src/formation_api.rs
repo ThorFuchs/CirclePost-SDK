@@ -53,7 +53,7 @@ impl Engine for TxEngine<'_> {
 
 /// The member's CirclePost HTTP authorization key, bound in its acceptance.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
-pub struct AuthorizationKey {
+pub struct AuthorizationPublicKey {
     /// Canonical base64url KeyID (16 octets).
     pub key_id: String,
     /// Raw Ed25519 public key (32 octets).
@@ -309,7 +309,7 @@ pub struct InvitationScan {
     pub status: FormationStatus,
 }
 
-pub(crate) fn auth_value(key: &AuthorizationKey) -> Value {
+pub(crate) fn auth_value(key: &AuthorizationPublicKey) -> Value {
     json!({"keyID": key.key_id, "algorithm": "ed25519", "publicKey": encode_b64url(&key.public_key)})
 }
 
@@ -496,7 +496,7 @@ impl CircleMls {
         delivery_origin: String,
         own_label: String,
         other_labels: Vec<String>,
-        authorization_key: AuthorizationKey,
+        authorization_key: AuthorizationPublicKey,
         now: u64,
     ) -> Result<FormationStatus> {
         check_origin(&delivery_origin)?;
@@ -552,7 +552,7 @@ impl CircleMls {
     /// back. Generates this device's MemberID and per-attempt keys, including
     /// the MLS signature key; the Circle membership row is created once the
     /// manifest (and its provider origin) is verified.
-    pub fn formation_scan_invitation(&self, qr_text: String, authorization_key: AuthorizationKey, now: u64) -> Result<InvitationScan> {
+    pub fn formation_scan_invitation(&self, qr_text: String, authorization_key: AuthorizationPublicKey, now: u64) -> Result<InvitationScan> {
         self.with_tx(|tx| {
             let (mls_key, engine) = new_mls_identity()?;
             let (state, response_qr) = pairing::scan_invitation(NewInvitee {

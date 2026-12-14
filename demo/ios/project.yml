@@ -8,7 +8,7 @@ options:
     iOS: "18.0"
   createIntermediateGroups: true
 packages:
-  CircleSDK:
+  CirclePost:
     path: ../..
 settings:
   base:
@@ -22,12 +22,11 @@ targets:
     sources:
       - path: CircleChat
     dependencies:
-      # SDK-D21 §3.6: one product CirclePost plus the chat library; the
-      # app's imports (CircleChatKit, CircleCore, CircleSDK, CircleMLS) are
-      # the modules behind them.
-      - package: CircleSDK
+      # SDK-D21 §3.7: one module CirclePost plus the chat library
+      # (module CircleChatKit).
+      - package: CirclePost
         product: CirclePostChat
-      - package: CircleSDK
+      - package: CirclePost
         product: CirclePost
     settings:
       base:

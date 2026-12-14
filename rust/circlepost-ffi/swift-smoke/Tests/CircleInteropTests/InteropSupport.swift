@@ -3,10 +3,7 @@
 // person after another, then routed finalization transfers), harness
 // endpoints from the environment, and a clock that follows the harness's
 // test clock offset.
-import CircleCore
-import CircleFormation
-import CircleMLS
-import CircleSDK
+import CirclePost
 import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
@@ -108,9 +105,9 @@ struct Harness: Sendable {
 
     // MARK: Offline formation
 
-    private func authorizationKey() -> (CircleMLS.AuthorizationKey, CircleSDK.AuthorizationKey) {
-        let signing = CircleSDK.AuthorizationKey.generate()
-        return (CircleMLS.AuthorizationKey(keyId: signing.keyID.text, publicKey: signing.privateKey.publicKey.rawRepresentation), signing)
+    private func authorizationKey() -> (AuthorizationPublicKey, AuthorizationKey) {
+        let signing = AuthorizationKey.generate()
+        return (AuthorizationPublicKey(keyId: signing.keyID.text, publicKey: signing.privateKey.publicKey.rawRepresentation), signing)
     }
 
     /// Pairs and binds `n` members, one person after another, then finalizes

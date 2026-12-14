@@ -14,8 +14,7 @@
 // messages (announce, C1, C2, C3) are opaque bytes as well; the hub tells
 // them from envelopes with `codeMessageInfo` and keeps the code runs, which
 // are not durable: a run lost with the process consumes its code (PC-4).
-import CircleMLS
-import CircleSDK
+import CirclePost
 import Foundation
 
 /// What the core made of one received envelope.
@@ -77,9 +76,9 @@ public actor FormationHub {
     /// Creator: live code offers by codeSessionID.
     private var offers: [String: FormationCodeOffer] = [:]
     /// Invitee: the typed code waiting for its announce.
-    private var typed: (code: String, nameplate: String, key: CircleMLS.AuthorizationKey)?
+    private var typed: (code: String, nameplate: String, key: AuthorizationPublicKey)?
     /// Invitee: running code entries by codeSessionID.
-    private var entries: [String: (entry: FormationCodeEntry, key: CircleMLS.AuthorizationKey)] = [:]
+    private var entries: [String: (entry: FormationCodeEntry, key: AuthorizationPublicKey)] = [:]
     /// Invitee: the latest announce per nameplate, oldest first.
     private var announces: [(nameplate: String, message: Data)] = []
 
@@ -102,7 +101,7 @@ public actor FormationHub {
     /// Starts a formation for the intended roster (own label first). The
     /// caller stores `key` under the returned FormationID before anything else.
     public func create(
-        deliveryOrigin: String, ownLabel: String, otherLabels: [String], key: CircleSDK.AuthorizationKey
+        deliveryOrigin: String, ownLabel: String, otherLabels: [String], key: AuthorizationKey
     ) throws -> FormationStatus {
         try engine.formationCreate(
             deliveryOrigin: deliveryOrigin, ownLabel: ownLabel, otherLabels: otherLabels,
@@ -182,7 +181,7 @@ public actor FormationHub {
     /// otherwise when it arrives (`.code(.started)`). Returns whether C1 went out.
     /// The caller stores `key` under the FormationID of `.code(.joined)`.
     @discardableResult
-    public func enterCode(_ code: String, key: CircleSDK.AuthorizationKey) throws -> Bool {
+    public func enterCode(_ code: String, key: AuthorizationKey) throws -> Bool {
         let nameplate = try codeNameplate(code: code)
         typed = (code, nameplate, Self.public(key))
         guard let announce = announces.last(where: { $0.nameplate == nameplate }) else { return false }
@@ -201,7 +200,7 @@ public actor FormationHub {
 
     /// The invitee scanned Q1; show `responseQr` to the creator's device.
     /// The caller stores `key` under `status.formationId` before anything else.
-    public func scanInvitation(qrText: String, key: CircleSDK.AuthorizationKey) throws -> InvitationScan {
+    public func scanInvitation(qrText: String, key: AuthorizationKey) throws -> InvitationScan {
         try engine.formationScanInvitation(qrText: qrText, authorizationKey: Self.public(key), now: clock())
     }
 
@@ -346,7 +345,7 @@ public actor FormationHub {
         }
     }
 
-    static func `public`(_ key: CircleSDK.AuthorizationKey) -> CircleMLS.AuthorizationKey {
-        CircleMLS.AuthorizationKey(keyId: key.keyID.text, publicKey: key.privateKey.publicKey.rawRepresentation)
+    static func `public`(_ key: AuthorizationKey) -> AuthorizationPublicKey {
+        AuthorizationPublicKey(keyId: key.keyID.text, publicKey: key.privateKey.publicKey.rawRepresentation)
     }
 }

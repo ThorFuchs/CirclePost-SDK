@@ -5,8 +5,7 @@
 // their keys in files, as on Linux.
 import CircleChatKit
 import CircleChatSQLite
-import CircleMLS
-import CircleSDK
+import CirclePost
 import Foundation
 import XCTest
 

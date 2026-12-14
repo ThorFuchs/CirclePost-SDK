@@ -3,9 +3,7 @@
 // sends them through CirclePostClient, and an in-process fake provider answers on the
 // wire (status codes, headers, JSON bodies) the way CP-FP-001 §6 describes.
 // It is not a conformance run against a real provider.
-import CircleFormation
-import CircleMLS
-import CircleSDK
+import CirclePost
 import Crypto
 import Foundation
 import XCTest
@@ -38,12 +36,12 @@ let seeds = [
     "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb",
 ]
 
-func key(_ i: Int) throws -> (CircleMLS.AuthorizationKey, CircleSDK.AuthorizationKey) {
+func key(_ i: Int) throws -> (AuthorizationPublicKey, AuthorizationKey) {
     let keyID = Data(repeating: UInt8(7 + i), count: 16).base64URL
     let privateKey = try Curve25519.Signing.PrivateKey(rawRepresentation: Data(hex: seeds[i]))
     return (
-        CircleMLS.AuthorizationKey(keyId: keyID, publicKey: privateKey.publicKey.rawRepresentation),
-        CircleSDK.AuthorizationKey(keyID: try KeyID(keyID), privateKey: privateKey)
+        AuthorizationPublicKey(keyId: keyID, publicKey: privateKey.publicKey.rawRepresentation),
+        AuthorizationKey(keyID: try KeyID(keyID), privateKey: privateKey)
     )
 }
 
@@ -313,7 +311,7 @@ final class FakeProvider: CirclePostTransport, @unchecked Sendable {
 
     static func problem(_ http: Int, _ code: String, retryAfter: UInt64? = nil) -> HTTPResponse {
         var headers = ["Cache-Control": "no-store", "Content-Type": "application/problem+json"]
-        if http == 401 { headers["WWW-Authenticate"] = ResponseValidator.challenge }
+        if http == 401 { headers["WWW-Authenticate"] = "CirclePost-Signature realm=\"circlepost-v1\"" }
         if let retryAfter { headers["Retry-After"] = String(retryAfter) }
         let object: [String: Any] = ["type": "about:blank", "title": "problem", "status": http, "code": code]
         return HTTPResponse(status: http, headers: headers, body: try! JSONSerialization.data(withJSONObject: object))
@@ -352,7 +350,7 @@ final class FormationDeliveryDriverTests: XCTestCase {
         let joined = try b.formationReceive(envelope: group.outbound[0], now: f + 30)
         XCTAssertEqual(try b.formationReceive(envelope: group.outbound[1], now: f + 31).status.stage, .readinessComplete)
         XCTAssertEqual(try a.formationReceive(envelope: XCTUnwrap(joined.outbound.first), now: f + 40).status.stage, .readinessComplete)
-        func device(_ engine: CircleMls, _ fid: String, _ signing: CircleSDK.AuthorizationKey) throws -> Device {
+        func device(_ engine: CircleMls, _ fid: String, _ signing: AuthorizationKey) throws -> Device {
             let member = try engine.formationStatus(formationId: fid).memberId
             return Device(engine: engine, formationID: fid,
                           credential: MemberCredential(memberID: try MemberID(member), key: signing))

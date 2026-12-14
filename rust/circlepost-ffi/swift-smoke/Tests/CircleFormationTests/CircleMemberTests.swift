@@ -3,10 +3,7 @@
 // once confirmed, `recover()` finishes a rotation interrupted after Phase 1
 // or after confirmation, an expired rotation drops its key, and erasing the
 // Circle deletes its keys. Also the engine's storage directory.
-import CircleCore
-import CircleFormation
-import CircleMLS
-import CircleSDK
+import CirclePost
 import Foundation
 import XCTest
 
@@ -21,11 +18,11 @@ extension FormationDeliveryDriverTests {
     }
 
     func testAuthorizationKeysSurviveTheirStorageForm() throws {
-        let key = CircleSDK.AuthorizationKey.generate()
-        let copy = try CircleSDK.AuthorizationKey(storageRepresentation: key.storageRepresentation)
+        let key = AuthorizationKey.generate()
+        let copy = try AuthorizationKey(storageRepresentation: key.storageRepresentation)
         XCTAssertEqual(copy.keyID, key.keyID)
         XCTAssertEqual(copy.publicKeyBase64URL, key.publicKeyBase64URL)
-        XCTAssertThrowsError(try CircleSDK.AuthorizationKey(storageRepresentation: key.storageRepresentation.dropLast()))
+        XCTAssertThrowsError(try AuthorizationKey(storageRepresentation: key.storageRepresentation.dropLast()))
 
         let store = InMemoryAuthorizationKeyStore()
         let circle = try FormationID("AAECAwQFBgcICQoLDA0ODw")
@@ -66,7 +63,7 @@ extension FormationDeliveryDriverTests {
         let keys = InMemoryAuthorizationKeyStore()
         let a = try member(sa, da, keys)
         // The app stored the new key and registered it, then was killed.
-        let next = CircleSDK.AuthorizationKey.generate()
+        let next = AuthorizationKey.generate()
         try keys.save(next, formationID: a.formationID, slot: .pending)
         let body = Data(#"{"algorithm":"ed25519","publicKey":"\#(next.publicKeyBase64URL)"}"#.utf8)
         _ = try await sa.client.registerKeyRotation(sa.circleID, newKeyID: next.keyID, body: body, as: sa.credential)
@@ -89,7 +86,7 @@ extension FormationDeliveryDriverTests {
         let keys = InMemoryAuthorizationKeyStore()
         let a = try member(sa, da, keys)
         // Confirmed at the provider, killed before the active slot changed.
-        let next = CircleSDK.AuthorizationKey.generate()
+        let next = AuthorizationKey.generate()
         _ = try await sa.rotateAuthorizationKey(to: next) { try keys.save($0, formationID: a.formationID, slot: .pending) }
         XCTAssertEqual(try keys.load(formationID: a.formationID, slot: .active)?.keyID, sa.credential.key.keyID)
 
@@ -106,7 +103,7 @@ extension FormationDeliveryDriverTests {
         let (sa, _, da, _, provider) = try await activated()
         let keys = InMemoryAuthorizationKeyStore()
         let a = try member(sa, da, keys)
-        let spent = CircleSDK.AuthorizationKey.generate()
+        let spent = AuthorizationKey.generate()
         try keys.save(spent, formationID: a.formationID, slot: .pending)
         provider.script = [
             FakeProvider.problem(409, "circlepost.authorization_key_rotation_conflict"),
@@ -160,7 +157,7 @@ extension FormationDeliveryDriverTests {
     func testTheKeychainStoreKeepsKeysPerMembershipAndSlot() throws {
         let store = KeychainAuthorizationKeyStore(service: "org.circle.sdk.tests.\(UUID().uuidString)")
         let circle = try FormationID("AAECAwQFBgcICQoLDA0ODw")
-        let key = CircleSDK.AuthorizationKey.generate()
+        let key = AuthorizationKey.generate()
         do {
             try store.save(key, formationID: circle, slot: .active)
         } catch AuthorizationKeyStoreError.keychain(-34018) {
@@ -169,7 +166,7 @@ extension FormationDeliveryDriverTests {
         defer { for slot in AuthorizationKeySlot.allCases { try? store.delete(formationID: circle, slot: slot) } }
         XCTAssertEqual(try store.load(formationID: circle, slot: .active)?.keyID, key.keyID)
         XCTAssertNil(try store.load(formationID: circle, slot: .pending))
-        let next = CircleSDK.AuthorizationKey.generate()
+        let next = AuthorizationKey.generate()
         try store.save(next, formationID: circle, slot: .active) // update in place
         XCTAssertEqual(try store.load(formationID: circle, slot: .active)?.keyID, next.keyID)
         try store.delete(formationID: circle, slot: .active)

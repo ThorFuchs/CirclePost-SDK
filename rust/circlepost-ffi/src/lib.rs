@@ -20,7 +20,9 @@ use circlepost_core::formation::code::{Code, Message};
 
 uniffi::setup_scaffolding!();
 
+mod client;
 mod session;
+pub use client::*;
 pub use session::*;
 
 /// The four CP-PC-001 carrier messages.

@@ -23,7 +23,7 @@ kotlin/gradlew --project-dir kotlin test
 ```
 
 - The `circle-mls` and `circle-core` tests load `libcirclepost_ffi` from `rust/target/debug`. Set `CIRCLE_MLS_LIB_DIR` to load it from another directory.
-- The `circle-sdk` tests read the specification fixtures from `Tests/CircleSDKTests/Fixtures`, the same files as the Swift tests.
+- The `circle-sdk` tests read the specification fixtures from `Tests/Fixtures`, the same files as the Swift tests.
 
 Interop against a local provider, with one provider per test:
 

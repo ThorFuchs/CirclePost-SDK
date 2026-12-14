@@ -9,10 +9,7 @@
 //   status and the record takes it over from the core's status;
 // - only a locally `activated` (hence pinned) formation becomes a chat;
 // - labels come from the bound roster the core verified.
-import CircleCore
-import CircleFormation
-import CircleMLS
-import CircleSDK
+import CirclePost
 import Foundation
 
 /// Where an activation run stands.
@@ -40,7 +37,7 @@ public actor ChatDevice {
     private let clock: @Sendable () -> UInt64
     private var chats: [String: CircleChat] = [:]
     /// The key for a typed code, until its run reports `.code(.joined)`.
-    private var codeKey: CircleSDK.AuthorizationKey?
+    private var codeKey: AuthorizationKey?
 
     /// Opens the engine in `directory/engine` and uses `store` for the app's
     /// records and messages; without one, the JSON ChatArchive in
@@ -71,7 +68,7 @@ public actor ChatDevice {
 
     /// The creator starts a Circle for the intended roster.
     public func createCircle(ownLabel: String, otherLabels: [String], deliveryOrigin: String) async throws -> CircleRecord {
-        let key = CircleSDK.AuthorizationKey.generate()
+        let key = AuthorizationKey.generate()
         let status = try await hub.create(deliveryOrigin: deliveryOrigin, ownLabel: ownLabel, otherLabels: otherLabels, key: key)
         try keys.save(key, formationID: try FormationID(status.formationId), slot: .active)
         var record = CircleRecord(formationID: status.formationId, circleID: status.circleId, memberID: status.memberId,
@@ -83,7 +80,7 @@ public actor ChatDevice {
 
     /// The invitee scanned Q1: returns the record and the Q2 text to show.
     public func scanInvitation(_ qrText: String) async throws -> (CircleRecord, responseQR: String) {
-        let key = CircleSDK.AuthorizationKey.generate()
+        let key = AuthorizationKey.generate()
         let scan = try await hub.scanInvitation(qrText: qrText, key: key)
         try keys.save(key, formationID: try FormationID(scan.status.formationId), slot: .active)
         let record = CircleRecord(formationID: scan.status.formationId, circleID: scan.status.circleId, memberID: scan.status.memberId,
@@ -97,7 +94,7 @@ public actor ChatDevice {
     /// once the hub reports `.code(.joined)`, call `codeJoined`.
     @discardableResult
     public func enterCode(_ code: String) async throws -> Bool {
-        let key = CircleSDK.AuthorizationKey.generate()
+        let key = AuthorizationKey.generate()
         codeKey = key
         return try await hub.enterCode(code, key: key)
     }

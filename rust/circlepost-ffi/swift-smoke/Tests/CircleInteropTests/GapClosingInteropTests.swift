@@ -6,14 +6,11 @@
 // Every test needs a harness of its own (its clock only moves forward);
 // scripts/circle-s04-interop.sh starts one per test. Local interop evidence
 // only; no conformance claim.
-import CircleCore
-import CircleFormation
-import CircleMLS
-import CircleSDK
+import CirclePost
 import Foundation
 import XCTest
 
-private func rotationBody(_ key: CircleSDK.AuthorizationKey) -> Data {
+private func rotationBody(_ key: AuthorizationKey) -> Data {
     Data(#"{"algorithm":"ed25519","publicKey":"\#(key.publicKeyBase64URL)"}"#.utf8)
 }
 
@@ -74,7 +71,7 @@ final class GapClosingInteropTests: XCTestCase {
 
         // Phase 1 succeeds; the app crashes before Phase 2 and comes back
         // after more than an hour.
-        let retained = CircleSDK.AuthorizationKey.generate()
+        let retained = AuthorizationKey.generate()
         let pending = try await client.registerKeyRotation(circle, newKeyID: retained.keyID, body: rotationBody(retained), as: a.credential)
         XCTAssertEqual(pending.state, .pending)
         try await harness.advanceClock(by: 3600)
@@ -153,12 +150,12 @@ final class GapClosingInteropTests: XCTestCase {
         XCTAssertTrue(after == wait || after == wait - 1, "Retry-After \(String(describing: after)) after \(wait)")
 
         // The control lane is separate: a rotation registers meanwhile.
-        let key = CircleSDK.AuthorizationKey.generate()
+        let key = AuthorizationKey.generate()
         let registered = try await client.registerKeyRotation(circle, newKeyID: key.keyID, body: rotationBody(key), as: a.credential)
         XCTAssertEqual(registered.state, .pending)
 
         // Control lane: B's exact pending retries until the provider refuses.
-        let bKey = CircleSDK.AuthorizationKey.generate()
+        let bKey = AuthorizationKey.generate()
         var control = 0
         var controlRefused = false
         while !controlRefused, control <= 30 {

@@ -34,7 +34,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicLong
-import org.circle.mls.AuthorizationKey as MlsAuthorizationKey
+import org.circle.mls.AuthorizationPublicKey as MlsAuthorizationPublicKey
 
 /** One member device: its own engine database, formation and credential. */
 data class Member(val engine: CircleMls, val formationId: String, val credential: MemberCredential)
@@ -91,9 +91,9 @@ class Harness private constructor(val origin: String, val transport: OkHttpTrans
 
     // Offline formation
 
-    private fun authorizationKey(): Pair<MlsAuthorizationKey, AuthorizationKey> {
+    private fun authorizationKey(): Pair<MlsAuthorizationPublicKey, AuthorizationKey> {
         val signing = AuthorizationKey.generate()
-        return MlsAuthorizationKey(signing.keyId.text, signing.publicKey.toByteArray()) to signing
+        return MlsAuthorizationPublicKey(signing.keyId.text, signing.publicKey.toByteArray()) to signing
     }
 
     /**
