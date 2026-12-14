@@ -753,6 +753,45 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
     func status(circleId: String) throws  -> CircleStatus
     
     /**
+     * Creator: checks C3. A wrong tag consumes the code and counts against
+     * the slot (PC-4, PC-5).
+     */
+    func formationCodeCheck(offer: FormationCodeOffer, c3: Data, now: UInt64) throws  -> CodeCheck
+    
+    /**
+     * Invitee: checks C2 (tagI before Q1 is used, PC-11), admits Q1 and
+     * stores the new attempt like `formation_scan_invitation`. The run ends
+     * here either way.
+     */
+    func formationCodeJoin(entry: FormationCodeEntry, c2: Data, authorizationKey: AuthorizationKey, now: UInt64) throws  -> CodeJoin
+    
+    /**
+     * Creator: the user confirmed that both screens show the same sas.
+     * Pins Q2 with the code-mode Q (PC-14) and returns the challenge
+     * envelope for the invitee.
+     */
+    func formationConfirmCode(offer: FormationCodeOffer, now: UInt64) throws  -> FormationOutput
+    
+    /**
+     * Creator: the user explicitly continues code pairing for a slot after
+     * the PC-5 stop.
+     */
+    func formationContinueCodePairing(formationId: String, slotId: String) throws  -> FormationStatus
+    
+    /**
+     * Creator: a new code for an unbound slot, with a fresh code-mode
+     * pairing session (PC-1). Refused after three failed runs of the slot
+     * until `formation_continue_code_pairing` (PC-5).
+     */
+    func formationOfferCode(formationId: String, slotId: String, now: UInt64) throws  -> FormationCodeOffer
+    
+    /**
+     * Creator: the sas differs. Counts as a failed run and retires the
+     * session (PC-4, PC-5). Returns the slot's failed-run count.
+     */
+    func formationRejectCode(offer: FormationCodeOffer) throws  -> UInt32
+    
+    /**
      * The person's explicit cancel of a bound attempt: records the sticky
      * stop, then returns one signed advisory stop per bound counterpart
      * (none before the own binding: then the stop is local only). With
@@ -1233,6 +1272,102 @@ open func status(circleId: String)throws  -> CircleStatus  {
 }
     
     /**
+     * Creator: checks C3. A wrong tag consumes the code and counts against
+     * the slot (PC-4, PC-5).
+     */
+open func formationCodeCheck(offer: FormationCodeOffer, c3: Data, now: UInt64)throws  -> CodeCheck  {
+    return try  FfiConverterTypeCodeCheck_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_mls_fn_method_circlemls_formation_code_check(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeFormationCodeOffer_lower(offer),
+        FfiConverterData.lower(c3),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Invitee: checks C2 (tagI before Q1 is used, PC-11), admits Q1 and
+     * stores the new attempt like `formation_scan_invitation`. The run ends
+     * here either way.
+     */
+open func formationCodeJoin(entry: FormationCodeEntry, c2: Data, authorizationKey: AuthorizationKey, now: UInt64)throws  -> CodeJoin  {
+    return try  FfiConverterTypeCodeJoin_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_mls_fn_method_circlemls_formation_code_join(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeFormationCodeEntry_lower(entry),
+        FfiConverterData.lower(c2),
+        FfiConverterTypeAuthorizationKey_lower(authorizationKey),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Creator: the user confirmed that both screens show the same sas.
+     * Pins Q2 with the code-mode Q (PC-14) and returns the challenge
+     * envelope for the invitee.
+     */
+open func formationConfirmCode(offer: FormationCodeOffer, now: UInt64)throws  -> FormationOutput  {
+    return try  FfiConverterTypeFormationOutput_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_mls_fn_method_circlemls_formation_confirm_code(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeFormationCodeOffer_lower(offer),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Creator: the user explicitly continues code pairing for a slot after
+     * the PC-5 stop.
+     */
+open func formationContinueCodePairing(formationId: String, slotId: String)throws  -> FormationStatus  {
+    return try  FfiConverterTypeFormationStatus_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_mls_fn_method_circlemls_formation_continue_code_pairing(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),
+        FfiConverterString.lower(slotId),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Creator: a new code for an unbound slot, with a fresh code-mode
+     * pairing session (PC-1). Refused after three failed runs of the slot
+     * until `formation_continue_code_pairing` (PC-5).
+     */
+open func formationOfferCode(formationId: String, slotId: String, now: UInt64)throws  -> FormationCodeOffer  {
+    return try  FfiConverterTypeFormationCodeOffer_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_mls_fn_method_circlemls_formation_offer_code(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(formationId),
+        FfiConverterString.lower(slotId),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Creator: the sas differs. Counts as a failed run and retires the
+     * session (PC-4, PC-5). Returns the slot's failed-run count.
+     */
+open func formationRejectCode(offer: FormationCodeOffer)throws  -> UInt32  {
+    return try  FfiConverterUInt32.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_mls_fn_method_circlemls_formation_reject_code(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeFormationCodeOffer_lower(offer),uniffiCallStatus
+    )
+})
+}
+    
+    /**
      * The person's explicit cancel of a bound attempt: records the sticky
      * stop, then returns one signed advisory stop per bound counterpart
      * (none before the own binding: then the stop is local only). With
@@ -1537,6 +1672,355 @@ public func FfiConverterTypeCircleMls_lift(_ handle: UInt64) throws -> CircleMls
 #endif
 @Sendable public func FfiConverterTypeCircleMls_lower(_ value: CircleMls) -> UInt64 {
     return FfiConverterTypeCircleMls.lower(value)
+}
+
+
+
+
+
+
+/**
+ * The invitee's side of one code run, after the code was typed.
+ */
+public protocol FormationCodeEntryProtocol: AnyObject, Sendable {
+    
+    /**
+     * Message C1 (send again unchanged if needed).
+     */
+    func c1() throws  -> Data
+    
+}
+/**
+ * The invitee's side of one code run, after the code was typed.
+ */
+open class FormationCodeEntry: FormationCodeEntryProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_circlepost_mls_fn_clone_formationcodeentry(self.handle, $0) }
+    }
+    /**
+     * Starts the run for a typed code and the announce message with the
+     * same nameplate.
+     */
+public convenience init(code: String, announce: Data)throws  {
+    let handle =
+        try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_mls_fn_constructor_formationcodeentry_new(
+        FfiConverterString.lower(code),
+        FfiConverterData.lower(announce),uniffiCallStatus
+    )
+}
+    self.init(unsafeFromHandle: handle)
+}
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_circlepost_mls_fn_free_formationcodeentry(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * Message C1 (send again unchanged if needed).
+     */
+open func c1()throws  -> Data  {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_mls_fn_method_formationcodeentry_c1(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFormationCodeEntry: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = FormationCodeEntry
+
+    public static func lift(_ handle: UInt64) throws -> FormationCodeEntry {
+        return FormationCodeEntry(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: FormationCodeEntry) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FormationCodeEntry {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: FormationCodeEntry, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFormationCodeEntry_lift(_ handle: UInt64) throws -> FormationCodeEntry {
+    return try FfiConverterTypeFormationCodeEntry.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeFormationCodeEntry_lower(_ value: FormationCodeEntry) -> UInt64 {
+    return FfiConverterTypeFormationCodeEntry.lower(value)
+}
+
+
+
+
+
+
+/**
+ * The creator's side of one code (one slot, one code session).
+ */
+public protocol FormationCodeOfferProtocol: AnyObject, Sendable {
+    
+    /**
+     * Message A, to broadcast on the carrier.
+     */
+    func announce() throws  -> Data
+    
+    /**
+     * The code to show, `NNN-PPPP-PPPP`.
+     */
+    func code() throws  -> String
+    
+    /**
+     * The code expires with its Q1 (PC-5).
+     */
+    func expiresAt() throws  -> UInt64
+    
+    func formationId()  -> String
+    
+    /**
+     * C1 → C2. The first C1 runs CPace; the same C1 again gets the same C2;
+     * any other later C1 is ignored (`None`, PC-10).
+     */
+    func onC1(c1: Data, now: UInt64) throws  -> Data?
+    
+    func slotId() throws  -> String
+    
+}
+/**
+ * The creator's side of one code (one slot, one code session).
+ */
+open class FormationCodeOffer: FormationCodeOfferProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_circlepost_mls_fn_clone_formationcodeoffer(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_circlepost_mls_fn_free_formationcodeoffer(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * Message A, to broadcast on the carrier.
+     */
+open func announce()throws  -> Data  {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_mls_fn_method_formationcodeoffer_announce(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The code to show, `NNN-PPPP-PPPP`.
+     */
+open func code()throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_mls_fn_method_formationcodeoffer_code(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The code expires with its Q1 (PC-5).
+     */
+open func expiresAt()throws  -> UInt64  {
+    return try  FfiConverterUInt64.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_mls_fn_method_formationcodeoffer_expires_at(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+open func formationId() -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_circlepost_mls_fn_method_formationcodeoffer_formation_id(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * C1 → C2. The first C1 runs CPace; the same C1 again gets the same C2;
+     * any other later C1 is ignored (`None`, PC-10).
+     */
+open func onC1(c1: Data, now: UInt64)throws  -> Data?  {
+    return try  FfiConverterOptionData.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_mls_fn_method_formationcodeoffer_on_c1(
+            self.uniffiCloneHandle(),
+        FfiConverterData.lower(c1),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+open func slotId()throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_mls_fn_method_formationcodeoffer_slot_id(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFormationCodeOffer: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = FormationCodeOffer
+
+    public static func lift(_ handle: UInt64) throws -> FormationCodeOffer {
+        return FormationCodeOffer(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: FormationCodeOffer) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FormationCodeOffer {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: FormationCodeOffer, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFormationCodeOffer_lift(_ handle: UInt64) throws -> FormationCodeOffer {
+    return try FfiConverterTypeFormationCodeOffer.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeFormationCodeOffer_lower(_ value: FormationCodeOffer) -> UInt64 {
+    return FfiConverterTypeFormationCodeOffer.lower(value)
 }
 
 
@@ -1857,6 +2341,79 @@ public func FfiConverterTypeCircleStatus_lift(_ buf: RustBuffer) throws -> Circl
 #endif
 @Sendable public func FfiConverterTypeCircleStatus_lower(_ value: CircleStatus) -> RustBuffer {
     return FfiConverterTypeCircleStatus.lower(value)
+}
+
+
+/**
+ * Routing facts of one checked carrier message.
+ */
+public struct CodeMessageInfo: Equatable, Hashable {
+    public var kind: CodeMessageKind
+    /**
+     * The 3-character nameplate (A and C1 only).
+     */
+    public var nameplate: String?
+    /**
+     * The codeSessionID of the run.
+     */
+    public var codeSessionId: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(kind: CodeMessageKind, 
+        /**
+         * The 3-character nameplate (A and C1 only).
+         */nameplate: String?, 
+        /**
+         * The codeSessionID of the run.
+         */codeSessionId: String) {
+        self.kind = kind
+        self.nameplate = nameplate
+        self.codeSessionId = codeSessionId
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CodeMessageInfo: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCodeMessageInfo: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CodeMessageInfo {
+        return
+            try CodeMessageInfo(
+                kind: FfiConverterTypeCodeMessageKind.read(from: &buf), 
+                nameplate: FfiConverterOptionString.read(from: &buf), 
+                codeSessionId: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CodeMessageInfo, into buf: inout [UInt8]) {
+        FfiConverterTypeCodeMessageKind.write(value.kind, into: &buf)
+        FfiConverterOptionString.write(value.nameplate, into: &buf)
+        FfiConverterString.write(value.codeSessionId, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCodeMessageInfo_lift(_ buf: RustBuffer) throws -> CodeMessageInfo {
+    return try FfiConverterTypeCodeMessageInfo.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCodeMessageInfo_lower(_ value: CodeMessageInfo) -> RustBuffer {
+    return FfiConverterTypeCodeMessageInfo.lower(value)
 }
 
 
@@ -3238,6 +3795,266 @@ public func FfiConverterTypeCircleMlsError_lift(_ buf: RustBuffer) throws -> Cir
 @Sendable public func FfiConverterTypeCircleMlsError_lower(_ value: CircleMlsError) -> RustBuffer {
     return FfiConverterTypeCircleMlsError.lower(value)
 }
+
+
+/**
+ * The creator's result for C3.
+ */
+
+public enum CodeCheck: Equatable, Hashable {
+    
+    /**
+     * tagV verified. Show `sas` and ask the user whether the other screen
+     * shows the same four digits (PC-15).
+     */
+    case verified(sas: String
+    )
+    /**
+     * Wrong code: the code is consumed. `failures` counts this slot's failed
+     * runs; after three no further code is offered until
+     * `formation_continue_code_pairing` (PC-5).
+     */
+    case wrongCode(failures: UInt32
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension CodeCheck: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCodeCheck: FfiConverterRustBuffer {
+    typealias SwiftType = CodeCheck
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CodeCheck {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .verified(sas: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .wrongCode(failures: try FfiConverterUInt32.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: CodeCheck, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .verified(sas):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(sas, into: &buf)
+            
+        
+        case let .wrongCode(failures):
+            writeInt(&buf, Int32(2))
+            FfiConverterUInt32.write(failures, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCodeCheck_lift(_ buf: RustBuffer) throws -> CodeCheck {
+    return try FfiConverterTypeCodeCheck.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCodeCheck_lower(_ value: CodeCheck) -> RustBuffer {
+    return FfiConverterTypeCodeCheck.lower(value)
+}
+
+
+
+/**
+ * The invitee's result for C2.
+ */
+
+public enum CodeJoin: Equatable, Hashable {
+    
+    /**
+     * Q1 verified and admitted. Show `sas` (PC-15), send `c3`; the formation
+     * continues as after `formation_scan_invitation`.
+     */
+    case joined(c3: Data, sas: String, status: FormationStatus
+    )
+    /**
+     * tagI did not verify: wrong code. Nothing was sent or stored (PC-11).
+     */
+    case wrongCode
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension CodeJoin: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCodeJoin: FfiConverterRustBuffer {
+    typealias SwiftType = CodeJoin
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CodeJoin {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .joined(c3: try FfiConverterData.read(from: &buf), sas: try FfiConverterString.read(from: &buf), status: try FfiConverterTypeFormationStatus.read(from: &buf)
+        )
+        
+        case 2: return .wrongCode
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: CodeJoin, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .joined(c3,sas,status):
+            writeInt(&buf, Int32(1))
+            FfiConverterData.write(c3, into: &buf)
+            FfiConverterString.write(sas, into: &buf)
+            FfiConverterTypeFormationStatus.write(status, into: &buf)
+            
+        
+        case .wrongCode:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCodeJoin_lift(_ buf: RustBuffer) throws -> CodeJoin {
+    return try FfiConverterTypeCodeJoin.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCodeJoin_lower(_ value: CodeJoin) -> RustBuffer {
+    return FfiConverterTypeCodeJoin.lower(value)
+}
+
+
+
+/**
+ * The four CP-PC-001 carrier messages.
+ */
+
+public enum CodeMessageKind: Equatable, Hashable {
+    
+    /**
+     * A: initiator → broadcast (`pair-code-announce`).
+     */
+    case announce
+    /**
+     * C1: invitee → initiator (`pair-code-1`).
+     */
+    case one
+    /**
+     * C2: initiator → invitee (`pair-code-2`).
+     */
+    case two
+    /**
+     * C3: invitee → initiator (`pair-code-3`).
+     */
+    case three
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension CodeMessageKind: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCodeMessageKind: FfiConverterRustBuffer {
+    typealias SwiftType = CodeMessageKind
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CodeMessageKind {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .announce
+        
+        case 2: return .one
+        
+        case 3: return .two
+        
+        case 4: return .three
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: CodeMessageKind, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .announce:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .one:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .two:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .three:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCodeMessageKind_lift(_ buf: RustBuffer) throws -> CodeMessageKind {
+    return try FfiConverterTypeCodeMessageKind.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCodeMessageKind_lower(_ value: CodeMessageKind) -> RustBuffer {
+    return FfiConverterTypeCodeMessageKind.lower(value)
+}
+
 
 
 
@@ -4788,6 +5605,30 @@ public func admissionVerifyToken(publicKeySpki: Data, originAuthority: String, t
 }
 }
 /**
+ * What a carrier message is, or an error if it is not a well-formed
+ * CP-PC-001 message (for example a circlepost-oob-v1 envelope).
+ */
+public func codeMessageInfo(message: Data)throws  -> CodeMessageInfo  {
+    return try  FfiConverterTypeCodeMessageInfo_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_mls_fn_func_code_message_info(
+        FfiConverterData.lower(message),uniffiCallStatus
+    )
+})
+}
+/**
+ * The nameplate of a typed code (case-insensitive input), to find the
+ * matching announce. Fails if the text is not a well-formed code.
+ */
+public func codeNameplate(code: String)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_mls_fn_func_code_nameplate(
+        FfiConverterString.lower(code),uniffiCallStatus
+    )
+})
+}
+/**
  * [`CIRCLEPOST_EDITION`] for the bindings, so platform code can check that its own
  * discovery constant equals the core's.
  */
@@ -4839,6 +5680,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circlepost_mls_checksum_func_admission_verify_token() != 24624) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_mls_checksum_func_code_message_info() != 25503) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_mls_checksum_func_code_nameplate() != 12396) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circlepost_mls_checksum_func_circlepost_edition() != 22106) {
@@ -4901,6 +5748,24 @@ private let initializationResult: InitializationResult = {
     if (uniffi_circlepost_mls_checksum_method_circlemls_status() != 47807) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_code_check() != 9993) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_code_join() != 20001) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_confirm_code() != 20198) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_continue_code_pairing() != 51930) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_offer_code() != 17905) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_reject_code() != 12093) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_circlepost_mls_checksum_method_circlemls_formation_abort() != 29872) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -4949,10 +5814,34 @@ private let initializationResult: InitializationResult = {
     if (uniffi_circlepost_mls_checksum_method_circlemls_formation_stop() != 42098) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_circlepost_mls_checksum_method_formationcodeentry_c1() != 23476) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_mls_checksum_method_formationcodeoffer_announce() != 51531) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_mls_checksum_method_formationcodeoffer_code() != 6656) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_mls_checksum_method_formationcodeoffer_expires_at() != 59426) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_mls_checksum_method_formationcodeoffer_formation_id() != 31550) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_mls_checksum_method_formationcodeoffer_on_c1() != 9490) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_mls_checksum_method_formationcodeoffer_slot_id() != 47796) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_circlepost_mls_checksum_constructor_circlemls_open() != 17802) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circlepost_mls_checksum_constructor_circlemls_open_in_memory() != 28333) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_mls_checksum_constructor_formationcodeentry_new() != 26057) {
         return InitializationResult.apiChecksumMismatch
     }
 
