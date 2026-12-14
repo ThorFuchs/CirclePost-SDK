@@ -3,13 +3,13 @@
 //! fixtures, copied to tests/fixtures/formation). The deterministic keys are
 //! public test seeds: never production material.
 
-use circlepost_mls::formation::commitment::{self, commit, digest, signing_input};
-use circlepost_mls::formation::envelope::{self, Recipient, Scope};
-use circlepost_mls::formation::jcs::{canonical, parse_exact, MAX_RECORD_BYTES};
-use circlepost_mls::formation::keys::{admit_ed25519_public, admit_signature, admit_x25519_public, verify_record, x25519_public, FormationSigner};
-use circlepost_mls::formation::records::{check_manifest, check_record};
-use circlepost_mls::formation::{qr, PROFILE};
-use circlepost_mls::profile::{decode_b64url, encode_b64url};
+use circlepost_core::formation::commitment::{self, commit, digest, signing_input};
+use circlepost_core::formation::envelope::{self, Recipient, Scope};
+use circlepost_core::formation::jcs::{canonical, parse_exact, MAX_RECORD_BYTES};
+use circlepost_core::formation::keys::{admit_ed25519_public, admit_signature, admit_x25519_public, verify_record, x25519_public, FormationSigner};
+use circlepost_core::formation::records::{check_manifest, check_record};
+use circlepost_core::formation::{qr, PROFILE};
+use circlepost_core::formation::util::{decode_b64url, encode_b64url};
 use hpke_rs::hpke_types::{AeadAlgorithm, KdfAlgorithm, KemAlgorithm};
 use hpke_rs::rustcrypto::HpkeRustCrypto;
 use hpke_rs::{Hpke, HpkePrivateKey, Mode};

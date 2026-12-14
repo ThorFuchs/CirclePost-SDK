@@ -18,9 +18,9 @@ use super::jcs::canonical;
 use super::pairing::{FormationState, Role};
 use super::records::{check_human_window, verify_signed, FINALIZATION_WINDOW, HUMAN_WINDOW};
 use super::{decode_b64url_range, invalid, Closed, MAX_TIME, PROFILE};
-use crate::error::{CircleMlsError, Result};
-use crate::profile::{decode_b64url, encode_b64url};
-use crate::types::{FormationResult, RosterEntry};
+use crate::engine::{EngineError, Result};
+use super::util::{decode_b64url, encode_b64url};
+use crate::engine::{FormationResult, RosterEntry};
 
 /// One complete KeyPackage MLSMessage (§4.1.1).
 pub const MAX_KEY_PACKAGE_BYTES: usize = 8192;
@@ -29,33 +29,24 @@ pub const MAX_WELCOME_BYTES: usize = 65_536;
 /// E + 601 must stay representable (§4).
 const ACTIVATION_GRACE: u64 = 601;
 
-fn not_permitted(reason: impl Into<String>) -> CircleMlsError {
-    CircleMlsError::NotPermitted(reason.into())
+fn not_permitted(reason: impl Into<String>) -> EngineError {
+    EngineError::NotPermitted(reason.into())
 }
 
-fn formation_error(reason: impl Into<String>) -> CircleMlsError {
-    CircleMlsError::Formation(reason.into())
+fn formation_error(reason: impl Into<String>) -> EngineError {
+    EngineError::Formation(reason.into())
 }
 
 fn t(record: &Value, field: &str) -> u64 {
     record["body"][field].as_u64().unwrap_or(u64::MAX)
 }
 
-/// MLS engine operations on this attempt's Circle, inside the caller's
-/// transaction.
-pub(crate) trait Engine {
-    fn key_package(&mut self, not_before: u64, not_after: u64) -> Result<Vec<u8>>;
-    /// Creator: an admissible KeyPackage of exactly this member and bound MLS
-    /// signature key, ending by `max_not_after`.
-    fn check_key_package(&mut self, key_package: &[u8], member_id: &str, signature_key: &[u8], max_not_after: u64) -> Result<()>;
-    fn create_group(&mut self, roster: Vec<RosterEntry>, key_packages: Vec<Vec<u8>>, max_not_after: u64) -> Result<FormationResult>;
-    fn join_group(&mut self, roster: Vec<RosterEntry>, welcome: Vec<u8>) -> Result<FormationResult>;
-    fn exporter(&mut self, context: &[u8]) -> Result<Vec<u8>>;
-}
+/// MLS engine operations on this attempt's Circle (SDK-D18 §1).
+pub use crate::engine::MlsEngine as Engine;
 
 /// Durable finalization state of one attempt.
 #[derive(Serialize, Deserialize, Clone, Default)]
-pub(crate) struct Finalization {
+pub struct Finalization {
     pub bound_roster: Value,
     pub start: Value,
     pub f0: String,
@@ -76,21 +67,21 @@ pub(crate) struct Finalization {
     pub activated: bool,
     /// Provider custody: exposure flags, observation and scheduler (§5.5).
     #[serde(default)]
-    pub provider: super::provider::ProviderState,
+    pub provider: super::delivery::ProviderState,
 }
 
 impl Finalization {
-    pub(crate) fn f(&self) -> u64 {
+    pub fn f(&self) -> u64 {
         t(&self.start, "issuedAt")
     }
-    pub(crate) fn e(&self) -> u64 {
+    pub fn e(&self) -> u64 {
         t(&self.start, "expiresAt")
     }
 }
 
 /// A bound member, as projected from the verified bound roster B.
 #[derive(Clone)]
-pub(crate) struct Member {
+pub struct Member {
     pub member_id: String,
     pub slot_id: String,
     pub formation_key: String,
@@ -100,7 +91,7 @@ pub(crate) struct Member {
 }
 
 /// Projects B into members, in slot order. B must already be verified.
-pub(crate) fn members(bound: &Value) -> Vec<Member> {
+pub fn members(bound: &Value) -> Vec<Member> {
     bound["bindings"]
         .as_array()
         .into_iter()
@@ -123,7 +114,7 @@ pub(crate) fn members(bound: &Value) -> Vec<Member> {
 /// Verifies a complete bound roster object against the pinned manifest
 /// (§2.2, §3.5, §3.2.1). `f` bounds every boundAt; `issued` (the containing
 /// transfer's issuedAt) bounds every nested event time.
-pub(crate) fn verify_bound_roster(m: &Value, intended: &str, bound: &Value, f: u64, issued: u64) -> Result<Vec<Member>> {
+pub fn verify_bound_roster(m: &Value, intended: &str, bound: &Value, f: u64, issued: u64) -> Result<Vec<Member>> {
     let o = Closed::new(bound, &["intendedManifestCommitment", "bindings"])?;
     if o.get("intendedManifestCommitment") != intended {
         return Err(formation_error("bound roster is for another manifest"));
@@ -225,7 +216,7 @@ fn mls_roster(members: &[Member]) -> Result<Vec<RosterEntry>> {
 }
 
 /// What a received finalization input did.
-pub(crate) enum Step {
+pub enum Step {
     Out(Vec<Vec<u8>>),
     /// Identical statement already held: no effect.
     Same,
@@ -234,7 +225,7 @@ pub(crate) enum Step {
 }
 
 impl FormationState {
-    pub(crate) fn fin(&self) -> Result<&Finalization> {
+    pub fn fin(&self) -> Result<&Finalization> {
         self.finalization.as_ref().ok_or_else(|| not_permitted("finalization not started"))
     }
 
@@ -257,7 +248,7 @@ impl FormationState {
 
     /// Creator: fixes the one FStart at F = now and sends B and the signed
     /// start to every bound member (§3.2).
-    pub(crate) fn finalize(&mut self, now: u64) -> Result<Vec<Vec<u8>>> {
+    pub fn finalize(&mut self, now: u64) -> Result<Vec<Vec<u8>>> {
         if self.role != Role::Creator {
             return Err(not_permitted("only the creator starts finalization"));
         }
@@ -302,7 +293,7 @@ impl FormationState {
     }
 
     /// The authorized transfer signer key for a finalization kind.
-    pub(crate) fn finalization_signer(&self, kind: &str, signer: &str) -> Result<String> {
+    pub fn finalization_signer(&self, kind: &str, signer: &str) -> Result<String> {
         let m = self.manifest.as_ref().ok_or_else(|| not_permitted("manifest not yet admitted"))?;
         let creator = m["creatorMemberID"].as_str().unwrap_or_default();
         match kind {
@@ -322,7 +313,7 @@ impl FormationState {
     }
 
     /// Dispatch of an authenticated finalization transfer.
-    pub(crate) fn on_finalization(&mut self, record: &Value, now: u64, engine: &mut dyn Engine) -> Result<Step> {
+    pub fn on_finalization(&mut self, record: &Value, now: u64, engine: &mut dyn Engine) -> Result<Step> {
         let body = &record["body"];
         let kind = body["kind"].as_str().unwrap_or_default();
         let issued = t(record, "issuedAt");
@@ -660,12 +651,12 @@ impl FormationState {
     }
 
     /// G03: a verified ready statement from every member for one context.
-    pub(crate) fn readiness_complete(&self) -> bool {
+    pub fn readiness_complete(&self) -> bool {
         self.finalization.as_ref().is_some_and(|f| f.r.is_some() && f.readiness.len() == members(&f.bound_roster).len())
     }
 
     /// The ten-field CirclePost provision body (D flattened plus C and R), creator only.
-    pub(crate) fn provision_body(&self) -> Result<Option<Vec<u8>>> {
+    pub fn provision_body(&self) -> Result<Option<Vec<u8>>> {
         let f = self.fin()?;
         if self.role != Role::Creator {
             return Ok(None);

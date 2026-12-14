@@ -325,7 +325,7 @@ pub fn admission_issuance_body(
         return Err(invalid("evidence is not a JSON object"));
     }
     core.insert("evidence".into(), evidence);
-    jcs::canonical(&serde_json::Value::Object(core))
+    Ok(jcs::canonical(&serde_json::Value::Object(core))?)
 }
 
 /// Decodes the `blindSignatures` of a CP-CA-001 §4.2 response and checks it
