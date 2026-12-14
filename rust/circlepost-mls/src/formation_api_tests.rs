@@ -15,8 +15,8 @@ use circlepost_core::rng::OsRng;
 
 const ORIGIN: &str = "https://delivery.example";
 
-fn auth(i: u8) -> AuthorizationKey {
-    AuthorizationKey { key_id: encode_b64url(&[i; 16]), public_key: FormationSigner::from_seed(&[i + 100; 32]).unwrap().public_key().to_vec() }
+fn auth(i: u8) -> AuthorizationPublicKey {
+    AuthorizationPublicKey { key_id: encode_b64url(&[i; 16]), public_key: FormationSigner::from_seed(&[i + 100; 32]).unwrap().public_key().to_vec() }
 }
 
 type Devices = Vec<(CircleMls, String)>;

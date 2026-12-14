@@ -4,9 +4,7 @@
 // Circle for everyone.
 import CircleChatKit
 import CircleChatSQLite
-import CircleCore
-import CircleMLS
-import CircleSDK
+import CirclePost
 import Foundation
 import XCTest
 

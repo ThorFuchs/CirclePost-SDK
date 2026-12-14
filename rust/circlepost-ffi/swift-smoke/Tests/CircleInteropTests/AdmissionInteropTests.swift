@@ -4,10 +4,7 @@
 // scripts/circle-s04-interop.sh`, which generates the issuer key and the
 // enrollment token. Skipped without them. Local interop evidence only; no
 // conformance claim (CP-CA-001 §9 stays NOT_RUN).
-import CircleCore
-import CircleFormation
-import CircleMLS
-import CircleSDK
+import CirclePost
 import Foundation
 import XCTest
 

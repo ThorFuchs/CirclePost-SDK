@@ -5,10 +5,7 @@
 // both ways, a self-update Commit, a head-changed conflict, and an exact
 // Append retry after a lost reply. Skipped unless scripts/circle-s04-interop.sh
 // started the harness. Local interop evidence only; no conformance claim.
-import CircleCore
-import CircleFormation
-import CircleMLS
-import CircleSDK
+import CirclePost
 import Crypto
 import Foundation
 import XCTest
@@ -58,9 +55,9 @@ final class TwoEndpointInteropTests: XCTestCase {
     }
 
     /// Fresh Ed25519 authorization key (private key stays in this process).
-    private func authorizationKey() throws -> (CircleMLS.AuthorizationKey, CircleSDK.AuthorizationKey) {
-        let signing = CircleSDK.AuthorizationKey.generate()
-        return (CircleMLS.AuthorizationKey(keyId: signing.keyID.text, publicKey: signing.privateKey.publicKey.rawRepresentation), signing)
+    private func authorizationKey() throws -> (AuthorizationPublicKey, AuthorizationKey) {
+        let signing = AuthorizationKey.generate()
+        return (AuthorizationPublicKey(keyId: signing.keyID.text, publicKey: signing.privateKey.publicKey.rawRepresentation), signing)
     }
 
     /// Pairs, binds and finalizes a two-member formation up to G03, offline.
@@ -91,7 +88,7 @@ final class TwoEndpointInteropTests: XCTestCase {
         let joined = try b.formationReceive(envelope: group.outbound[0], now: f + 30)
         XCTAssertEqual(try b.formationReceive(envelope: group.outbound[1], now: f + 31).status.stage, .readinessComplete)
         XCTAssertEqual(try a.formationReceive(envelope: XCTUnwrap(joined.outbound.first), now: f + 40).status.stage, .readinessComplete)
-        func endpoint(_ engine: CircleMls, _ fid: String, _ signing: CircleSDK.AuthorizationKey) throws -> Endpoint {
+        func endpoint(_ engine: CircleMls, _ fid: String, _ signing: AuthorizationKey) throws -> Endpoint {
             let member = try engine.formationStatus(formationId: fid).memberId
             return Endpoint(engine: engine, formationID: fid,
                             credential: MemberCredential(memberID: try MemberID(member), key: signing))

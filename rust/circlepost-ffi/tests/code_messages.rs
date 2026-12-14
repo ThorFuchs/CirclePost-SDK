@@ -6,9 +6,9 @@ use circlepost_ffi::*;
 const ORIGIN: &str = "https://delivery.example";
 const NOW: u64 = 1_796_040_000;
 
-fn auth(i: u8) -> AuthorizationKey {
+fn auth(i: u8) -> AuthorizationPublicKey {
     let key = formation::keys::FormationSigner::from_seed(&[i + 100; 32]).unwrap().public_key().to_vec();
-    AuthorizationKey { key_id: profile::encode_b64url(&[i; 16]), public_key: key }
+    AuthorizationPublicKey { key_id: profile::encode_b64url(&[i; 16]), public_key: key }
 }
 
 #[test]

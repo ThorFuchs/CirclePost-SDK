@@ -6,10 +6,7 @@
 // over the reopened engine and the same store recovers. A rotation that
 // expired while the app was away drops its key and the old key stays.
 // Local interop evidence only; no conformance claim.
-import CircleCore
-import CircleFormation
-import CircleMLS
-import CircleSDK
+import CirclePost
 import Foundation
 import XCTest
 
@@ -59,7 +56,7 @@ final class AppIntegrationInteropTests: XCTestCase {
         }
 
         // Crash 1: after Phase 1. The provider restarts too.
-        let second = CircleSDK.AuthorizationKey.generate()
+        let second = AuthorizationKey.generate()
         try keys.save(second, formationID: formation, slot: .pending)
         let phaseOne = try await harness.client.registerKeyRotation(
             circle, newKeyID: second.keyID, body: rotationBody(second), as: try anna.credential())
@@ -73,7 +70,7 @@ final class AppIntegrationInteropTests: XCTestCase {
         try await says(anna, "Anna: nach Absturz eins")
 
         // Crash 2: confirmed at the provider, killed before the promotion.
-        let third = CircleSDK.AuthorizationKey.generate()
+        let third = AuthorizationKey.generate()
         let confirmed = try await anna.session().rotateAuthorizationKey(to: third) {
             try keys.save($0, formationID: formation, slot: .pending)
         }
@@ -86,7 +83,7 @@ final class AppIntegrationInteropTests: XCTestCase {
         try await says(anna, "Anna: nach Absturz zwei")
 
         // Away for more than an hour after Phase 1: the rotation expired.
-        let spent = CircleSDK.AuthorizationKey.generate()
+        let spent = AuthorizationKey.generate()
         try keys.save(spent, formationID: formation, slot: .pending)
         _ = try await harness.client.registerKeyRotation(
             circle, newKeyID: spent.keyID, body: rotationBody(spent), as: try anna.credential())
@@ -114,6 +111,6 @@ final class AppIntegrationInteropTests: XCTestCase {
     }
 }
 
-private func rotationBody(_ key: CircleSDK.AuthorizationKey) -> Data {
+private func rotationBody(_ key: AuthorizationKey) -> Data {
     Data(#"{"algorithm":"ed25519","publicKey":"\#(key.publicKeyBase64URL)"}"#.utf8)
 }

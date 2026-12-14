@@ -1,15 +1,15 @@
 // swift-tools-version:6.0
-// Linux smoke test of the generated circlepost-ffi Swift bindings (both namespaces). It links the
-// static library built by `cargo build` (see README.md); it is not the
-// distribution package, which is the XCFramework from build-xcframework.sh.
-// CircleSDK and CircleFormation are the package's own sources (symlinked), so
-// the provider driver and the Core/Pull session run end to end against the
-// real core on Linux too.
+// Linux smoke test of the CirclePost Swift module over the circlepost-ffi
+// bindings (both namespaces). It links the static library built by
+// `cargo build` (see README.md); it is not the distribution package, which is
+// the XCFramework from build-xcframework.sh. CirclePost, CircleChatKit and
+// CircleChatSQLite are the package's own sources (symlinked), so formation,
+// the Core/Pull session and the chat run end to end against the real core
+// on Linux too.
 import PackageDescription
 
 let package = Package(
-    name: "CircleMLSSmoke",
-    // Same minimums as the root package: CircleSDK uses Regex (macOS 13+).
+    name: "CirclePostSmoke",
     platforms: [.iOS(.v18), .macOS(.v15)],
     dependencies: [
         .package(url: "https://github.com/apple/swift-crypto.git", "3.0.0" ..< "6.0.0"),
@@ -18,25 +18,11 @@ let package = Package(
     targets: [
         .systemLibrary(name: "circlepost_ffiFFI", path: "Sources/circlepost_ffiFFI"),
         .target(
-            name: "CircleMLS",
-            dependencies: ["circlepost_ffiFFI"],
-            path: "Sources/CircleMLS",
+            name: "CirclePost",
+            dependencies: ["circlepost_ffiFFI", .product(name: "Crypto", package: "swift-crypto")],
             linkerSettings: [.linkedLibrary("circlepost_ffi")]
         ),
-        .target(name: "CircleSDK", dependencies: [.product(name: "Crypto", package: "swift-crypto")]),
-        .target(name: "CircleFormation", dependencies: ["CircleSDK", "CircleMLS"]),
-        .target(name: "CircleCore", dependencies: ["CircleSDK", "CircleMLS", .product(name: "Crypto", package: "swift-crypto")]),
-        .target(name: "CirclePost", dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK"]),
-        .testTarget(name: "CirclePostTests", dependencies: ["CirclePost"]),
-        .target(
-            name: "CircleChatKit",
-            dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")]
-        ),
-        .testTarget(name: "CircleMLSSmokeTests", dependencies: ["CircleMLS"]),
-        .testTarget(
-            name: "CircleFormationTests",
-            dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "_CryptoExtras", package: "swift-crypto")]
-        ),
+        .target(name: "CircleChatKit", dependencies: ["CirclePost", .product(name: "Crypto", package: "swift-crypto")]),
         // The ChatStore on Swift-SQLite (macOS, Linux).
         .target(
             name: "CircleChatSQLite",
@@ -46,11 +32,22 @@ let package = Package(
                 .product(name: "SQLiteSwiftModels", package: "Swift-SQLite"),
             ]
         ),
-        .testTarget(name: "CircleChatKitTests", dependencies: ["CircleChatKit", "CircleChatSQLite", "CircleCore", "CircleMLS", "CircleSDK"]),
+        .testTarget(name: "CirclePostTests", dependencies: ["CirclePost"]),
+        // The Swift CirclePostClient over the core: mock and loopback transports.
+        .testTarget(
+            name: "CirclePostClientTests",
+            dependencies: ["CirclePost", .product(name: "Crypto", package: "swift-crypto")]
+        ),
+        .testTarget(name: "CircleMLSSmokeTests", dependencies: ["CirclePost"]),
+        .testTarget(
+            name: "CircleFormationTests",
+            dependencies: ["CirclePost", .product(name: "Crypto", package: "swift-crypto"), .product(name: "_CryptoExtras", package: "swift-crypto")]
+        ),
+        .testTarget(name: "CircleChatKitTests", dependencies: ["CircleChatKit", "CircleChatSQLite", "CirclePost"]),
         // Runs only when scripts/circle-s04-interop.sh provides a local provider.
         .testTarget(
             name: "CircleInteropTests",
-            dependencies: ["CircleChatKit", "CircleChatSQLite", "CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")]
+            dependencies: ["CircleChatKit", "CircleChatSQLite", "CirclePost", .product(name: "Crypto", package: "swift-crypto")]
         ),
     ]
 )

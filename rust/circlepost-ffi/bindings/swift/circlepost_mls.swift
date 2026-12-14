@@ -750,7 +750,7 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
      */
     func recordReceipt(circleId: String, messageId: String, sequence: UInt64, digest: Data) throws 
     
-    func status(circleId: String) throws  -> CircleStatus
+    func status(circleId: String) throws  -> EngineStatus
     
     /**
      * Creator: checks C3. A wrong tag consumes the code and counts against
@@ -763,7 +763,7 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
      * stores the new attempt like `formation_scan_invitation`. The run ends
      * here either way.
      */
-    func formationCodeJoin(entry: FormationCodeEntry, c2: Data, authorizationKey: AuthorizationKey, now: UInt64) throws  -> CodeJoin
+    func formationCodeJoin(entry: FormationCodeEntry, c2: Data, authorizationKey: AuthorizationPublicKey, now: UInt64) throws  -> CodeJoin
     
     /**
      * Creator: the user confirmed that both screens show the same sas.
@@ -820,7 +820,7 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
      * invitation per slot; the creator's own binding. `delivery_origin` must
      * be the participant-approved canonical HTTPS origin.
      */
-    func formationCreate(deliveryOrigin: String, ownLabel: String, otherLabels: [String], authorizationKey: AuthorizationKey, now: UInt64) throws  -> FormationStatus
+    func formationCreate(deliveryOrigin: String, ownLabel: String, otherLabels: [String], authorizationKey: AuthorizationPublicKey, now: UInt64) throws  -> FormationStatus
     
     /**
      * Integrates the correlated outcome of request `dispatch`. A reply to a
@@ -886,7 +886,7 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
      * the MLS signature key; the Circle membership row is created once the
      * manifest (and its provider origin) is verified.
      */
-    func formationScanInvitation(qrText: String, authorizationKey: AuthorizationKey, now: UInt64) throws  -> InvitationScan
+    func formationScanInvitation(qrText: String, authorizationKey: AuthorizationPublicKey, now: UInt64) throws  -> InvitationScan
     
     /**
      * Creator: pins the directly scanned Q2 and returns the encrypted
@@ -1261,8 +1261,8 @@ open func recordReceipt(circleId: String, messageId: String, sequence: UInt64, d
 }
 }
     
-open func status(circleId: String)throws  -> CircleStatus  {
-    return try  FfiConverterTypeCircleStatus_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+open func status(circleId: String)throws  -> EngineStatus  {
+    return try  FfiConverterTypeEngineStatus_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
         uniffiCallStatus in
     uniffi_circlepost_mls_fn_method_circlemls_status(
             self.uniffiCloneHandle(),
@@ -1292,14 +1292,14 @@ open func formationCodeCheck(offer: FormationCodeOffer, c3: Data, now: UInt64)th
      * stores the new attempt like `formation_scan_invitation`. The run ends
      * here either way.
      */
-open func formationCodeJoin(entry: FormationCodeEntry, c2: Data, authorizationKey: AuthorizationKey, now: UInt64)throws  -> CodeJoin  {
+open func formationCodeJoin(entry: FormationCodeEntry, c2: Data, authorizationKey: AuthorizationPublicKey, now: UInt64)throws  -> CodeJoin  {
     return try  FfiConverterTypeCodeJoin_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
         uniffiCallStatus in
     uniffi_circlepost_mls_fn_method_circlemls_formation_code_join(
             self.uniffiCloneHandle(),
         FfiConverterTypeFormationCodeEntry_lower(entry),
         FfiConverterData.lower(c2),
-        FfiConverterTypeAuthorizationKey_lower(authorizationKey),
+        FfiConverterTypeAuthorizationPublicKey_lower(authorizationKey),
         FfiConverterUInt64.lower(now),uniffiCallStatus
     )
 })
@@ -1424,7 +1424,7 @@ open func formationConsent(formationId: String, now: UInt64)throws  -> Formation
      * invitation per slot; the creator's own binding. `delivery_origin` must
      * be the participant-approved canonical HTTPS origin.
      */
-open func formationCreate(deliveryOrigin: String, ownLabel: String, otherLabels: [String], authorizationKey: AuthorizationKey, now: UInt64)throws  -> FormationStatus  {
+open func formationCreate(deliveryOrigin: String, ownLabel: String, otherLabels: [String], authorizationKey: AuthorizationPublicKey, now: UInt64)throws  -> FormationStatus  {
     return try  FfiConverterTypeFormationStatus_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
         uniffiCallStatus in
     uniffi_circlepost_mls_fn_method_circlemls_formation_create(
@@ -1432,7 +1432,7 @@ open func formationCreate(deliveryOrigin: String, ownLabel: String, otherLabels:
         FfiConverterString.lower(deliveryOrigin),
         FfiConverterString.lower(ownLabel),
         FfiConverterSequenceString.lower(otherLabels),
-        FfiConverterTypeAuthorizationKey_lower(authorizationKey),
+        FfiConverterTypeAuthorizationPublicKey_lower(authorizationKey),
         FfiConverterUInt64.lower(now),uniffiCallStatus
     )
 })
@@ -1576,13 +1576,13 @@ open func formationRetransmit(formationId: String, now: UInt64)throws  -> [Data]
      * the MLS signature key; the Circle membership row is created once the
      * manifest (and its provider origin) is verified.
      */
-open func formationScanInvitation(qrText: String, authorizationKey: AuthorizationKey, now: UInt64)throws  -> InvitationScan  {
+open func formationScanInvitation(qrText: String, authorizationKey: AuthorizationPublicKey, now: UInt64)throws  -> InvitationScan  {
     return try  FfiConverterTypeInvitationScan_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
         uniffiCallStatus in
     uniffi_circlepost_mls_fn_method_circlemls_formation_scan_invitation(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(qrText),
-        FfiConverterTypeAuthorizationKey_lower(authorizationKey),
+        FfiConverterTypeAuthorizationPublicKey_lower(authorizationKey),
         FfiConverterUInt64.lower(now),uniffiCallStatus
     )
 })
@@ -2120,7 +2120,7 @@ public func FfiConverterTypeAdmissionPending_lift(_ buf: RustBuffer) throws -> A
 /**
  * The member's CirclePost HTTP authorization key, bound in its acceptance.
  */
-public struct AuthorizationKey: Equatable, Hashable {
+public struct AuthorizationPublicKey: Equatable, Hashable {
     /**
      * Canonical base64url KeyID (16 octets).
      */
@@ -2149,22 +2149,22 @@ public struct AuthorizationKey: Equatable, Hashable {
 }
 
 #if compiler(>=6)
-extension AuthorizationKey: Sendable {}
+extension AuthorizationPublicKey: Sendable {}
 #endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public struct FfiConverterTypeAuthorizationKey: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AuthorizationKey {
+public struct FfiConverterTypeAuthorizationPublicKey: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AuthorizationPublicKey {
         return
-            try AuthorizationKey(
+            try AuthorizationPublicKey(
                 keyId: FfiConverterString.read(from: &buf), 
                 publicKey: FfiConverterData.read(from: &buf)
         )
     }
 
-    public static func write(_ value: AuthorizationKey, into buf: inout [UInt8]) {
+    public static func write(_ value: AuthorizationPublicKey, into buf: inout [UInt8]) {
         FfiConverterString.write(value.keyId, into: &buf)
         FfiConverterData.write(value.publicKey, into: &buf)
     }
@@ -2174,15 +2174,15 @@ public struct FfiConverterTypeAuthorizationKey: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeAuthorizationKey_lift(_ buf: RustBuffer) throws -> AuthorizationKey {
-    return try FfiConverterTypeAuthorizationKey.lift(buf)
+public func FfiConverterTypeAuthorizationPublicKey_lift(_ buf: RustBuffer) throws -> AuthorizationPublicKey {
+    return try FfiConverterTypeAuthorizationPublicKey.lift(buf)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-@Sendable public func FfiConverterTypeAuthorizationKey_lower(_ value: AuthorizationKey) -> RustBuffer {
-    return FfiConverterTypeAuthorizationKey.lower(value)
+@Sendable public func FfiConverterTypeAuthorizationPublicKey_lower(_ value: AuthorizationPublicKey) -> RustBuffer {
+    return FfiConverterTypeAuthorizationPublicKey.lower(value)
 }
 
 
@@ -2261,86 +2261,6 @@ public func FfiConverterTypeCircleEvent_lift(_ buf: RustBuffer) throws -> Circle
 #endif
 @Sendable public func FfiConverterTypeCircleEvent_lower(_ value: CircleEvent) -> RustBuffer {
     return FfiConverterTypeCircleEvent.lower(value)
-}
-
-
-public struct CircleStatus: Equatable, Hashable {
-    public var phase: Phase
-    public var cursor: UInt64
-    public var epoch: UInt64
-    public var finalHead: UInt64?
-    public var blocked: String?
-    public var pending: PreparedRecord?
-    /**
-     * A durable leave intent exists: no new record may be prepared.
-     */
-    public var leaving: Bool
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(phase: Phase, cursor: UInt64, epoch: UInt64, finalHead: UInt64?, blocked: String?, pending: PreparedRecord?, 
-        /**
-         * A durable leave intent exists: no new record may be prepared.
-         */leaving: Bool) {
-        self.phase = phase
-        self.cursor = cursor
-        self.epoch = epoch
-        self.finalHead = finalHead
-        self.blocked = blocked
-        self.pending = pending
-        self.leaving = leaving
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension CircleStatus: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeCircleStatus: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CircleStatus {
-        return
-            try CircleStatus(
-                phase: FfiConverterTypePhase.read(from: &buf), 
-                cursor: FfiConverterUInt64.read(from: &buf), 
-                epoch: FfiConverterUInt64.read(from: &buf), 
-                finalHead: FfiConverterOptionUInt64.read(from: &buf), 
-                blocked: FfiConverterOptionString.read(from: &buf), 
-                pending: FfiConverterOptionTypePreparedRecord.read(from: &buf), 
-                leaving: FfiConverterBool.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: CircleStatus, into buf: inout [UInt8]) {
-        FfiConverterTypePhase.write(value.phase, into: &buf)
-        FfiConverterUInt64.write(value.cursor, into: &buf)
-        FfiConverterUInt64.write(value.epoch, into: &buf)
-        FfiConverterOptionUInt64.write(value.finalHead, into: &buf)
-        FfiConverterOptionString.write(value.blocked, into: &buf)
-        FfiConverterOptionTypePreparedRecord.write(value.pending, into: &buf)
-        FfiConverterBool.write(value.leaving, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeCircleStatus_lift(_ buf: RustBuffer) throws -> CircleStatus {
-    return try FfiConverterTypeCircleStatus.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-@Sendable public func FfiConverterTypeCircleStatus_lower(_ value: CircleStatus) -> RustBuffer {
-    return FfiConverterTypeCircleStatus.lower(value)
 }
 
 
@@ -2631,6 +2551,86 @@ public func FfiConverterTypeDeliveryRequest_lift(_ buf: RustBuffer) throws -> De
 #endif
 @Sendable public func FfiConverterTypeDeliveryRequest_lower(_ value: DeliveryRequest) -> RustBuffer {
     return FfiConverterTypeDeliveryRequest.lower(value)
+}
+
+
+public struct EngineStatus: Equatable, Hashable {
+    public var phase: Phase
+    public var cursor: UInt64
+    public var epoch: UInt64
+    public var finalHead: UInt64?
+    public var blocked: String?
+    public var pending: PreparedRecord?
+    /**
+     * A durable leave intent exists: no new record may be prepared.
+     */
+    public var leaving: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(phase: Phase, cursor: UInt64, epoch: UInt64, finalHead: UInt64?, blocked: String?, pending: PreparedRecord?, 
+        /**
+         * A durable leave intent exists: no new record may be prepared.
+         */leaving: Bool) {
+        self.phase = phase
+        self.cursor = cursor
+        self.epoch = epoch
+        self.finalHead = finalHead
+        self.blocked = blocked
+        self.pending = pending
+        self.leaving = leaving
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension EngineStatus: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEngineStatus: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> EngineStatus {
+        return
+            try EngineStatus(
+                phase: FfiConverterTypePhase.read(from: &buf), 
+                cursor: FfiConverterUInt64.read(from: &buf), 
+                epoch: FfiConverterUInt64.read(from: &buf), 
+                finalHead: FfiConverterOptionUInt64.read(from: &buf), 
+                blocked: FfiConverterOptionString.read(from: &buf), 
+                pending: FfiConverterOptionTypePreparedRecord.read(from: &buf), 
+                leaving: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: EngineStatus, into buf: inout [UInt8]) {
+        FfiConverterTypePhase.write(value.phase, into: &buf)
+        FfiConverterUInt64.write(value.cursor, into: &buf)
+        FfiConverterUInt64.write(value.epoch, into: &buf)
+        FfiConverterOptionUInt64.write(value.finalHead, into: &buf)
+        FfiConverterOptionString.write(value.blocked, into: &buf)
+        FfiConverterOptionTypePreparedRecord.write(value.pending, into: &buf)
+        FfiConverterBool.write(value.leaving, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEngineStatus_lift(_ buf: RustBuffer) throws -> EngineStatus {
+    return try FfiConverterTypeEngineStatus.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeEngineStatus_lower(_ value: EngineStatus) -> RustBuffer {
+    return FfiConverterTypeEngineStatus.lower(value)
 }
 
 
@@ -5547,13 +5547,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_circlepost_mls_checksum_method_circlemls_record_receipt() != 36614) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_circlepost_mls_checksum_method_circlemls_status() != 47807) {
+    if (uniffi_circlepost_mls_checksum_method_circlemls_status() != 51773) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circlepost_mls_checksum_method_circlemls_formation_code_check() != 9993) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_code_join() != 20001) {
+    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_code_join() != 18212) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circlepost_mls_checksum_method_circlemls_formation_confirm_code() != 20198) {
@@ -5577,7 +5577,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_circlepost_mls_checksum_method_circlemls_formation_consent() != 53506) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_create() != 33800) {
+    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_create() != 57585) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circlepost_mls_checksum_method_circlemls_formation_delivery_outcome() != 40579) {
@@ -5604,7 +5604,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_circlepost_mls_checksum_method_circlemls_formation_retransmit() != 33438) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_scan_invitation() != 28017) {
+    if (uniffi_circlepost_mls_checksum_method_circlemls_formation_scan_invitation() != 42930) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circlepost_mls_checksum_method_circlemls_formation_scan_response() != 12423) {

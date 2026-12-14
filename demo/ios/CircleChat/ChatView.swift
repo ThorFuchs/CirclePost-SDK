@@ -1,5 +1,5 @@
 import CircleChatKit
-import CircleCore
+import CirclePost
 import SwiftUI
 
 @MainActor

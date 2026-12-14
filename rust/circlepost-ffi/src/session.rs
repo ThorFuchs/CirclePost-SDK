@@ -45,14 +45,14 @@ pub trait AuthorizationSigner: Send + Sync {
     fn sign(&self, message: Vec<u8>) -> Result<Vec<u8>, SignerError>;
 }
 
-struct Foreign {
+pub(crate) struct Foreign {
     key_id: KeyId,
     signer: Arc<dyn AuthorizationSigner>,
 }
 
 impl Foreign {
-    fn new(signer: Arc<dyn AuthorizationSigner>) -> Result<Self, SessionException> {
-        let key_id = Id16::parse(&signer.key_id()).map_err(|_| invalid("keyID is not 16 octets of base64url"))?;
+    pub(crate) fn new(signer: Arc<dyn AuthorizationSigner>) -> Result<Self, &'static str> {
+        let key_id = Id16::parse(&signer.key_id()).map_err(|_| "keyID is not 16 octets of base64url")?;
         Ok(Self { key_id, signer })
     }
 }
@@ -278,7 +278,9 @@ impl From<SessionError> for SessionException {
     }
 }
 
-fn circlepost(e: CirclePostError) -> SessionException {
+/// The core's error, case by case, with its text and whether a mutating
+/// request may have been applied.
+pub(crate) fn failure(e: CirclePostError) -> (String, CirclePostFailure, bool) {
     let detail = e.to_string();
     let outcome_unknown = e.outcome_unknown();
     let error = match e {
@@ -307,6 +309,11 @@ fn circlepost(e: CirclePostError) -> SessionException {
             CirclePostFailure::CircleIdConflict { pinned: pinned.text(), received: received.text() }
         }
     };
+    (detail, error, outcome_unknown)
+}
+
+fn circlepost(e: CirclePostError) -> SessionException {
+    let (detail, error, outcome_unknown) = failure(e);
     SessionException::CirclePost { detail, error, outcome_unknown }
 }
 
@@ -428,8 +435,8 @@ impl CoreSession {
         next: Option<Arc<dyn AuthorizationSigner>>,
         f: impl FnOnce(&mut Session, &mut SessionEngine<'_>, Keys<'_>) -> Result<Step, SessionError>,
     ) -> Result<SessionStep, SessionException> {
-        let current = Foreign::new(signer)?;
-        let next = next.map(Foreign::new).transpose()?;
+        let current = Foreign::new(signer).map_err(invalid)?;
+        let next = next.map(Foreign::new).transpose().map_err(invalid)?;
         let keys = Keys {
             current: Credential { member_id: self.member_id, signer: &current },
             next: next.as_ref().map(|n| Credential { member_id: self.member_id, signer: n }),

@@ -5,9 +5,7 @@
 // token with every provision. Evidence for the SDK's own logic only; not a
 // conformance run against a real provider.
 import _CryptoExtras
-import CircleFormation
-import CircleMLS
-import CircleSDK
+import CirclePost
 import Crypto
 import Foundation
 import XCTest
@@ -41,14 +39,10 @@ final class AdmissionFront: CirclePostTransport, @unchecked Sendable {
     func capability(maxTokens: UInt64 = 3, required: [String] = ["provision"], attesters: [String] = ["enrollment-token"]) throws
         -> ClientAdmissionCapability
     {
-        let list = { (items: [String]) in "[" + items.map { "\"\($0)\"" }.joined(separator: ",") + "]" }
-        let json = """
-        {"profile":"circlepost-client-admission-v1","required":\(list(required)),"attesters":\(list(attesters)),
-         "tokenType":2,"issuerKeys":[{"tokenKeyID":"\(tokenKeyID.base64URL)","publicKey":"\(spki.base64URL)","notAfter":4102444800}],
-         "issuance":{"maxTokensPerRequest":\(maxTokens),"tokensPerCredentialPerDay":100,"requestsPerMinute":10},
-         "newCirclesPerHour":10}
-        """
-        return try ClientAdmissionCapability(json: StrictJSON.parse(Data(json.utf8)))
+        ClientAdmissionCapability(
+            required: required, attesters: Set(attesters),
+            issuerKeys: [.init(tokenKeyID: tokenKeyID, publicKey: spki, notAfter: 4_102_444_800)],
+            maxTokensPerRequest: maxTokens, tokensPerCredentialPerDay: 100, requestsPerMinute: 10, newCirclesPerHour: 10)
     }
 
     func send(_ request: SignedRequest, responseLimit: Int) async throws -> HTTPResponse {

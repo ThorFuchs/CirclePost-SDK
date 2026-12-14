@@ -3,10 +3,7 @@
 // head-changed conflict and a self-update (S04); Leave/closure and a
 // retention gap (S05). The same flows run over real HTTP against the CirclePost
 // reference harness in CircleInteropTests, key rotation included.
-import CircleCore
-import CircleFormation
-import CircleMLS
-import CircleSDK
+import CirclePost
 import Foundation
 import XCTest
 
@@ -182,7 +179,7 @@ extension FormationDeliveryDriverTests {
 
     func testAResumedRotationWhoseKeyExpiredEndsWithRotationExpired() async throws {
         let (sa, _, _, _, provider) = try await activated()
-        let retained = CircleSDK.AuthorizationKey.generate()
+        let retained = AuthorizationKey.generate()
         // Phase 1 for the retained key: already known (expired); the
         // confirmation tells it expired (CP-KL-001).
         provider.script = [

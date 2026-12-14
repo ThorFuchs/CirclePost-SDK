@@ -2,7 +2,7 @@ package org.circle.sdk
 
 import java.util.concurrent.ConcurrentLinkedQueue
 
-/** Byte-exact specification fixture shared with the Swift SDK (Tests/CircleSDKTests/Fixtures). */
+/** Byte-exact specification fixture shared with the Swift SDK (Tests/Fixtures). */
 fun fixture(name: String): ByteArray =
     requireNotNull(Fixtures::class.java.getResourceAsStream("/$name")) { "fixture $name" }.use { it.readBytes() }
 

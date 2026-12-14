@@ -856,11 +856,11 @@ impl CircleMls {
 
     // MARK: State, events and closure
 
-    pub fn status(&self, circle_id: &str) -> Result<CircleStatus> {
+    pub fn status(&self, circle_id: &str) -> Result<EngineStatus> {
         self.with_tx(|tx| {
             let fid = store::resolve(tx, circle_id)?;
             let row = store::load(tx, &fid)?;
-            Ok(CircleStatus {
+            Ok(EngineStatus {
                 phase: row.phase,
                 cursor: row.cursor,
                 epoch: row.epoch,

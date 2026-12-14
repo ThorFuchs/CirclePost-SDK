@@ -19,8 +19,8 @@ pub fn seed(role: &str, i: usize) -> [u8; 32] {
     Sha256::digest(format!("S03c test seed/{role}/{i}")).into()
 }
 
-pub fn auth(i: usize) -> AuthorizationKey {
-    AuthorizationKey {
+pub fn auth(i: usize) -> AuthorizationPublicKey {
+    AuthorizationPublicKey {
         key_id: encode_b64url(&seed("http-key", i)[..16]),
         public_key: FormationSigner::from_seed(&seed("http", i)).unwrap().public_key().to_vec(),
     }
