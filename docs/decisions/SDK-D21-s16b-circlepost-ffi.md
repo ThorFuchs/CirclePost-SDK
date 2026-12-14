@@ -1,6 +1,6 @@
 # SDK-D21 — S16b: `circlepost-ffi`, Swift onto the FFI
 
-**Status:** PROPOSED — the owner approved continuing with S16b on 2026-12-14 ("Lass uns genauso weiterbauen"). The cut into three steps (§1) is on the owner's decision card; S16b-1 is implemented on the recommended option. §3 and §4 are proposals for S16b-2 and S16b-3 and need the owner's decision before implementation.
+**Status:** §1 and §2 ACCEPTED — owner decisions 2026-12-14: continue with S16b ("Lass uns genauso weiterbauen") and cut it into three steps ("Drei Schritte (b-1, b-2, b-3)"); S16b-1 is implemented. §3 and §4 are PROPOSED for S16b-2 and S16b-3 and need the owner's decision before implementation.
 **Date:** 2026-12-14
 **Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 and CP-E04 (both in force). This record changes no wire format, no CirclePost document and no transcript.
 **Implements:** [SDK-D16](SDK-D16-rust-sdk-architecture.md) §10 step S16 after [SDK-D20](SDK-D20-s16a-code-pairing-ffi-formation-rng.md) (S16a).
