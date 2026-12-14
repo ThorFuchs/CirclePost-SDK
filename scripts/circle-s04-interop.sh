@@ -18,7 +18,7 @@
 # simulator shares the Mac's loopback interface.
 # With CIRCLE_INTEROP_CLIENT=kotlin the Kotlin interop tests (kotlin/,
 # circle-core, tag "interop") run instead of the Swift ones, against the same
-# service choice; they need a JDK 17+ and load libcirclepost_mls through JNA.
+# service choice; they need a JDK 17+ and load libcirclepost_ffi through JNA.
 # With CIRCLE_INTEROP_ADMISSION=provision (or provision,activation; Swift
 # provider only) the provider runs the candidate CP-CA-001 client admission
 # profile with a fresh RSA 2048 issuer key (openssl) and one enrollment token,
@@ -93,7 +93,7 @@ client="${CIRCLE_INTEROP_CLIENT:-swift}"
 list_tests() {
   case "$client" in
     swift) awk '/^final class [A-Za-z]+: XCTestCase/ {c=$3; sub(":","",c)} /func test[A-Za-z0-9]+\(/ {m=$0; sub(/.*func /,"",m); sub(/\(.*/,"",m); print c "/" m}' \
-      "$root"/rust/circlepost-mls/swift-smoke/Tests/CircleInteropTests/*.swift ;;
+      "$root"/rust/circlepost-ffi/swift-smoke/Tests/CircleInteropTests/*.swift ;;
     kotlin) awk '/^class [A-Za-z]+InteropTest/ {c=$2; sub(/[ {].*/,"",c)} /@Test/ {t=1; next} t && /fun [A-Za-z0-9]+\(/ {m=$0; sub(/.*fun /,"",m); sub(/\(.*/,"",m); print c "/" m; t=0}' \
       "$root"/kotlin/circle-core/src/test/kotlin/org/circle/core/interop/*.kt ;;
     *) echo "CIRCLE_INTEROP_CLIENT must be swift or kotlin" >&2; exit 1 ;;
@@ -114,7 +114,7 @@ done < <(list_tests | sort)
 destination="${CIRCLE_INTEROP_DESTINATION:-}"
 if [ "$client" = "kotlin" ]; then
   [ -z "$destination" ] || { echo "CIRCLE_INTEROP_DESTINATION is for the Swift client" >&2; exit 1; }
-  crate="$root/rust/circlepost-mls"
+  crate="$root/rust/circlepost-ffi"
   cargo build --locked --lib --manifest-path "$crate/Cargo.toml"
   export CIRCLE_MLS_LIB_DIR="${CARGO_TARGET_DIR:-$crate/../target}/debug"
   gradle=("$root/kotlin/gradlew" --project-dir "$root/kotlin" --console=plain)
@@ -139,12 +139,12 @@ elif [ -n "$destination" ]; then
     TEST_RUNNER_CDA_S04_CONTROL="$CIRCLEPOST_S04_CONTROL" \
     xcodebuild test-without-building "${xcflags[@]}" -only-testing:"CircleInteropTests/$1"; }
 else
-  crate="$root/rust/circlepost-mls"
+  crate="$root/rust/circlepost-ffi"
   cargo build --locked --lib --manifest-path "$crate/Cargo.toml"
   target="${CARGO_TARGET_DIR:-$crate/../target}"
   link="$target/swift-link"
   rm -rf "$link" && mkdir -p "$link"
-  cp "$target/debug/libcirclepost_mls.a" "$link/"
+  cp "$target/debug/libcirclepost_ffi.a" "$link/"
   cd "$crate/swift-smoke"
   swiftflags=(-Xlinker -L"$link")
   # codesign rejects test bundles on exFAT/FAT volumes: build on the system volume.

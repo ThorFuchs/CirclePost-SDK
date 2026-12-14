@@ -241,19 +241,19 @@ final class CircleMLSSmokeTests: XCTestCase {
         XCTAssertEqual(json["formationID"] as? String, created.formationId)
         XCTAssertEqual(json["rosterCommitment"] as? String, activation.rosterCommitment)
         // Local activation only through a validated provider answer (§6.2).
-        guard case let .send(provision) = try a.formationProviderStep(formationId: created.formationId, now: f + 50) else {
+        guard case let .send(provision) = try a.formationDeliveryStep(formationId: created.formationId, now: f + 50) else {
             return XCTFail("no provision request")
         }
         XCTAssertEqual(provision.operation, .provision)
         XCTAssertEqual(provision.formationId, created.formationId)
         XCTAssertEqual(provision.body, body)
-        func status(_ state: String, _ outcome: String, _ count: UInt64) -> ProviderCircleStatus {
-            ProviderCircleStatus(
+        func status(_ state: String, _ outcome: String, _ count: UInt64) -> DeliveryCircleStatus {
+            DeliveryCircleStatus(
                 circleId: circle, formationId: created.formationId, rosterCommitment: activation.rosterCommitment,
                 rosterSize: 2, confirmationsReceived: count, expiresAt: activation.expiresAt,
                 state: state, formationOutcome: outcome)
         }
-        let pinned = try a.formationProviderOutcome(
+        let pinned = try a.formationDeliveryOutcome(
             formationId: created.formationId, dispatch: provision.dispatch,
             outcome: .status(httpStatus: 201, status: status("pending", "pending", 0)), now: f + 51)
         // The first validated status pins the Provider-assigned CircleID.
@@ -261,11 +261,11 @@ final class CircleMLSSmokeTests: XCTestCase {
         XCTAssertEqual(try a.status(circleId: circle).epoch, 1)
         XCTAssertThrowsError(try a.prepareApplication(
             circleId: circle, atHead: 0, messageId: messageID(1), plaintext: Data("x".utf8), intentRef: nil))
-        guard case let .send(confirm) = try a.formationProviderStep(formationId: created.formationId, now: f + 51) else {
+        guard case let .send(confirm) = try a.formationDeliveryStep(formationId: created.formationId, now: f + 51) else {
             return XCTFail("no activation request")
         }
         XCTAssertEqual(confirm.operation, .activate)
-        let activated = try a.formationProviderOutcome(
+        let activated = try a.formationDeliveryOutcome(
             formationId: created.formationId, dispatch: confirm.dispatch,
             outcome: .status(httpStatus: 200, status: status("active", "activated", 2)), now: f + 52)
         XCTAssertEqual(activated.stage, .activated)

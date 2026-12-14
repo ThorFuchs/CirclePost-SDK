@@ -31,7 +31,7 @@ final class GapClosingInteropTests: XCTestCase {
         // pinned the CircleID the provider assigned in its provision answer.
         let first = try await harness.fastDriver(a, maxWait: 0).run(formationID: a.formationID)
         guard case let .deferred(_, pending) = first else { return XCTFail("\(first)") }
-        XCTAssertEqual(pending.provider?.observation, .pending)
+        XCTAssertEqual(pending.delivery?.observation, .pending)
         let circle = try CircleID(XCTUnwrap(pending.circleId))
 
         // The creator changes their mind before the invitee confirms. The
@@ -40,13 +40,13 @@ final class GapClosingInteropTests: XCTestCase {
         XCTAssertNotNil(stop.status.stopped)
         let aborted = try await harness.fastDriver(a, maxWait: 600).run(formationID: a.formationID)
         guard case let .idle(_, creator) = aborted else { return XCTFail("\(aborted)") }
-        XCTAssertEqual(creator.provider?.observation, .aborted)
+        XCTAssertEqual(creator.delivery?.observation, .aborted)
         XCTAssertTrue(creator.mlsStateErased, "an aborted formation discards keys and MLS state")
 
         // The invitee's confirmation meets the aborted formation.
         let late = try await harness.fastDriver(b, maxWait: 600).run(formationID: b.formationID)
         guard case let .idle(_, invitee) = late else { return XCTFail("\(late)") }
-        XCTAssertEqual(invitee.provider?.observation, .aborted)
+        XCTAssertEqual(invitee.delivery?.observation, .aborted)
         XCTAssertNotEqual(invitee.stage, .activated)
 
         // The Circle was never activated: Core is not served.

@@ -11,7 +11,7 @@ import CircleSDK
 import Foundation
 
 /// How a driver run ended.
-public enum FormationProviderRun: Equatable {
+public enum FormationDeliveryRun: Equatable {
     /// The core has nothing to send: activated, terminal, paused, budget used
     /// up, waiting for G03, stopped, or the deadline passed. `reason` is the
     /// core's own explanation.
@@ -22,7 +22,7 @@ public enum FormationProviderRun: Equatable {
 }
 
 /// A request the driver refuses to send.
-public enum FormationProviderError: Error, Equatable {
+public enum FormationDeliveryError: Error, Equatable {
     /// The core asks for a request signed by a member or key other than the
     /// driver's credential (the one bound in this member's acceptance).
     case credentialMismatch
@@ -33,12 +33,12 @@ public enum FormationProviderError: Error, Equatable {
 /// Drives one formation's provider interaction (CP-FP-001 §6.1–6.3).
 ///
 /// The core persists each request's exposure flag and attempt count before it
-/// returns the request, so a crash between `formationProviderStep` and the
+/// returns the request, so a crash between `formationDeliveryStep` and the
 /// network never loses an exposure. A request whose outcome is not known
 /// (transport failure, untrusted or inconsistent response) is reported as
-/// `ProviderOutcome.unknown`; the core then counts it as exposed and possibly
+/// `DeliveryOutcome.unknown`; the core then counts it as exposed and possibly
 /// applied.
-public struct FormationProviderDriver: Sendable {
+public struct FormationDeliveryDriver: Sendable {
     public let engine: CircleMls
     public let client: CirclePostClient
     public let credential: MemberCredential
@@ -71,10 +71,10 @@ public struct FormationProviderDriver: Sendable {
     /// Sends due requests until the core is idle or the next attempt lies
     /// more than `maxWait` seconds ahead. Cancellation stops between steps;
     /// an interrupted request is retried only as the core schedules it.
-    public func run(formationID: String) async throws -> FormationProviderRun {
+    public func run(formationID: String) async throws -> FormationDeliveryRun {
         while true {
             try Task.checkCancellation()
-            switch try engine.formationProviderStep(formationId: formationID, now: clock()) {
+            switch try engine.formationDeliveryStep(formationId: formationID, now: clock()) {
             case let .idle(reason):
                 return .idle(reason: reason, status: try engine.formationStatus(formationId: formationID))
             case let .wait(notBefore):
@@ -87,7 +87,7 @@ public struct FormationProviderDriver: Sendable {
                 }
             case let .send(request):
                 let outcome = try await send(request)
-                _ = try engine.formationProviderOutcome(
+                _ = try engine.formationDeliveryOutcome(
                     formationId: formationID, dispatch: request.dispatch, outcome: outcome, now: clock())
             }
         }
@@ -96,12 +96,12 @@ public struct FormationProviderDriver: Sendable {
     /// One request over the CirclePost client, mapped to the core's outcome type.
     /// Throws, without sending, when the request cannot be signed as asked;
     /// the core then still counts it as possibly exposed (conservative).
-    func send(_ request: ProviderRequest) async throws -> ProviderOutcome {
+    func send(_ request: DeliveryRequest) async throws -> DeliveryOutcome {
         guard let formationID = try? FormationID(request.formationId) else {
-            throw FormationProviderError.invalidFormationID(request.formationId)
+            throw FormationDeliveryError.invalidFormationID(request.formationId)
         }
         guard request.memberId == credential.memberID.text, request.keyId == credential.key.keyID.text else {
-            throw FormationProviderError.credentialMismatch
+            throw FormationDeliveryError.credentialMismatch
         }
         let binding: AdmissionBinding? = switch request.operation {
         case .provision where admission != nil: .provision(formationID: request.formationId)
@@ -141,7 +141,7 @@ public struct FormationProviderDriver: Sendable {
         }
     }
 
-    private func exchange(_ request: ProviderRequest, _ formationID: FormationID, _ token: String?) async -> ProviderOutcome {
+    private func exchange(_ request: DeliveryRequest, _ formationID: FormationID, _ token: String?) async -> DeliveryOutcome {
         do {
             // No pinnedCircleID here: the core compares every status with its
             // pin and halts on a different CircleID itself (sticky conflict).
@@ -162,8 +162,8 @@ public struct FormationProviderDriver: Sendable {
         }
     }
 
-    static func status(_ s: CircleSDK.CircleStatus) -> ProviderCircleStatus {
-        ProviderCircleStatus(
+    static func status(_ s: CircleSDK.CircleStatus) -> DeliveryCircleStatus {
+        DeliveryCircleStatus(
             circleId: s.circleID.text,
             formationId: s.formationID.text,
             rosterCommitment: Base64URL.encode(s.rosterCommitment),

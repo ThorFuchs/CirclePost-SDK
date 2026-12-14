@@ -18,14 +18,15 @@ var targets: [Target] = [
     ),
 ]
 
-// CircleMLS: the CP-MLS-001 engine (rust/circlepost-mls) via its committed UniFFI
-// Swift bindings and the CircleMLSFFI.xcframework that
+// CircleMLS: the Rust SDK core via the committed UniFFI Swift bindings of
+// rust/circlepost-ffi (namespaces circlepost_mls and circlepost_ffi, SDK-D21)
+// and the CirclePostFFI.xcframework that
 // scripts/build-xcframework.sh builds on a Mac. The XCFramework is not
 // committed: until it has been built (and on Linux), the package has no
 // CircleMLS product. Consumers use this package by local path for now; a
 // hosted, checksummed release artifact replaces the path once distribution is
 // decided.
-let xcframework = "build/xcframework/CircleMLSFFI.xcframework"
+let xcframework = "build/xcframework/CirclePostFFI.xcframework"
 if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcframework) {
     products.append(.library(name: "CircleMLS", targets: ["CircleMLS"]))
     products.append(.library(name: "CircleFormation", targets: ["CircleFormation"]))
@@ -33,13 +34,13 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
     products.append(.library(name: "CircleChatKit", targets: ["CircleChatKit"]))
     products.append(.library(name: "CircleChatSQLite", targets: ["CircleChatSQLite"]))
     targets += [
-        .binaryTarget(name: "CircleMLSFFI", path: xcframework),
+        .binaryTarget(name: "CirclePostFFI", path: xcframework),
         .target(
             name: "CircleMLS",
-            dependencies: ["CircleMLSFFI"],
-            path: "rust/circlepost-mls/bindings/swift",
-            exclude: ["circlepost_mlsFFI.h", "circlepost_mlsFFI.modulemap"],
-            sources: ["circlepost_mls.swift"]
+            dependencies: ["CirclePostFFI"],
+            path: "rust/circlepost-ffi/bindings/swift",
+            exclude: ["circlepost_ffiFFI.h", "circlepost_mlsFFI.h", "circlepost_ffiFFI.modulemap"],
+            sources: ["circlepost_mls.swift", "circlepost_ffi.swift"]
         ),
         // Carries the core's CP-FP-001 provider requests over CirclePostClient.
         .target(name: "CircleFormation", dependencies: ["CircleSDK", "CircleMLS"]),
@@ -62,7 +63,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
         .testTarget(
             name: "CircleMLSSmokeTests",
             dependencies: ["CircleMLS"],
-            path: "rust/circlepost-mls/swift-smoke/Tests/CircleMLSSmokeTests"
+            path: "rust/circlepost-ffi/swift-smoke/Tests/CircleMLSSmokeTests"
         ),
         .testTarget(
             name: "CircleFormationTests",
@@ -70,18 +71,18 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
                 "CircleCore", "CircleFormation", "CircleMLS", "CircleSDK",
                 .product(name: "Crypto", package: "swift-crypto"), .product(name: "_CryptoExtras", package: "swift-crypto"),
             ],
-            path: "rust/circlepost-mls/swift-smoke/Tests/CircleFormationTests"
+            path: "rust/circlepost-ffi/swift-smoke/Tests/CircleFormationTests"
         ),
         .testTarget(
             name: "CircleChatKitTests",
             dependencies: ["CircleChatKit", "CircleChatSQLite", "CircleCore", "CircleMLS", "CircleSDK"],
-            path: "rust/circlepost-mls/swift-smoke/Tests/CircleChatKitTests"
+            path: "rust/circlepost-ffi/swift-smoke/Tests/CircleChatKitTests"
         ),
         // S04 interop; skipped unless scripts/circle-s04-interop.sh runs it.
         .testTarget(
             name: "CircleInteropTests",
             dependencies: ["CircleChatKit", "CircleChatSQLite", "CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")],
-            path: "rust/circlepost-mls/swift-smoke/Tests/CircleInteropTests"
+            path: "rust/circlepost-ffi/swift-smoke/Tests/CircleInteropTests"
         ),
     ]
 }

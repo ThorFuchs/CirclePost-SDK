@@ -1,7 +1,7 @@
 // CSDK-CA-001 (PROPOSED) on the Swift side: the AdmissionWallet asks an
 // in-process issuer for type-2 tokens (blind signing with swift-crypto's
 // `_RSA.BlindSigning` and the RFC 9578 A.2 issuer key), stores them per
-// profile directory and origin, and FormationProviderDriver sends a bound
+// profile directory and origin, and FormationDeliveryDriver sends a bound
 // token with every provision. Evidence for the SDK's own logic only; not a
 // conformance run against a real provider.
 import _CryptoExtras
@@ -207,9 +207,9 @@ final class AdmissionWalletTests: XCTestCase {
     }
 }
 
-extension FormationProviderDriverTests {
-    func admittedDriver(_ d: Device, _ front: AdmissionFront, _ clock: TestClock, _ wallet: AdmissionWallet) -> FormationProviderDriver {
-        FormationProviderDriver(
+extension FormationDeliveryDriverTests {
+    func admittedDriver(_ d: Device, _ front: AdmissionFront, _ clock: TestClock, _ wallet: AdmissionWallet) -> FormationDeliveryDriver {
+        FormationDeliveryDriver(
             engine: d.engine,
             client: CirclePostClient(origin: try! DeliveryOrigin(origin), transport: front),
             credential: d.credential,

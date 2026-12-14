@@ -10,7 +10,7 @@ import CircleSDK
 import Foundation
 import XCTest
 
-extension FormationProviderDriverTests {
+extension FormationDeliveryDriverTests {
     /// The keys live under the FormationID (known before the provider
     /// assigns the CircleID); the session uses the pinned CircleID.
     private func member(_ session: CircleSession, _ device: Device, _ keys: any AuthorizationKeyStore) throws -> CircleMember {

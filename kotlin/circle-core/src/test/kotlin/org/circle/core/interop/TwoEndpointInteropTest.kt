@@ -15,7 +15,7 @@ import org.circle.core.LeaveOutcome
 import org.circle.core.SendOutcome
 import org.circle.mls.FormationStage
 import org.circle.mls.Phase
-import org.circle.mls.ProviderObservation
+import org.circle.mls.DeliveryObservation
 import org.circle.sdk.AuthorizationKey
 import org.circle.sdk.CirclePostException
 import org.circle.sdk.CircleId
@@ -55,7 +55,7 @@ class TwoEndpointInteropTest {
         // again and observes active.
         val first = harness.driver(a, 0uL).run(a.formationId)
         assertTrue(first is FormationProviderRun.Deferred, first.toString())
-        assertEquals(ProviderObservation.PENDING, (first as FormationProviderRun.Deferred).status.provider?.observation)
+        assertEquals(DeliveryObservation.PENDING, (first as FormationProviderRun.Deferred).status.delivery?.observation)
         val inviteeRun = harness.driver(b, 5uL).run(b.formationId) as FormationProviderRun.Idle
         assertEquals(FormationStage.ACTIVATED, inviteeRun.status.stage)
         val creatorRun = harness.driver(a, 5uL).run(a.formationId) as FormationProviderRun.Idle
