@@ -55,7 +55,7 @@ impl AuthorizationSigner for PlatformKey {
     fn sign(&self, message: Vec<u8>) -> std::result::Result<Vec<u8>, SignerError> {
         self.calls.fetch_add(1, Ordering::SeqCst);
         if self.refuse {
-            return Err(SignerError::KeyStore { message: "device locked".into() });
+            return Err(SignerError::KeyStore { detail: "device locked".into() });
         }
         Ok(circlepost_core::AuthorizationSigner::sign(&self.key, &message).unwrap().to_vec())
     }

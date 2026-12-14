@@ -26,7 +26,7 @@ public final class AuthorizationKeySigner: AuthorizationSigner, @unchecked Senda
         do {
             return Data(try key.privateKey.signature(for: message))
         } catch {
-            throw SignerError.KeyStore(message: "\(error)")
+            throw SignerError.KeyStore(detail: "\(error)")
         }
     }
 }

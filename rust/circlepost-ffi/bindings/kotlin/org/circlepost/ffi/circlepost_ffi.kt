@@ -2923,19 +2923,19 @@ sealed class SessionException: kotlin.Exception() {
     
     class Engine(
         
-        val `message`: kotlin.String
+        val `detail`: kotlin.String
         ) : SessionException() {
         override val message
-            get() = "message=${ `message` }"
+            get() = "detail=${ `detail` }"
     }
     
     /**
-     * A CirclePost error; `outcome_unknown` says whether a mutating request
+     * A CirclePost error (`detail` names it); `outcome_unknown` says whether a mutating request
      * may have been applied. `code` is the Problem code, if any.
      */
     class CirclePost(
         
-        val `message`: kotlin.String, 
+        val `detail`: kotlin.String, 
         
         val `code`: kotlin.String?, 
         
@@ -2944,15 +2944,15 @@ sealed class SessionException: kotlin.Exception() {
         val `outcomeUnknown`: kotlin.Boolean
         ) : SessionException() {
         override val message
-            get() = "message=${ `message` }, code=${ `code` }, httpStatus=${ `httpStatus` }, outcomeUnknown=${ `outcomeUnknown` }"
+            get() = "detail=${ `detail` }, code=${ `code` }, httpStatus=${ `httpStatus` }, outcomeUnknown=${ `outcomeUnknown` }"
     }
     
     class InvalidInput(
         
-        val `message`: kotlin.String
+        val `detail`: kotlin.String
         ) : SessionException() {
         override val message
-            get() = "message=${ `message` }"
+            get() = "detail=${ `detail` }"
     }
     
 
@@ -3052,12 +3052,12 @@ public object FfiConverterTypeSessionException : FfiConverterRustBuffer<SessionE
             is SessionException.Engine -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
-                + FfiConverterString.allocationSize(value.`message`)
+                + FfiConverterString.allocationSize(value.`detail`)
             )
             is SessionException.CirclePost -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
-                + FfiConverterString.allocationSize(value.`message`)
+                + FfiConverterString.allocationSize(value.`detail`)
                 + FfiConverterOptionalString.allocationSize(value.`code`)
                 + FfiConverterOptionalUShort.allocationSize(value.`httpStatus`)
                 + FfiConverterBoolean.allocationSize(value.`outcomeUnknown`)
@@ -3065,7 +3065,7 @@ public object FfiConverterTypeSessionException : FfiConverterRustBuffer<SessionE
             is SessionException.InvalidInput -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
-                + FfiConverterString.allocationSize(value.`message`)
+                + FfiConverterString.allocationSize(value.`detail`)
             )
         }
     }
@@ -3112,12 +3112,12 @@ public object FfiConverterTypeSessionException : FfiConverterRustBuffer<SessionE
             }
             is SessionException.Engine -> {
                 buf.putInt(9)
-                FfiConverterString.write(value.`message`, buf)
+                FfiConverterString.write(value.`detail`, buf)
                 Unit
             }
             is SessionException.CirclePost -> {
                 buf.putInt(10)
-                FfiConverterString.write(value.`message`, buf)
+                FfiConverterString.write(value.`detail`, buf)
                 FfiConverterOptionalString.write(value.`code`, buf)
                 FfiConverterOptionalUShort.write(value.`httpStatus`, buf)
                 FfiConverterBoolean.write(value.`outcomeUnknown`, buf)
@@ -3125,7 +3125,7 @@ public object FfiConverterTypeSessionException : FfiConverterRustBuffer<SessionE
             }
             is SessionException.InvalidInput -> {
                 buf.putInt(11)
-                FfiConverterString.write(value.`message`, buf)
+                FfiConverterString.write(value.`detail`, buf)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -3383,10 +3383,10 @@ sealed class SignerException: kotlin.Exception() {
      */
     class KeyStore(
         
-        val `message`: kotlin.String
+        val `detail`: kotlin.String
         ) : SignerException() {
         override val message
-            get() = "message=${ `message` }"
+            get() = "detail=${ `detail` }"
     }
     
 
@@ -3420,7 +3420,7 @@ public object FfiConverterTypeSignerError : FfiConverterRustBuffer<SignerExcepti
             is SignerException.KeyStore -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
-                + FfiConverterString.allocationSize(value.`message`)
+                + FfiConverterString.allocationSize(value.`detail`)
             )
         }
     }
@@ -3429,7 +3429,7 @@ public object FfiConverterTypeSignerError : FfiConverterRustBuffer<SignerExcepti
         when(value) {
             is SignerException.KeyStore -> {
                 buf.putInt(1)
-                FfiConverterString.write(value.`message`, buf)
+                FfiConverterString.write(value.`detail`, buf)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
