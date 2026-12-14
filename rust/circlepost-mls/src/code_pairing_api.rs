@@ -8,9 +8,8 @@
 //! object is released.
 //!
 //! The four carrier messages (A, C1, C2, C3) are opaque bytes for the
-//! platform. [`code_message_info`] tells a carrier what a received message
-//! is and which nameplate or code session it belongs to, so it can route it
-//! without parsing JSON.
+//! platform. `code_message_info` in circlepost-ffi tells a carrier what a
+//! received message is, so it can route it without parsing JSON.
 //!
 //! Creator: `formation_offer_code` → show `code()`, broadcast `announce()` →
 //! `on_c1` → send C2 → `formation_code_check` with C3 → both screens show the
@@ -28,7 +27,6 @@ use circlepost_core::rng::OsRng;
 
 use crate::circle::new_mls_identity;
 use crate::error::{CircleMlsError, Result};
-use crate::formation::code::{Code, Message};
 use crate::formation::code_session::{CodeEntry, CodeOffer, InitiatorOutcome, InviteeOutcome, NewCodeInvitee, VerifiedCode};
 use crate::formation_api::{auth_value, load, output, random_member_id, save, status, AuthorizationKey, FormationOutput, FormationStatus};
 use crate::store;
@@ -36,52 +34,6 @@ use crate::CircleMls;
 
 fn poisoned<T>(_: T) -> CircleMlsError {
     CircleMlsError::Engine("code run lock poisoned".into())
-}
-
-/// The four CP-PC-001 carrier messages.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
-pub enum CodeMessageKind {
-    /// A: initiator → broadcast (`pair-code-announce`).
-    Announce,
-    /// C1: invitee → initiator (`pair-code-1`).
-    One,
-    /// C2: initiator → invitee (`pair-code-2`).
-    Two,
-    /// C3: invitee → initiator (`pair-code-3`).
-    Three,
-}
-
-/// Routing facts of one checked carrier message.
-#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
-pub struct CodeMessageInfo {
-    pub kind: CodeMessageKind,
-    /// The 3-character nameplate (A and C1 only).
-    pub nameplate: Option<String>,
-    /// The codeSessionID of the run.
-    pub code_session_id: String,
-}
-
-/// What a carrier message is, or an error if it is not a well-formed
-/// CP-PC-001 message (for example a circlepost-oob-v1 envelope).
-#[uniffi::export]
-pub fn code_message_info(message: Vec<u8>) -> Result<CodeMessageInfo> {
-    Ok(match Message::decode(&message)? {
-        Message::Announce { nameplate, code_session_id } => {
-            CodeMessageInfo { kind: CodeMessageKind::Announce, nameplate: Some(nameplate), code_session_id }
-        }
-        Message::One { nameplate, code_session_id, .. } => {
-            CodeMessageInfo { kind: CodeMessageKind::One, nameplate: Some(nameplate), code_session_id }
-        }
-        Message::Two { code_session_id, .. } => CodeMessageInfo { kind: CodeMessageKind::Two, nameplate: None, code_session_id },
-        Message::Three { code_session_id, .. } => CodeMessageInfo { kind: CodeMessageKind::Three, nameplate: None, code_session_id },
-    })
-}
-
-/// The nameplate of a typed code (case-insensitive input), to find the
-/// matching announce. Fails if the text is not a well-formed code.
-#[uniffi::export]
-pub fn code_nameplate(code: String) -> Result<String> {
-    Ok(Code::parse(&code)?.nameplate_text())
 }
 
 // MARK: Creator

@@ -1,6 +1,11 @@
 # UniFFI binding options (library mode reads this file from the crate root).
-# Swift keeps the defaults; Kotlin gets the SDK's package and loads the
-# `circlepost_mls` shared library through JNA.
+# This surface ships inside libcirclepost_ffi (SDK-D21): Swift compiles it
+# against the shared C module circlepost_ffiFFI; Kotlin keeps the SDK's
+# package and loads the `circlepost_ffi` shared library through JNA.
+[bindings.swift]
+ffi_module_name = "circlepost_ffiFFI"
+ffi_module_filename = "circlepost_mlsFFI"
+
 [bindings.kotlin]
 package_name = "org.circle.mls"
-cdylib_name = "circlepost_mls"
+cdylib_name = "circlepost_ffi"

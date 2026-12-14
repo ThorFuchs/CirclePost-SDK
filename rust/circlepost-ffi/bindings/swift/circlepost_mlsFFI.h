@@ -574,16 +574,6 @@ RustBuffer uniffi_circlepost_mls_fn_func_admission_token_key_id(RustBuffer publi
 void uniffi_circlepost_mls_fn_func_admission_verify_token(RustBuffer public_key_spki, RustBuffer origin_authority, RustBuffer token, RustCallStatus *_Nonnull out_status
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_MLS_FN_FUNC_CODE_MESSAGE_INFO
-#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_MLS_FN_FUNC_CODE_MESSAGE_INFO
-RustBuffer uniffi_circlepost_mls_fn_func_code_message_info(RustBuffer message, RustCallStatus *_Nonnull out_status
-);
-#endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_MLS_FN_FUNC_CODE_NAMEPLATE
-#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_MLS_FN_FUNC_CODE_NAMEPLATE
-RustBuffer uniffi_circlepost_mls_fn_func_code_nameplate(RustBuffer code, RustCallStatus *_Nonnull out_status
-);
-#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_MLS_FN_FUNC_CIRCLEPOST_EDITION
 #define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_MLS_FN_FUNC_CIRCLEPOST_EDITION
 RustBuffer uniffi_circlepost_mls_fn_func_circlepost_edition(RustCallStatus *_Nonnull out_status
@@ -901,18 +891,6 @@ uint16_t uniffi_circlepost_mls_checksum_func_admission_token_key_id(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_MLS_CHECKSUM_FUNC_ADMISSION_VERIFY_TOKEN
 #define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_MLS_CHECKSUM_FUNC_ADMISSION_VERIFY_TOKEN
 uint16_t uniffi_circlepost_mls_checksum_func_admission_verify_token(void
-    
-);
-#endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_MLS_CHECKSUM_FUNC_CODE_MESSAGE_INFO
-#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_MLS_CHECKSUM_FUNC_CODE_MESSAGE_INFO
-uint16_t uniffi_circlepost_mls_checksum_func_code_message_info(void
-    
-);
-#endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_MLS_CHECKSUM_FUNC_CODE_NAMEPLATE
-#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_MLS_CHECKSUM_FUNC_CODE_NAMEPLATE
-uint16_t uniffi_circlepost_mls_checksum_func_code_nameplate(void
     
 );
 #endif
