@@ -11,6 +11,7 @@ use zeroize::Zeroizing;
 
 use super::commitment::signing_input;
 use crate::engine::{EngineError, Result};
+use crate::rng::Rng;
 use super::util::{decode_b64url, encode_b64url};
 
 fn invalid(reason: &str) -> EngineError {
@@ -86,11 +87,11 @@ pub fn x25519_public(private_key: &[u8; 32]) -> [u8; 32] {
     MontgomeryPoint::mul_base_clamped(*private_key).to_bytes()
 }
 
-/// Fresh CSPRNG bytes.
-pub fn random_bytes<const N: usize>() -> Result<[u8; N]> {
+/// Fresh random bytes from the injected source (SDK-D16 item 3, SDK-D20).
+pub fn random_bytes<const N: usize>(rng: &mut dyn Rng) -> [u8; N] {
     let mut out = [0u8; N];
-    getrandom::getrandom(&mut out).map_err(|_| EngineError::Engine("no system randomness".into()))?;
-    Ok(out)
+    rng.fill(&mut out);
+    out
 }
 
 /// A temporary per-attempt formation signing key (§3.3).
@@ -99,8 +100,8 @@ pub struct FormationSigner {
 }
 
 impl FormationSigner {
-    pub fn generate() -> Result<Self> {
-        let seed = Zeroizing::new(random_bytes::<32>()?);
+    pub fn generate(rng: &mut dyn Rng) -> Result<Self> {
+        let seed = Zeroizing::new(random_bytes::<32>(rng));
         Self::from_seed(&seed)
     }
 

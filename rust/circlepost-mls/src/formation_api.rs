@@ -22,6 +22,7 @@ use crate::store;
 use crate::types::RosterEntry;
 use circlepost_core::engine::{FormationResult as CoreFormationResult, Result as CoreResult, RosterEntry as CoreRosterEntry};
 use crate::CircleMls;
+use circlepost_core::rng::OsRng;
 
 /// Engine operations on the attempt's membership (keyed by FormationID, the
 /// MLS group_id) inside the caller's transaction.
@@ -476,8 +477,8 @@ fn output(o: Output, state: &FormationState) -> Result<FormationOutput> {
     })
 }
 
-fn random_member_id() -> Result<String> {
-    Ok(encode_b64url(&random_bytes::<16>()?))
+fn random_member_id() -> String {
+    encode_b64url(&random_bytes::<16>(&mut OsRng))
 }
 
 #[uniffi::export]
@@ -500,8 +501,8 @@ impl CircleMls {
     ) -> Result<FormationStatus> {
         check_origin(&delivery_origin)?;
         self.with_tx(|tx| {
-            let formation_id = random_member_id()?;
-            let member_id = random_member_id()?;
+            let formation_id = random_member_id();
+            let member_id = random_member_id();
             let (mls_key, engine) = new_mls_identity()?;
             let state = pairing::create(NewCreator {
                 origin: &delivery_origin,
@@ -512,7 +513,7 @@ impl CircleMls {
                 formation_id: formation_id.clone(),
                 member_id: member_id.clone(),
                 now,
-            })?;
+            }, &mut OsRng)?;
             insert_forming(tx, &formation_id, &member_id, &delivery_origin, &mls_key, engine)?;
             let text = serde_json::to_string(&state).map_err(|e| CircleMlsError::Storage(e.to_string()))?;
             store::insert_formation(tx, &formation_id, &state.recipient_key_digest()?, &text, None)?;
@@ -528,7 +529,7 @@ impl CircleMls {
             let (mut state, engine) = load(tx, &formation_id)?;
             state.check_live()?;
             state.tick(now)?;
-            let text = state.pairing_qr(&slot_id, now)?;
+            let text = state.pairing_qr(&slot_id, now, &mut OsRng)?;
             save(tx, &mut state, engine.as_deref())?;
             Ok(text)
         })
@@ -541,7 +542,7 @@ impl CircleMls {
             let (mut state, engine) = load(tx, &formation_id)?;
             state.check_live()?;
             state.tick(now)?;
-            let out = state.scan_response(&qr_text, now)?;
+            let out = state.scan_response(&qr_text, now, &mut OsRng)?;
             save(tx, &mut state, engine.as_deref())?;
             output(out, &state)
         })
@@ -558,9 +559,9 @@ impl CircleMls {
                 q1_text: &qr_text,
                 authorization_key: auth_value(&authorization_key),
                 mls_signature_key: &mls_key,
-                member_id: random_member_id()?,
+                member_id: random_member_id(),
                 now,
-            })?;
+            }, &mut OsRng)?;
             if store::formation_exists(tx, &state.formation_id)? {
                 return Err(CircleMlsError::NotPermitted(
                     "this device already holds an attempt for this formation; a fresh attempt needs a fresh formation".into(),
@@ -593,6 +594,7 @@ impl CircleMls {
                 &|key| Ok(store::formation_semantic_seen(tx, &formation_id, key)?),
                 admitted,
                 &mut engine_ops,
+                &mut OsRng,
             )?;
             if let Some(f) = &fact {
                 let response = serde_json::to_string(&f.response).map_err(|e| CircleMlsError::Storage(e.to_string()))?;
@@ -619,7 +621,7 @@ impl CircleMls {
             let (mut state, engine) = load(tx, &formation_id)?;
             state.check_live()?;
             state.tick(now)?;
-            let out = state.consent(now)?;
+            let out = state.consent(now, &mut OsRng)?;
             save(tx, &mut state, engine.as_deref())?;
             output(out, &state)
         })
@@ -662,7 +664,7 @@ impl CircleMls {
             let (mut state, engine) = load(tx, &formation_id)?;
             state.check_live()?;
             state.tick(now)?;
-            let outbound = state.finalize(now)?;
+            let outbound = state.finalize(now, &mut OsRng)?;
             save(tx, &mut state, engine.as_deref())?;
             output(Output { disposition: Disposition::Accepted, outbound }, &state)
         })
@@ -701,7 +703,7 @@ impl CircleMls {
         self.with_tx(|tx| {
             let (mut state, engine) = load(tx, &formation_id)?;
             state.tick(now)?;
-            let outbound = state.abort(&reason, provider_abort, now)?;
+            let outbound = state.abort(&reason, provider_abort, now, &mut OsRng)?;
             save(tx, &mut state, engine.as_deref())?;
             output(Output { disposition: Disposition::Accepted, outbound }, &state)
         })

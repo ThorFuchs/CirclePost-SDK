@@ -11,6 +11,7 @@ use super::*;
 use crate::formation::commitment::digest;
 use crate::formation::keys::{x25519_public, FormationSigner};
 use crate::formation::PROFILE;
+use circlepost_core::rng::OsRng;
 
 const ORIGIN: &str = "https://delivery.example";
 
@@ -60,7 +61,7 @@ fn inputs(d: &(CircleMls, String)) -> u64 {
 /// An authentic transfer from `from` to `to` with any payload.
 fn forge(from: &FormationState, kind: &str, payload: Value, to: &FormationState, expires: u64, now: u64) -> Vec<u8> {
     let key = encode_b64url(&x25519_public(&to.recipient_secret().unwrap()));
-    from.emit(kind, payload, &to.member_id, &key, expires, now).unwrap().1
+    from.emit(kind, payload, &to.member_id, &key, expires, now, &mut OsRng).unwrap().1
 }
 
 /// The device among `devices` that admits `envelope`.
