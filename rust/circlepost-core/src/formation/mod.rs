@@ -11,6 +11,7 @@
 pub mod commitment;
 pub mod util;
 pub mod envelope;
+pub mod exchange;
 pub mod finalize;
 pub mod jcs;
 pub mod keys;
