@@ -2224,6 +2224,272 @@ public object FfiConverterTypeCoreHttpResponse: FfiConverterRustBuffer<CoreHttpR
 
 
 /**
+ * RFC 9457 problem details with the CirclePost extension members.
+ */
+data class CoreProblem (
+    var `problemType`: kotlin.String
+    , 
+    var `title`: kotlin.String
+    , 
+    var `status`: kotlin.UShort
+    , 
+    var `code`: kotlin.String
+    , 
+    var `detail`: kotlin.String?
+    , 
+    var `requestId`: kotlin.String?
+    , 
+    var `requestedCursor`: kotlin.ULong?
+    , 
+    var `retentionFloor`: kotlin.ULong?
+    , 
+    var `head`: kotlin.ULong?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreProblem: FfiConverterRustBuffer<CoreProblem> {
+    override fun read(buf: ByteBuffer): CoreProblem {
+        return CoreProblem(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUShort.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterOptionalULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CoreProblem) = (
+            FfiConverterString.allocationSize(value.`problemType`) +
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterUShort.allocationSize(value.`status`) +
+            FfiConverterString.allocationSize(value.`code`) +
+            FfiConverterOptionalString.allocationSize(value.`detail`) +
+            FfiConverterOptionalString.allocationSize(value.`requestId`) +
+            FfiConverterOptionalULong.allocationSize(value.`requestedCursor`) +
+            FfiConverterOptionalULong.allocationSize(value.`retentionFloor`) +
+            FfiConverterOptionalULong.allocationSize(value.`head`)
+    )
+
+    override fun write(value: CoreProblem, buf: ByteBuffer) {
+            FfiConverterString.write(value.`problemType`, buf)
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterUShort.write(value.`status`, buf)
+            FfiConverterString.write(value.`code`, buf)
+            FfiConverterOptionalString.write(value.`detail`, buf)
+            FfiConverterOptionalString.write(value.`requestId`, buf)
+            FfiConverterOptionalULong.write(value.`requestedCursor`, buf)
+            FfiConverterOptionalULong.write(value.`retentionFloor`, buf)
+            FfiConverterOptionalULong.write(value.`head`, buf)
+    }
+}
+
+
+
+/**
+ * The core's `CirclePostError`, case by case.
+ */
+sealed class CirclePostFailure {
+    
+    data class Problem(
+        val `problem`: org.circlepost.ffi.CoreProblem, 
+        val `retryAfterSeconds`: kotlin.ULong?) : CirclePostFailure()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class UntrustedResponse(
+        val `reason`: kotlin.String) : CirclePostFailure()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Transport(
+        val `failure`: org.circlepost.ffi.CoreTransportFailure) : CirclePostFailure()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class InconsistentResponse(
+        val `reason`: kotlin.String) : CirclePostFailure()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class InvalidRequest(
+        val `reason`: kotlin.String) : CirclePostFailure()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class CircleIdConflict(
+        val `pinned`: kotlin.String, 
+        val `received`: kotlin.String) : CirclePostFailure()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCirclePostFailure : FfiConverterRustBuffer<CirclePostFailure>{
+    override fun read(buf: ByteBuffer): CirclePostFailure {
+        return when(buf.getInt()) {
+            1 -> CirclePostFailure.Problem(
+                FfiConverterTypeCoreProblem.read(buf),
+                FfiConverterOptionalULong.read(buf),
+                )
+            2 -> CirclePostFailure.UntrustedResponse(
+                FfiConverterString.read(buf),
+                )
+            3 -> CirclePostFailure.Transport(
+                FfiConverterTypeCoreTransportFailure.read(buf),
+                )
+            4 -> CirclePostFailure.InconsistentResponse(
+                FfiConverterString.read(buf),
+                )
+            5 -> CirclePostFailure.InvalidRequest(
+                FfiConverterString.read(buf),
+                )
+            6 -> CirclePostFailure.CircleIdConflict(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: CirclePostFailure): ULong = when(value) {
+        is CirclePostFailure.Problem -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeCoreProblem.allocationSize(value.`problem`)
+                + FfiConverterOptionalULong.allocationSize(value.`retryAfterSeconds`)
+            )
+        }
+        is CirclePostFailure.UntrustedResponse -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
+        }
+        is CirclePostFailure.Transport -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeCoreTransportFailure.allocationSize(value.`failure`)
+            )
+        }
+        is CirclePostFailure.InconsistentResponse -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
+        }
+        is CirclePostFailure.InvalidRequest -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
+        }
+        is CirclePostFailure.CircleIdConflict -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`pinned`)
+                + FfiConverterString.allocationSize(value.`received`)
+            )
+        }
+    }
+
+    override fun write(value: CirclePostFailure, buf: ByteBuffer) {
+        when(value) {
+            is CirclePostFailure.Problem -> {
+                buf.putInt(1)
+                FfiConverterTypeCoreProblem.write(value.`problem`, buf)
+                FfiConverterOptionalULong.write(value.`retryAfterSeconds`, buf)
+                Unit
+            }
+            is CirclePostFailure.UntrustedResponse -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+            is CirclePostFailure.Transport -> {
+                buf.putInt(3)
+                FfiConverterTypeCoreTransportFailure.write(value.`failure`, buf)
+                Unit
+            }
+            is CirclePostFailure.InconsistentResponse -> {
+                buf.putInt(4)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+            is CirclePostFailure.InvalidRequest -> {
+                buf.putInt(5)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+            is CirclePostFailure.CircleIdConflict -> {
+                buf.putInt(6)
+                FfiConverterString.write(value.`pinned`, buf)
+                FfiConverterString.write(value.`received`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
  * The four CP-PC-001 carrier messages.
  */
 
@@ -2930,21 +3196,19 @@ sealed class SessionException: kotlin.Exception() {
     }
     
     /**
-     * A CirclePost error (`detail` names it); `outcome_unknown` says whether a mutating request
-     * may have been applied. `code` is the Problem code, if any.
+     * A CirclePost error, as the core's `CirclePostError`; `outcome_unknown`
+     * says whether a mutating request may have been applied.
      */
     class CirclePost(
         
         val `detail`: kotlin.String, 
         
-        val `code`: kotlin.String?, 
-        
-        val `httpStatus`: kotlin.UShort?, 
+        val `error`: CirclePostFailure, 
         
         val `outcomeUnknown`: kotlin.Boolean
         ) : SessionException() {
         override val message
-            get() = "detail=${ `detail` }, code=${ `code` }, httpStatus=${ `httpStatus` }, outcomeUnknown=${ `outcomeUnknown` }"
+            get() = "detail=${ `detail` }, error=${ `error` }, outcomeUnknown=${ `outcomeUnknown` }"
     }
     
     class InvalidInput(
@@ -2998,8 +3262,7 @@ public object FfiConverterTypeSessionException : FfiConverterRustBuffer<SessionE
                 )
             10 -> SessionException.CirclePost(
                 FfiConverterString.read(buf),
-                FfiConverterOptionalString.read(buf),
-                FfiConverterOptionalUShort.read(buf),
+                FfiConverterTypeCirclePostFailure.read(buf),
                 FfiConverterBoolean.read(buf),
                 )
             11 -> SessionException.InvalidInput(
@@ -3058,8 +3321,7 @@ public object FfiConverterTypeSessionException : FfiConverterRustBuffer<SessionE
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
                 + FfiConverterString.allocationSize(value.`detail`)
-                + FfiConverterOptionalString.allocationSize(value.`code`)
-                + FfiConverterOptionalUShort.allocationSize(value.`httpStatus`)
+                + FfiConverterTypeCirclePostFailure.allocationSize(value.`error`)
                 + FfiConverterBoolean.allocationSize(value.`outcomeUnknown`)
             )
             is SessionException.InvalidInput -> (
@@ -3118,8 +3380,7 @@ public object FfiConverterTypeSessionException : FfiConverterRustBuffer<SessionE
             is SessionException.CirclePost -> {
                 buf.putInt(10)
                 FfiConverterString.write(value.`detail`, buf)
-                FfiConverterOptionalString.write(value.`code`, buf)
-                FfiConverterOptionalUShort.write(value.`httpStatus`, buf)
+                FfiConverterTypeCirclePostFailure.write(value.`error`, buf)
                 FfiConverterBoolean.write(value.`outcomeUnknown`, buf)
                 Unit
             }
@@ -3435,38 +3696,6 @@ public object FfiConverterTypeSignerError : FfiConverterRustBuffer<SignerExcepti
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
     }
 
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalUShort: FfiConverterRustBuffer<kotlin.UShort?> {
-    override fun read(buf: ByteBuffer): kotlin.UShort? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterUShort.read(buf)
-    }
-
-    override fun allocationSize(value: kotlin.UShort?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterUShort.allocationSize(value)
-        }
-    }
-
-    override fun write(value: kotlin.UShort?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterUShort.write(value, buf)
-        }
-    }
 }
 
 

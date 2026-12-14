@@ -26,6 +26,8 @@ let package = Package(
         .target(name: "CircleSDK", dependencies: [.product(name: "Crypto", package: "swift-crypto")]),
         .target(name: "CircleFormation", dependencies: ["CircleSDK", "CircleMLS"]),
         .target(name: "CircleCore", dependencies: ["CircleSDK", "CircleMLS", .product(name: "Crypto", package: "swift-crypto")]),
+        .target(name: "CirclePost", dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK"]),
+        .testTarget(name: "CirclePostTests", dependencies: ["CirclePost"]),
         .target(
             name: "CircleChatKit",
             dependencies: ["CircleCore", "CircleFormation", "CircleMLS", "CircleSDK", .product(name: "Crypto", package: "swift-crypto")]
