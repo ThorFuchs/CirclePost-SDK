@@ -8,7 +8,12 @@
 // Provider-assigned CircleID once it is pinned.
 package org.circle.mls
 
+import org.circlepost.ffi.AuthorizationSigner
 import org.circlepost.ffi.CodeMessageKind
+import org.circlepost.ffi.CoreSession
+import org.circlepost.ffi.SessionCommand
+import org.circlepost.ffi.SessionException
+import org.circlepost.ffi.SignerException
 import org.circlepost.ffi.codeMessageInfo
 import org.circlepost.ffi.codeNameplate
 import org.junit.jupiter.api.Assertions.assertArrayEquals
@@ -290,6 +295,27 @@ class CircleMlsSmokeTest {
                 assertEquals(FormationStage.ACTIVATED, activated.stage)
                 assertTrue(activated.keysErased)
                 a.prepareApplication(circle, 0uL, messageId(1), "x".toByteArray(), null)
+            }
+        }
+    }
+    /** S16b-2: the core session's FFI surface and the signer callback load in Kotlin (SDK-D21 §3). */
+    @Test
+    fun coreSessionRefusesMalformedInputAtTheBoundary() {
+        val circle = "AAECAwQFBgcICQoLDA0ODw"
+        val member = "AQEBAQEBAQEBAQEBAQEBAQ"
+        val locked = object : AuthorizationSigner {
+            override fun keyId(): String = "AgICAgICAgICAgICAgICAg"
+            override fun sign(message: ByteArray): ByteArray = throw SignerException.KeyStore("device locked")
+        }
+        CircleMls.openInMemory().use { engine ->
+            assertThrows<SessionException.InvalidInput> { CoreSession(engine, "http://delivery.example", circle, member) }
+            assertThrows<SessionException.InvalidInput> { CoreSession(engine, ORIGIN, "short", member) }
+            CoreSession(engine, ORIGIN, circle, member).use { session ->
+                assertThrows<SessionException.InvalidInput> {
+                    session.start(SessionCommand.RotateKey(ByteArray(31)), locked, null, 1_796_040_000uL)
+                }
+                assertThrows<SessionException> { session.start(SessionCommand.Pull, locked, null, 1_796_040_000uL) }
+                assertTrue(!session.inProgress())
             }
         }
     }

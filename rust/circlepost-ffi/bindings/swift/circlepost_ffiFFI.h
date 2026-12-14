@@ -243,6 +243,85 @@ typedef void (*UniffiForeignFutureCompleteVoid)(uint64_t, UniffiForeignFutureRes
     );
 
 #endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_AUTHORIZATION_SIGNER_METHOD0
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_AUTHORIZATION_SIGNER_METHOD0
+typedef void (*UniffiCallbackInterfaceAuthorizationSignerMethod0)(uint64_t, RustBuffer* _Nonnull, 
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_AUTHORIZATION_SIGNER_METHOD1
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_AUTHORIZATION_SIGNER_METHOD1
+typedef void (*UniffiCallbackInterfaceAuthorizationSignerMethod1)(uint64_t, RustBuffer, RustBuffer* _Nonnull, 
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_AUTHORIZATION_SIGNER
+#define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_AUTHORIZATION_SIGNER
+typedef struct UniffiVTableCallbackInterfaceAuthorizationSigner {
+    UniffiCallbackInterfaceFree _Nonnull uniffiFree;
+    UniffiCallbackInterfaceClone _Nonnull uniffiClone;
+    UniffiCallbackInterfaceAuthorizationSignerMethod0 _Nonnull keyId;
+    UniffiCallbackInterfaceAuthorizationSignerMethod1 _Nonnull sign;
+} UniffiVTableCallbackInterfaceAuthorizationSigner;
+
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_CLONE_AUTHORIZATIONSIGNER
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_CLONE_AUTHORIZATIONSIGNER
+uint64_t uniffi_circlepost_ffi_fn_clone_authorizationsigner(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_FREE_AUTHORIZATIONSIGNER
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_FREE_AUTHORIZATIONSIGNER
+void uniffi_circlepost_ffi_fn_free_authorizationsigner(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_INIT_CALLBACK_VTABLE_AUTHORIZATIONSIGNER
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_INIT_CALLBACK_VTABLE_AUTHORIZATIONSIGNER
+void uniffi_circlepost_ffi_fn_init_callback_vtable_authorizationsigner(const UniffiVTableCallbackInterfaceAuthorizationSigner* _Nonnull vtable
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_METHOD_AUTHORIZATIONSIGNER_KEY_ID
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_METHOD_AUTHORIZATIONSIGNER_KEY_ID
+RustBuffer uniffi_circlepost_ffi_fn_method_authorizationsigner_key_id(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_METHOD_AUTHORIZATIONSIGNER_SIGN
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_METHOD_AUTHORIZATIONSIGNER_SIGN
+RustBuffer uniffi_circlepost_ffi_fn_method_authorizationsigner_sign(uint64_t ptr, RustBuffer message, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_CLONE_CORESESSION
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_CLONE_CORESESSION
+uint64_t uniffi_circlepost_ffi_fn_clone_coresession(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_FREE_CORESESSION
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_FREE_CORESESSION
+void uniffi_circlepost_ffi_fn_free_coresession(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_CONSTRUCTOR_CORESESSION_NEW
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_CONSTRUCTOR_CORESESSION_NEW
+uint64_t uniffi_circlepost_ffi_fn_constructor_coresession_new(uint64_t engine, RustBuffer delivery_origin, RustBuffer circle_id, RustBuffer member_id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_METHOD_CORESESSION_IN_PROGRESS
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_METHOD_CORESESSION_IN_PROGRESS
+int8_t uniffi_circlepost_ffi_fn_method_coresession_in_progress(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_METHOD_CORESESSION_ON_RESPONSE
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_METHOD_CORESESSION_ON_RESPONSE
+RustBuffer uniffi_circlepost_ffi_fn_method_coresession_on_response(uint64_t ptr, uint64_t id, RustBuffer result, uint64_t signer, RustBuffer next, uint64_t now, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_METHOD_CORESESSION_START
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_METHOD_CORESESSION_START
+RustBuffer uniffi_circlepost_ffi_fn_method_coresession_start(uint64_t ptr, RustBuffer command, uint64_t signer, RustBuffer next, uint64_t now, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_FUNC_CODE_MESSAGE_INFO
 #define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_FN_FUNC_CODE_MESSAGE_INFO
 RustBuffer uniffi_circlepost_ffi_fn_func_code_message_info(RustBuffer message, RustCallStatus *_Nonnull out_status
@@ -522,6 +601,42 @@ uint16_t uniffi_circlepost_ffi_checksum_func_code_message_info(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_CHECKSUM_FUNC_CODE_NAMEPLATE
 #define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_CHECKSUM_FUNC_CODE_NAMEPLATE
 uint16_t uniffi_circlepost_ffi_checksum_func_code_nameplate(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_CHECKSUM_METHOD_AUTHORIZATIONSIGNER_KEY_ID
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_CHECKSUM_METHOD_AUTHORIZATIONSIGNER_KEY_ID
+uint16_t uniffi_circlepost_ffi_checksum_method_authorizationsigner_key_id(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_CHECKSUM_METHOD_AUTHORIZATIONSIGNER_SIGN
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_CHECKSUM_METHOD_AUTHORIZATIONSIGNER_SIGN
+uint16_t uniffi_circlepost_ffi_checksum_method_authorizationsigner_sign(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_CHECKSUM_METHOD_CORESESSION_IN_PROGRESS
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_CHECKSUM_METHOD_CORESESSION_IN_PROGRESS
+uint16_t uniffi_circlepost_ffi_checksum_method_coresession_in_progress(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_CHECKSUM_METHOD_CORESESSION_ON_RESPONSE
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_CHECKSUM_METHOD_CORESESSION_ON_RESPONSE
+uint16_t uniffi_circlepost_ffi_checksum_method_coresession_on_response(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_CHECKSUM_METHOD_CORESESSION_START
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_CHECKSUM_METHOD_CORESESSION_START
+uint16_t uniffi_circlepost_ffi_checksum_method_coresession_start(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_CHECKSUM_CONSTRUCTOR_CORESESSION_NEW
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_FFI_CHECKSUM_CONSTRUCTOR_CORESESSION_NEW
+uint16_t uniffi_circlepost_ffi_checksum_constructor_coresession_new(void
     
 );
 #endif
