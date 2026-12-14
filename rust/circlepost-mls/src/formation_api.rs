@@ -148,7 +148,7 @@ pub struct FormationStatus {
     pub readiness_count: u32,
     pub member_count: u32,
     /// CirclePost provider custody, once finalization has started.
-    pub provider: Option<ProviderProgress>,
+    pub delivery: Option<DeliveryProgress>,
     /// Temporary formation keys and caches are erased (§5.5).
     pub keys_erased: bool,
     /// The unfinished MLS state of this attempt is discarded (§5.5).
@@ -157,7 +157,7 @@ pub struct FormationStatus {
 
 /// Validated provider observation (CP-FP-001 §5.5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
-pub enum ProviderObservation {
+pub enum DeliveryObservation {
     Unknown,
     Pending,
     /// `409 formation_already_active` to an abort: not a full active status.
@@ -172,8 +172,8 @@ pub enum ProviderObservation {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
-pub struct ProviderProgress {
-    pub observation: ProviderObservation,
+pub struct DeliveryProgress {
+    pub observation: DeliveryObservation,
     /// Pre-E attempts used of 64.
     pub attempts_used: u32,
     /// No request before this time.
@@ -188,7 +188,7 @@ pub struct ProviderProgress {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
-pub enum ProviderOperation {
+pub enum DeliveryOperation {
     /// `PUT /v1/formations/{formationID}` (creator).
     Provision,
     /// `POST /v1/formations/{formationID}/activation`.
@@ -203,9 +203,9 @@ pub enum ProviderOperation {
 /// formationID, memberID, keyID}, and report the result with the same
 /// `dispatch`. No CircleID is sent: the provider assigns it.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
-pub struct ProviderRequest {
+pub struct DeliveryRequest {
     pub dispatch: u64,
-    pub operation: ProviderOperation,
+    pub operation: DeliveryOperation,
     pub formation_id: String,
     pub member_id: String,
     pub key_id: String,
@@ -214,8 +214,8 @@ pub struct ProviderRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
-pub enum ProviderStep {
-    Send { request: ProviderRequest },
+pub enum DeliveryStep {
+    Send { request: DeliveryRequest },
     /// Nothing before this trusted time (backoff or Retry-After).
     Wait { not_before: u64 },
     /// Nothing to send automatically; the reason is for the UI.
@@ -224,7 +224,7 @@ pub enum ProviderStep {
 
 /// A CircleStatus decoded by the validating CirclePost client.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
-pub struct ProviderCircleStatus {
+pub struct DeliveryCircleStatus {
     /// The provider-assigned CircleID. Pinned from the first validated
     /// status; a different value later halts the attempt (sticky conflict).
     pub circle_id: String,
@@ -242,9 +242,9 @@ pub struct ProviderCircleStatus {
 
 /// The correlated result of one dispatched request.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
-pub enum ProviderOutcome {
+pub enum DeliveryOutcome {
     /// A contract-validated CircleStatus success.
-    Status { http_status: u16, status: ProviderCircleStatus },
+    Status { http_status: u16, status: DeliveryCircleStatus },
     /// A contract-validated CirclePost Problem.
     Problem { http_status: u16, code: String, retry_after: Option<u64> },
     /// Timeout, transport failure, untrusted or inconsistent response: the
@@ -252,16 +252,16 @@ pub enum ProviderOutcome {
     Unknown { reason: String },
 }
 
-fn observation(o: Observation) -> ProviderObservation {
+fn observation(o: Observation) -> DeliveryObservation {
     match o {
-        Observation::Unknown => ProviderObservation::Unknown,
-        Observation::Pending => ProviderObservation::Pending,
-        Observation::ActiveReported => ProviderObservation::ActiveReported,
-        Observation::Active => ProviderObservation::Active,
-        Observation::Aborted => ProviderObservation::Aborted,
-        Observation::Expired => ProviderObservation::Expired,
-        Observation::ExpiredHistoryUnknown => ProviderObservation::ExpiredHistoryUnknown,
-        Observation::Closed => ProviderObservation::Closed,
+        Observation::Unknown => DeliveryObservation::Unknown,
+        Observation::Pending => DeliveryObservation::Pending,
+        Observation::ActiveReported => DeliveryObservation::ActiveReported,
+        Observation::Active => DeliveryObservation::Active,
+        Observation::Aborted => DeliveryObservation::Aborted,
+        Observation::Expired => DeliveryObservation::Expired,
+        Observation::ExpiredHistoryUnknown => DeliveryObservation::ExpiredHistoryUnknown,
+        Observation::Closed => DeliveryObservation::Closed,
     }
 }
 
@@ -446,9 +446,9 @@ pub(crate) fn status(state: &FormationState) -> Result<FormationStatus> {
         roster_commitment: fin.and_then(|f| f.r.clone()),
         readiness_count: fin.map_or(0, |f| f.readiness.len() as u32),
         member_count: manifest.and_then(|m| m["slots"].as_array()).map_or(0, |a| a.len() as u32),
-        provider: fin.map(|f| {
+        delivery: fin.map(|f| {
             let p = &f.provider;
-            ProviderProgress {
+            DeliveryProgress {
                 observation: observation(p.observation),
                 attempts_used: p.attempts,
                 next_attempt_at: p.next_not_before,
@@ -671,7 +671,7 @@ impl CircleMls {
     }
 
     /// After G03: the values for CirclePost activation (informational; the requests
-    /// themselves come from [`Self::formation_provider_step`]).
+    /// themselves come from [`Self::formation_delivery_step`]).
     pub fn formation_activation(&self, formation_id: String) -> Result<FormationActivation> {
         self.with_tx(|tx| {
             let (state, _) = load(tx, &formation_id)?;
@@ -698,7 +698,7 @@ impl CircleMls {
     /// stop, then returns one signed advisory stop per bound counterpart
     /// (none before the own binding: then the stop is local only). With
     /// `provider_abort`, also schedules the provider formation-abort (needs a
-    /// fixed R, before E) through [`Self::formation_provider_step`].
+    /// fixed R, before E) through [`Self::formation_delivery_step`].
     pub fn formation_abort(&self, formation_id: String, reason: String, provider_abort: bool, now: u64) -> Result<FormationOutput> {
         self.with_tx(|tx| {
             let (mut state, engine) = load(tx, &formation_id)?;
@@ -725,9 +725,9 @@ impl CircleMls {
 
     /// The next provider request, a wait, or why nothing is due. A returned
     /// request is already durably recorded as possibly exposed and counted;
-    /// send it at most once and report with [`Self::formation_provider_outcome`].
+    /// send it at most once and report with [`Self::formation_delivery_outcome`].
     /// A later step supersedes an unreported request.
-    pub fn formation_provider_step(&self, formation_id: String, now: u64) -> Result<ProviderStep> {
+    pub fn formation_delivery_step(&self, formation_id: String, now: u64) -> Result<DeliveryStep> {
         self.with_tx(|tx| {
             let (mut state, engine) = load(tx, &formation_id)?;
             state.tick(now)?;
@@ -735,13 +735,13 @@ impl CircleMls {
             let key_id = state.authorization_key["keyID"].as_str().unwrap_or_default().to_string();
             save(tx, &mut state, engine.as_deref())?;
             Ok(match step {
-                provider::Step::Send { dispatch, op, body } => ProviderStep::Send {
-                    request: ProviderRequest {
+                provider::Step::Send { dispatch, op, body } => DeliveryStep::Send {
+                    request: DeliveryRequest {
                         dispatch,
                         operation: match op {
-                            Op::Provision => ProviderOperation::Provision,
-                            Op::Activate => ProviderOperation::Activate,
-                            Op::Abort => ProviderOperation::Abort,
+                            Op::Provision => DeliveryOperation::Provision,
+                            Op::Activate => DeliveryOperation::Activate,
+                            Op::Abort => DeliveryOperation::Abort,
                         },
                         formation_id: state.formation_id.clone(),
                         member_id: state.member_id.clone(),
@@ -749,8 +749,8 @@ impl CircleMls {
                         body,
                     },
                 },
-                provider::Step::Wait(t) => ProviderStep::Wait { not_before: t },
-                provider::Step::Idle(reason) => ProviderStep::Idle { reason },
+                provider::Step::Wait(t) => DeliveryStep::Wait { not_before: t },
+                provider::Step::Idle(reason) => DeliveryStep::Idle { reason },
             })
         })
     }
@@ -761,12 +761,12 @@ impl CircleMls {
     /// transaction); a later different CircleID halts the attempt. Local
     /// activation (the gate for application records) happens only here, on a
     /// matching `200 active`.
-    pub fn formation_provider_outcome(&self, formation_id: String, dispatch: u64, outcome: ProviderOutcome, now: u64) -> Result<FormationStatus> {
+    pub fn formation_delivery_outcome(&self, formation_id: String, dispatch: u64, outcome: DeliveryOutcome, now: u64) -> Result<FormationStatus> {
         self.with_tx(|tx| {
             let (mut state, engine) = load(tx, &formation_id)?;
             state.tick(now)?;
             let outcome = match outcome {
-                ProviderOutcome::Status { http_status, status: s } => provider::Outcome::Status {
+                DeliveryOutcome::Status { http_status, status: s } => provider::Outcome::Status {
                     http: http_status,
                     status: provider::Status {
                         circle_id_taken: store::formation_for_circle(tx, &s.circle_id)?.is_some_and(|f| f != formation_id),
@@ -780,8 +780,8 @@ impl CircleMls {
                         formation_outcome: s.formation_outcome,
                     },
                 },
-                ProviderOutcome::Problem { http_status, code, retry_after } => provider::Outcome::Problem { http: http_status, code, retry_after },
-                ProviderOutcome::Unknown { .. } => provider::Outcome::Unknown,
+                DeliveryOutcome::Problem { http_status, code, retry_after } => provider::Outcome::Problem { http: http_status, code, retry_after },
+                DeliveryOutcome::Unknown { .. } => provider::Outcome::Unknown,
             };
             state.provider_outcome(dispatch, outcome, now)?;
             if let Some(circle_id) = &state.circle_id {
@@ -796,7 +796,7 @@ impl CircleMls {
 
     /// Explicit user resume or foreground re-entry: a new bounded episode
     /// (after E: an explicit reconciliation of already exposed requests).
-    pub fn formation_provider_resume(&self, formation_id: String, now: u64) -> Result<FormationStatus> {
+    pub fn formation_delivery_resume(&self, formation_id: String, now: u64) -> Result<FormationStatus> {
         self.with_tx(|tx| {
             let (mut state, engine) = load(tx, &formation_id)?;
             state.tick(now)?;

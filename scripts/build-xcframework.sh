@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Builds CircleMLSFFI.xcframework from rust/circlepost-mls for iOS devices, the iOS
-# simulator and macOS (arm64 and x86_64 each), plus the matching Swift source
-# file. macOS only: requires Xcode command line tools and rustup.
+# Builds CirclePostFFI.xcframework from rust/circlepost-ffi (the one UniFFI
+# library, SDK-D21) for iOS devices, the iOS simulator and macOS (arm64 and
+# x86_64 each). macOS only: requires Xcode command line tools and rustup.
 #
 #   scripts/build-xcframework.sh            # release build into build/xcframework
 #
-# The output is not committed. The Swift file is the committed binding
-# (rust/circlepost-mls/bindings/swift/circlepost_mls.swift); this script only verifies
-# that it matches the library it packages.
+# The output is not committed. The Swift files are the committed bindings
+# (rust/circlepost-ffi/bindings/swift); this script only verifies that they
+# match the library it packages.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-crate="$root/rust/circlepost-mls"
+crate="$root/rust/circlepost-ffi"
 out="$root/build/xcframework"
 export IPHONEOS_DEPLOYMENT_TARGET=17.0
 export MACOSX_DEPLOYMENT_TARGET=14.0
@@ -41,29 +41,29 @@ done
 
 # The committed bindings must describe exactly this interface.
 cargo build --locked --manifest-path "$crate/Cargo.toml"
-"$root/scripts/circlepost-mls-bindings.sh" --check
+"$root/scripts/circlepost-ffi-bindings.sh" --check
 
 rm -rf "$out"
-mkdir -p "$out/lib/ios" "$out/lib/ios-sim" "$out/lib/macos" "$out/headers/circlepost_mlsFFI"
-lib() { echo "$CARGO_TARGET_DIR/$1/release/libcirclepost_mls.a"; }
+mkdir -p "$out/lib/ios" "$out/lib/ios-sim" "$out/lib/macos" "$out/headers/circlepost_ffiFFI"
+lib() { echo "$CARGO_TARGET_DIR/$1/release/libcirclepost_ffi.a"; }
 cp "$(lib aarch64-apple-ios)" "$out/lib/ios/"
-lipo -create "$(lib aarch64-apple-ios-sim)" "$(lib x86_64-apple-ios)" -output "$out/lib/ios-sim/libcirclepost_mls.a"
-lipo -create "$(lib aarch64-apple-darwin)" "$(lib x86_64-apple-darwin)" -output "$out/lib/macos/libcirclepost_mls.a"
+lipo -create "$(lib aarch64-apple-ios-sim)" "$(lib x86_64-apple-ios)" -output "$out/lib/ios-sim/libcirclepost_ffi.a"
+lipo -create "$(lib aarch64-apple-darwin)" "$(lib x86_64-apple-darwin)" -output "$out/lib/macos/libcirclepost_ffi.a"
 
 # Headers sit in a module-named subdirectory so that several XCFrameworks with
 # a module.modulemap can coexist in one build's include path.
-cp "$crate/bindings/swift/circlepost_mlsFFI.h" "$out/headers/circlepost_mlsFFI/"
-cp "$crate/bindings/swift/circlepost_mlsFFI.modulemap" "$out/headers/circlepost_mlsFFI/module.modulemap"
+cp "$crate/bindings/swift/circlepost_ffiFFI.h" "$crate/bindings/swift/circlepost_mlsFFI.h" "$out/headers/circlepost_ffiFFI/"
+cp "$crate/bindings/swift/circlepost_ffiFFI.modulemap" "$out/headers/circlepost_ffiFFI/module.modulemap"
 
 xcodebuild -create-xcframework \
-  -library "$out/lib/ios/libcirclepost_mls.a" -headers "$out/headers" \
-  -library "$out/lib/ios-sim/libcirclepost_mls.a" -headers "$out/headers" \
-  -library "$out/lib/macos/libcirclepost_mls.a" -headers "$out/headers" \
-  -output "$out/CircleMLSFFI.xcframework"
-cp "$crate/bindings/swift/circlepost_mls.swift" "$out/"
+  -library "$out/lib/ios/libcirclepost_ffi.a" -headers "$out/headers" \
+  -library "$out/lib/ios-sim/libcirclepost_ffi.a" -headers "$out/headers" \
+  -library "$out/lib/macos/libcirclepost_ffi.a" -headers "$out/headers" \
+  -output "$out/CirclePostFFI.xcframework"
+cp "$crate/bindings/swift/circlepost_mls.swift" "$crate/bindings/swift/circlepost_ffi.swift" "$out/"
 strip_appledouble "$out"
 
-(cd "$out" && ditto -c -k --norsrc --noextattr --keepParent CircleMLSFFI.xcframework CircleMLSFFI.xcframework.zip)
-echo "xcframework: $out/CircleMLSFFI.xcframework"
-echo "zip:         $out/CircleMLSFFI.xcframework.zip"
-echo "checksum:    $(swift package compute-checksum "$out/CircleMLSFFI.xcframework.zip")"
+(cd "$out" && ditto -c -k --norsrc --noextattr --keepParent CirclePostFFI.xcframework CirclePostFFI.xcframework.zip)
+echo "xcframework: $out/CirclePostFFI.xcframework"
+echo "zip:         $out/CirclePostFFI.xcframework.zip"
+echo "checksum:    $(swift package compute-checksum "$out/CirclePostFFI.xcframework.zip")"

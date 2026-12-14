@@ -5,7 +5,7 @@ This is the Kotlin port of the Circle SDK, for the JVM and Android. Its decision
 | Module | Package | Contents |
 |---|---|---|
 | `circle-sdk` | `org.circle.sdk` | CirclePost layer: `Octets`, canonical base64url, identifiers and decimals, the strict JSON parser and JCS, the RFC 9421 Ed25519 `RequestSigner`, the 13 `CirclePostOperation`s (Core, Push and the optional `issueAdmissionTokens`), the generated `WireContract`, `ResponseValidator`, strict models, `CirclePostClient`, and `OkHttpTransport` (never retries or redirects by itself) |
-| `circle-mls` | `org.circle.mls` | UniFFI Kotlin bindings of `rust/circlepost-mls` (generated in `rust/circlepost-mls/bindings/kotlin`), loaded over JNA |
+| `circle-mls` | `org.circle.mls`, `org.circlepost.ffi` | UniFFI Kotlin bindings of `libcirclepost_ffi` (namespaces `circlepost_mls` and `circlepost_ffi`, [SDK-D21](../docs/decisions/SDK-D21-s16b-circlepost-ffi.md); generated in `rust/circlepost-ffi/bindings/kotlin`), loaded over JNA |
 | `circle-core` | `org.circle.core` | `CircleSession` (Append, paged Pull, exact resend, self-update, Leave, key rotation) and `FormationProviderDriver` |
 
 Edition: CirclePost `0.1.0-draft.23` (frozen baseline F2), exact equality at discovery. Under E04 the Provider assigns the CircleID: `provisionCircle`, `confirmActivation` and `abortFormation` take the client's `FormationId` and go to `/v1/formations/{formationID}`; every other operation takes the Provider-assigned `CircleId` under `/v1/circles/{circleID}`. The circlepost-mls core pins the CircleID from its first validated provider status (`FormationStatus.circleId`, `null` before) and treats a different later value as a conflict; open the session with `CircleSession.forFormation`. The optional client admission profile (CP-CA-001) is implemented for enrollment tokens ([SDK-D15](../docs/decisions/SDK-D15-client-admission.md), PROPOSED). `org.circle.core.AdmissionWallet` keeps tokens per profile directory and origin. `FormationProviderDriver(admission = …)` sends a bound token with provision and, if required, with activation. `CirclePostClient.issueAdmissionTokens` is the unauthenticated issuance call.
@@ -15,14 +15,14 @@ Toolchain: Gradle 9.9.4 (pinned wrapper with checksum), Kotlin 2.5.0, bytecode f
 ## Test
 
 ```bash
-cargo build --lib --manifest-path rust/Cargo.toml -p circlepost-mls
+cargo build --lib --manifest-path rust/Cargo.toml -p circlepost-ffi
 ```
 
 ```bash
 kotlin/gradlew --project-dir kotlin test
 ```
 
-- The `circle-mls` and `circle-core` tests load `libcirclepost_mls` from `rust/target/debug`. Set `CIRCLE_MLS_LIB_DIR` to load it from another directory.
+- The `circle-mls` and `circle-core` tests load `libcirclepost_ffi` from `rust/target/debug`. Set `CIRCLE_MLS_LIB_DIR` to load it from another directory.
 - The `circle-sdk` tests read the specification fixtures from `Tests/CircleSDKTests/Fixtures`, the same files as the Swift tests.
 
 Interop against a local provider, with one provider per test:
@@ -36,7 +36,7 @@ The provider defaults to the Node harness. Set `CIRCLE_INTEROP_PROVIDER=swift` t
 ## Regenerate
 
 ```bash
-scripts/circlepost-mls-bindings.sh
+scripts/circlepost-ffi-bindings.sh
 ```
 
 ```bash

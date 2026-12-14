@@ -6,9 +6,9 @@ package org.circle.core
 
 import kotlinx.coroutines.runBlocking
 import org.circle.mls.CircleMls
-import org.circle.mls.ProviderOperation
-import org.circle.mls.ProviderOutcome
-import org.circle.mls.ProviderRequest
+import org.circle.mls.DeliveryOperation
+import org.circle.mls.DeliveryOutcome
+import org.circle.mls.DeliveryRequest
 import org.circle.mls.admissionVerifyToken
 import org.circle.sdk.AuthorizationKey
 import org.circle.sdk.Base64Url
@@ -208,7 +208,7 @@ class AdmissionWalletTest {
     private val statusBody = """{"circleID":"AAECAwQFBgcICQoLDA0ODw","state":"pending","rosterCommitment":"${"A".repeat(43)}",""" +
         """"rosterSize":2,"confirmationsReceived":0,"formationID":"$formation","expiresAt":1800086400,"formationOutcome":"pending"}"""
     private fun created() = HttpResponse(201, mapOf("Cache-Control" to "no-store", "Content-Type" to "application/json"), Octets.utf8(statusBody))
-    private fun provision() = ProviderRequest(7uL, ProviderOperation.PROVISION, formation, credential.memberId.text, credential.key.keyId.text, "{}".toByteArray())
+    private fun provision() = DeliveryRequest(7uL, DeliveryOperation.PROVISION, formation, credential.memberId.text, credential.key.keyId.text, "{}".toByteArray())
 
     private fun driver(front: AdmissionFront, w: AdmissionWallet) = FormationProviderDriver(
         CircleMls.openInMemory(), CirclePostClient(origin, front.transport, clock = { now.toLong() }), credential, admission = w, clock = { now },
@@ -227,10 +227,10 @@ class AdmissionWalletTest {
         }
         val w = wallet(front, profile("a"))
         val d = driver(front, w)
-        assertTrue(d.send(provision()) is ProviderOutcome.Problem)
-        assertTrue(d.send(provision()) is ProviderOutcome.Status)
+        assertTrue(d.send(provision()) is DeliveryOutcome.Problem)
+        assertTrue(d.send(provision()) is DeliveryOutcome.Status)
         assertEquals(front.provisionTokens[0], front.provisionTokens[1], "a 503 retry sends the same token")
-        assertTrue(d.send(provision()) is ProviderOutcome.Status)
+        assertTrue(d.send(provision()) is DeliveryOutcome.Status)
         assertNull(front.provisionTokens[2], "an identical retry after acceptance carries no token")
         assertEquals(2, w.available())
 
@@ -238,14 +238,14 @@ class AdmissionWalletTest {
         val front2 = AdmissionFront { created() }
         front2.refuseProvisions = 1
         val w2 = wallet(front2, profile("b"))
-        assertTrue(driver(front2, w2).send(provision()) is ProviderOutcome.Status)
+        assertTrue(driver(front2, w2).send(provision()) is DeliveryOutcome.Status)
         assertEquals(2, front2.provisionTokens.size)
         assertNotEquals(front2.provisionTokens[0], front2.provisionTokens[1], "the refused token is not sent again")
 
         // Two refusals: the second reaches the core as a definite 403.
         val front3 = AdmissionFront { created() }
         front3.refuseProvisions = 2
-        val refused = driver(front3, wallet(front3, profile("c"))).send(provision()) as ProviderOutcome.Problem
+        val refused = driver(front3, wallet(front3, profile("c"))).send(provision()) as DeliveryOutcome.Problem
         assertEquals(403.toUShort(), refused.httpStatus)
         assertEquals("circlepost.admission_required", refused.code)
         assertEquals(2, front3.provisionTokens.size, "exactly one retry with a fresh token")

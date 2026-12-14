@@ -1,6 +1,6 @@
 //! The formation delivery exchange (SDK-D18 §2): a due step becomes the
 //! exact signed CirclePost request, and every completed call maps to the
-//! outcome the Swift `FormationProviderDriver` reported before S15b.
+//! outcome the Swift `FormationDeliveryDriver` reported before S15b.
 
 mod common;
 

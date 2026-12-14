@@ -80,7 +80,7 @@ impl Observation {
 
 /// Durable provider-side custody of one attempt.
 #[derive(Serialize, Deserialize, Clone, Default)]
-pub struct ProviderState {
+pub struct DeliveryState {
     /// Own readiness may have escaped.
     pub r_exp: bool,
     /// Own creator provision may have escaped.
@@ -142,7 +142,7 @@ pub enum Outcome {
 }
 
 impl FormationState {
-    fn provider(&mut self) -> &mut ProviderState {
+    fn provider(&mut self) -> &mut DeliveryState {
         &mut self.finalization.as_mut().expect("finalization").provider
     }
 

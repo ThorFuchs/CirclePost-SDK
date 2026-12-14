@@ -364,6 +364,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "circlepost-ffi"
+version = "0.1.0"
+dependencies = [
+ "circlepost-core",
+ "circlepost-mls",
+ "uniffi",
+]
+
+[[package]]
 name = "circlepost-mls"
 version = "0.1.0"
 dependencies = [

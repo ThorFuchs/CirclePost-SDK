@@ -1,0 +1,11 @@
+# UniFFI binding options (library mode reads this file from the crate root).
+# Both namespaces of libcirclepost_ffi share one Swift C module
+# (circlepost_ffiFFI, one module map over both headers); Kotlin loads the
+# `circlepost_ffi` shared library through JNA.
+[bindings.swift]
+ffi_module_name = "circlepost_ffiFFI"
+ffi_module_filename = "circlepost_ffiFFI"
+
+[bindings.kotlin]
+package_name = "org.circlepost.ffi"
+cdylib_name = "circlepost_ffi"

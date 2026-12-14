@@ -1,6 +1,6 @@
 // Smoke test of the UniFFI Kotlin bindings on the JVM (JNA): formation,
 // framed log records and ordered receive across the FFI boundary. Port of
-// rust/circlepost-mls/swift-smoke/Tests/CircleMLSSmokeTests. Local engine evidence
+// rust/circlepost-ffi/swift-smoke/Tests/CircleMLSSmokeTests. Local engine evidence
 // only; the protocol behaviour itself is covered by the Rust tests.
 //
 // CirclePost 0.1.0-draft.23 (E04): the formation and the MLS group are keyed by the
@@ -8,6 +8,9 @@
 // Provider-assigned CircleID once it is pinned.
 package org.circle.mls
 
+import org.circlepost.ffi.CodeMessageKind
+import org.circlepost.ffi.codeMessageInfo
+import org.circlepost.ffi.codeNameplate
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -262,27 +265,27 @@ class CircleMlsSmokeTest {
                 assertTrue(body.decodeToString().contains("\"formationID\":\"${created.formationId}\""))
                 assertTrue(!body.decodeToString().contains("circleID"), "the provision body carries no CircleID")
                 // Local activation only through a validated provider answer (§6.2).
-                val provision = a.formationProviderStep(created.formationId, f + 50uL) as ProviderStep.Send
-                assertEquals(ProviderOperation.PROVISION, provision.request.operation)
+                val provision = a.formationDeliveryStep(created.formationId, f + 50uL) as DeliveryStep.Send
+                assertEquals(DeliveryOperation.PROVISION, provision.request.operation)
                 assertEquals(created.formationId, provision.request.formationId)
                 assertArrayEquals(body, provision.request.body)
                 val circle = CIRCLE
-                fun status(state: String, outcome: String, count: ULong) = ProviderCircleStatus(
+                fun status(state: String, outcome: String, count: ULong) = DeliveryCircleStatus(
                     circle, created.formationId, activation.rosterCommitment, 2uL, count, activation.expiresAt, state, outcome,
                 )
-                val provisioned = a.formationProviderOutcome(
+                val provisioned = a.formationDeliveryOutcome(
                     created.formationId, provision.request.dispatch,
-                    ProviderOutcome.Status(201.toUShort(), status("pending", "pending", 0uL)), f + 51uL,
+                    DeliveryOutcome.Status(201.toUShort(), status("pending", "pending", 0uL)), f + 51uL,
                 )
                 // Pinned from the first validated status; still gated until activation.
                 assertEquals(circle, provisioned.circleId)
                 assertEquals(1uL, a.status(circle).epoch)
                 assertThrows<CircleMlsException> { a.prepareApplication(circle, 0uL, messageId(1), "x".toByteArray(), null) }
-                val confirm = a.formationProviderStep(created.formationId, f + 51uL) as ProviderStep.Send
-                assertEquals(ProviderOperation.ACTIVATE, confirm.request.operation)
-                val activated = a.formationProviderOutcome(
+                val confirm = a.formationDeliveryStep(created.formationId, f + 51uL) as DeliveryStep.Send
+                assertEquals(DeliveryOperation.ACTIVATE, confirm.request.operation)
+                val activated = a.formationDeliveryOutcome(
                     created.formationId, confirm.request.dispatch,
-                    ProviderOutcome.Status(200.toUShort(), status("active", "activated", 2uL)), f + 52uL,
+                    DeliveryOutcome.Status(200.toUShort(), status("active", "activated", 2uL)), f + 52uL,
                 )
                 assertEquals(FormationStage.ACTIVATED, activated.stage)
                 assertTrue(activated.keysErased)
