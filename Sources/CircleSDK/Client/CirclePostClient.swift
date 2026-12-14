@@ -36,7 +36,7 @@ public struct CircleStatusResult: Sendable, Equatable {
 /// `CirclePostError.problem` for the caller's backoff policy.
 public struct CirclePostClient: Sendable {
     public let origin: DeliveryOrigin
-    let transport: any CirclePostTransport
+    public let transport: any CirclePostTransport
     let signer: RequestSigner
     let clock: @Sendable () -> Int64
     let signatureLifetime: Int64
