@@ -32,8 +32,24 @@ export SQLITE3_LIB_DIR="$sqlite" SQLITE3_INCLUDE_DIR="$sqlite" LD_LIBRARY_PATH="
 cargo test --locked --manifest-path "$root/rust/Cargo.toml" -p circlepost-mls -p circlepost-ffi
 
 # The library must take SQLite from outside: no definition of its own.
+# (cargo test alone does not put the static library at this path.)
+cargo build --locked --manifest-path "$root/rust/Cargo.toml" -p circlepost-ffi
 lib="$CARGO_TARGET_DIR/debug/libcirclepost_ffi.a"
+[ -f "$lib" ] || { echo "$lib is missing" >&2; exit 1; }
 if nm -g --defined-only "$lib" 2>/dev/null | grep -E ' T sqlite3_(open|prepare|step)'; then
   echo "$lib contains its own SQLite" >&2
+  exit 1
+fi
+
+# Every SQLite function the library names must exist in that version. The
+# tests above cannot show this: the linker drops unused code, but a debug
+# build or a test bundle on Apple keeps it and then does not load. (nm ends
+# with an error for archive members that are not object files.)
+{ nm "$lib" 2>/dev/null || true; } | sed -n 's/^ *U \(sqlite3_[a-z0-9_]*\)$/\1/p' | sort -u >"$work/used"
+nm -D --defined-only "$sqlite/libsqlite3.so" | sed -n 's/^.* T \(sqlite3_[a-z0-9_]*\)$/\1/p' | sort -u >"$work/defined"
+[ -s "$work/used" ] || { echo "$lib names no SQLite function; the check reads nothing" >&2; exit 1; }
+missing="$(comm -23 "$work/used" "$work/defined")"
+if [ -n "$missing" ]; then
+  printf 'not in the oldest supported SQLite:\n%s\n' "$missing" >&2
   exit 1
 fi
