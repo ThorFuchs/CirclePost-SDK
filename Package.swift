@@ -76,7 +76,7 @@ let package = Package(
     dependencies: [
         // On Apple platforms `Crypto` re-exports CryptoKit; on Linux it uses BoringSSL.
         .package(url: "https://github.com/apple/swift-crypto.git", "3.0.0" ..< "6.0.0"),
-        .package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", from: "1.5.1"),
+        .package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", from: "1.7.0"),
     ],
     targets: targets
 )

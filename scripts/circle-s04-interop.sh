@@ -135,8 +135,8 @@ elif [ -n "$destination" ]; then
   xcodebuild build-for-testing "${xcflags[@]}" -quiet
   # xcodebuild hands its own TEST_RUNNER_* environment (prefix removed) to the
   # test process; as build-setting arguments they would not arrive.
-  run_test() { TEST_RUNNER_CDA_S04_PORT="$CIRCLEPOST_S04_PORT" TEST_RUNNER_CDA_S04_ORIGIN="$CIRCLEPOST_S04_ORIGIN" \
-    TEST_RUNNER_CDA_S04_CONTROL="$CIRCLEPOST_S04_CONTROL" \
+  run_test() { TEST_RUNNER_CIRCLEPOST_S04_PORT="$CIRCLEPOST_S04_PORT" TEST_RUNNER_CIRCLEPOST_S04_ORIGIN="$CIRCLEPOST_S04_ORIGIN" \
+    TEST_RUNNER_CIRCLEPOST_S04_CONTROL="$CIRCLEPOST_S04_CONTROL" \
     xcodebuild test-without-building "${xcflags[@]}" -only-testing:"CircleInteropTests/$1"; }
 else
   crate="$root/rust/circlepost-ffi"
