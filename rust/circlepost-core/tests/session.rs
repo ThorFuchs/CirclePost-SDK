@@ -84,6 +84,14 @@ impl SessionEngine for Fake {
         self.receipts.push((message_id.into(), sequence));
         Ok(())
     }
+    fn release_expired(&mut self, message_id: &str) -> EngineResult<bool> {
+        assert_eq!(self.pending.as_ref().map(|p| p.message_id.as_str()), Some(message_id));
+        if !self.receipts.is_empty() {
+            return Ok(false);
+        }
+        self.pending = None;
+        Ok(true)
+    }
     fn begin_leave(&mut self) -> EngineResult<()> {
         self.leaving = true;
         Ok(())
@@ -443,4 +451,74 @@ fn one_command_at_a_time_and_stale_answers_are_ignored() {
     let done = h.session.on_response(id, Ok(page_after(0, &[], 0, false, false)), &mut h.engine, keys, NOW, &mut h.rng).unwrap();
     assert!(matches!(done, Step::Done(Completion::Pulled(_))));
     assert_eq!(h.session.on_response(id, Ok(page_after(0, &[], 0, false, false)), &mut h.engine, keys, NOW, &mut h.rng), Ok(Step::Ignored));
+}
+
+fn expired() -> HttpResponse {
+    problem(410, "circlepost.message_id_expired", "", &[])
+}
+
+/// A record prepared at head 0 whose issuedAt lies `age` seconds back.
+fn pending(age: u64, cancelled: bool) -> PreparedRecord {
+    let message_id = format!("m1.{}.{}", NOW - age, Id16::from_bytes([5; 16]).text());
+    PreparedRecord { message_id, at_head: 0, bytes: b"hello".to_vec(), cancelled }
+}
+
+#[test]
+fn an_expired_record_is_released_only_by_an_unchanged_active_head_read_afterwards() {
+    let mut h = Harness::new();
+    h.engine.pending = Some(pending(90_000, false));
+    let id = h.engine.pending.as_ref().unwrap().message_id.clone();
+    let done = h.run(Command::ResumePending, |r, _| Ok(if is_fetch(r) { page_after(0, &[], 0, false, false) } else { expired() })).unwrap();
+    assert_eq!(done, Completion::Sent(SendOutcome::NotAccepted { message_id: id }));
+    assert!(h.engine.pending.is_none());
+    // The head was requested after the refusal.
+    assert_eq!(h.sent.iter().map(is_fetch).collect::<Vec<_>>(), [false, true]);
+}
+
+#[test]
+fn an_expired_record_stays_pending_without_the_full_evidence() {
+    // The Pull after the refusal fails.
+    let mut h = Harness::new();
+    h.engine.pending = Some(pending(90_000, false));
+    assert!(h.run(Command::ResumePending, |r, _| if is_fetch(r) { Err(TransportFailure::Network("reset".into())) } else { Ok(expired()) }).is_err());
+    assert!(h.engine.pending.is_some());
+
+    // A receipt is known.
+    h.engine.receipts.push((h.engine.pending.as_ref().unwrap().message_id.clone(), 1));
+    let done = h.run(Command::ResumePending, |r, _| Ok(if is_fetch(r) { page_after(0, &[], 0, false, false) } else { expired() })).unwrap();
+    assert!(matches!(done, Completion::Sent(SendOutcome::Pending { reason, .. }) if reason == "circlepost.message_id_expired"));
+    assert!(h.engine.pending.is_some());
+
+    // The Circle is closed.
+    let mut h = Harness::new();
+    h.engine.pending = Some(pending(90_000, false));
+    let closed = h.run(Command::ResumePending, |r, _| Ok(if is_fetch(r) { page_after(0, &[], 0, false, true) } else { expired() }));
+    assert_eq!(closed, Err(SessionError::Closed { final_head: Some(0) }));
+    assert!(h.engine.pending.is_some());
+}
+
+#[test]
+fn beyond_the_predecessor_the_log_decides_an_expired_record() {
+    for own in [false, true] {
+        let mut h = Harness::new();
+        h.engine.pending = Some(pending(90_000, false));
+        let id = h.engine.pending.as_ref().unwrap().message_id.clone();
+        let entry = if own { message(1, ME, &id, b"hello") } else { message(1, PEER, &mid(9), b"winner") };
+        let done = h
+            .run(Command::ResumePending, |r, _| Ok(if is_fetch(r) { page_after(0, std::slice::from_ref(&entry), 1, false, false) } else { expired() }))
+            .unwrap();
+        let expected =
+            if own { SendOutcome::Accepted { message_id: id, sequence: 1 } } else { SendOutcome::NotAccepted { message_id: id } };
+        assert_eq!(done, Completion::Sent(expected));
+    }
+}
+
+#[test]
+fn a_cancelled_record_is_retried_only_once_it_cannot_be_admitted() {
+    let mut h = Harness::new();
+    h.engine.pending = Some(pending(86_459, true));
+    assert_eq!(h.run(Command::ResumePending, |_, _| panic!("too early")).unwrap(), Completion::NothingPending);
+    h.engine.pending = Some(pending(86_460, true));
+    let done = h.run(Command::ResumePending, |r, _| Ok(if is_fetch(r) { page_after(0, &[], 0, false, false) } else { expired() })).unwrap();
+    assert!(matches!(done, Completion::Sent(SendOutcome::NotAccepted { .. })));
 }

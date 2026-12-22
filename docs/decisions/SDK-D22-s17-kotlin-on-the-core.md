@@ -1,6 +1,6 @@
 # SDK-D22 — S17: Kotlin onto the core, outcome rules of CP-E06, Android
 
-**Status:** ACCEPTED — owner decision 2026-12-22 ("Ja, Kotlin und Android", with all recommendations of §4). §1 is done. Nothing in §2–§3 is implemented yet.
+**Status:** ACCEPTED — owner decision 2026-12-22 ("Ja, Kotlin und Android", with all recommendations of §4). §1 is done. S17a is implemented (§3.4).
 **Date:** 2026-12-22
 **Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 and CP-E04. CP-E05 and CP-E06 were accepted by the owner on 2026-12-22 and are in [CirclePost-Spec PR 5](https://github.com/ThorFuchs/CirclePost-Spec/pull/5), not merged when this was written. This record changes no wire format.
 **Implements:** [SDK-D16](SDK-D16-rust-sdk-architecture.md) §10 step S17 after S16b-2 ([SDK-D21](SDK-D21-s16b-circlepost-ffi.md)). S16b-3 (iOS app) is independent of it.
@@ -8,7 +8,7 @@
 ## 1. Preparation (done)
 
 - Swift-SQLite is raised from 1.5.1 to 1.7.0 in both manifests and lock files. No source change. Swift-JSON is not a dependency of this repository, so its version 2 changes nothing here.
-- `scripts/circle-s04-interop.sh` passed the service values to iOS test runs under the old names `TEST_RUNNER_CDA_S04_*`, while the tests read `CIRCLEPOST_S04_*`. The names now match. Not run: this path needs a Mac.
+- `scripts/circle-s04-interop.sh` passed the service values to iOS test runs under the old names `TEST_RUNNER_CDA_S04_*`, while the tests read `CIRCLEPOST_S04_*`. The names now match. Checked later on a Mac, together with the pending iOS app changes: 10/10 in the iOS 27.2 simulator against the Node harness, and `swift test` on macOS passes with Swift-SQLite 1.7.0.
 - Baseline for the retirement rule (SDK-D16 item 8), Kotlin client before the move: 3/3 interop tests against each server, 64 requests each, identical tables (§Verification).
 
 ## 2. Steps
@@ -68,6 +68,21 @@ The database file name `circle-mls.sqlite` stays, so stored state keeps loading.
 - **Storage.** The engine database is in `noBackupFilesDir`: restored MLS state is not qualified.
 - **CI.** GitHub's `ubuntu-24.04` image lists NDK 27, 29 and 30 and the platform packages. The first task of S17c is a build that proves cross-compiling the bundled SQLite and the crypto crates; this has not been tried yet.
 
+### 3.4 S17a (implemented)
+
+- `Session` answers `410 circlepost.message_id_expired` with a Pull and then settles the attempt as designed in §3.1. The own record found in the log by that Pull is reported as accepted.
+- `SessionEngine::release_expired` in `circlepost-mls` changes disposition, staged Commit, outbox and event in one transaction. It refuses when a receipt is known or the cursor is not at `atHead`. The event carries the cursor's sequence. The FFI interface and the bindings are unchanged.
+- `ResumePending` sends a cancelled record only from `issuedAt + 86460` on.
+- The Leave comments in Rust, Swift and Kotlin no longer name `receiptExpiresAt` as a limit the client knows.
+- Kotlin's own session keeps the old behaviour until S17b.
+
+| Check (Linux, 2026-12-22) | Result |
+|---|---|
+| `cargo clippy … -D warnings`, `cargo test --locked --workspace` | clean, all pass; new: 4 session tests with the fake engine, 2 with OpenMLS |
+| `scripts/circlepost-ffi-bindings.sh --check` | up to date |
+| `scripts/circlepost-ffi-swift-smoke.sh` | all pass |
+| interop `ClockInteropTests`, Node harness and Swift server | 2/2 each; the new test loses an Append, passes the window, is refused with the 410, releases the record and sends again |
+
 ## 4. Questions for the owner (decided 2026-12-22: all as recommended)
 
 1. **Order.** S15c (Rust SDK and command line tool) and S15d are also open. Recommended: S17 first, following SDK-D16 owner decision 3 (Swift, then Kotlin), so that no second protocol implementation has to follow new errata.
@@ -89,7 +104,8 @@ Swift 6.4.3, cargo 1.97.0, Swift-SQLite 1.7.0.
 | interop, Swift client, Node harness (`circlepost-cloudflare` `6381a5d`) | 10/10, 335 requests |
 | interop, Swift client, Swift server (`circlepost-server` `5daaec4`) | 10/10, 334 requests; one is the activation 401 race of SDK-D21 §3.8 |
 | interop, Kotlin client, each server | 3/3, 64 requests; the two tables are identical |
-| macOS, iOS, Android | not run |
+| macOS, iOS | see §1; not part of this Linux run |
+| Android | not run |
 
 The Kotlin baseline table, the same for both servers:
 

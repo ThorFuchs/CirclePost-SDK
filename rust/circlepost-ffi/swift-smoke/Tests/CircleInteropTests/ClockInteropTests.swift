@@ -10,7 +10,42 @@ import CirclePost
 import Foundation
 import XCTest
 
+/// Loses every Append before it reaches the Delivery Service.
+private struct AppendLosingTransport: CirclePostTransport {
+    let inner: any CirclePostTransport
+    func send(_ request: SignedRequest, responseLimit: Int) async throws -> HTTPResponse {
+        if request.method == "POST", request.targetURI.contains("/messages?") { throw TransportError.network("lost") }
+        return try await inner.send(request, responseLimit: responseLimit)
+    }
+}
+
 final class ClockInteropTests: XCTestCase {
+    /// CP-MLS-001 §9 (CP-E06): in a quiet Circle a record that was never
+    /// accepted is released once its admission window is over.
+    func testAnExpiredRecordInAQuietCircleIsReleased() async throws {
+        let harness = try Harness.fromEnvironment()
+        guard harness.control != nil else { throw XCTSkip("harness started without --control-port") }
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let members = try harness.formed(2, labels: ["Anna", "Ben"], dir: dir)
+        let (a, b) = (members[0], members[1])
+        let circle = try await harness.activate(members)
+        let clock = harness.clock
+        let offline = CirclePostClient(
+            origin: try DeliveryOrigin(harness.origin), transport: AppendLosingTransport(inner: harness.transport), clock: { Int64(clock.now) })
+        let lossy = CircleSession(engine: a.engine, client: offline, credential: a.credential, circleID: circle, clock: { clock.now })
+        guard case let .pending(id, _, _) = try await lossy.send(Data("verloren".utf8)) else { return XCTFail("send") }
+
+        try await harness.advanceClock(by: 86_401)
+        let sa = try harness.session(a, circle), sb = try harness.session(b, circle)
+        let resumed = try await sa.resumePending()
+        XCTAssertEqual(resumed, .notAccepted(messageID: id))
+        guard case .accepted(_, 1) = try await sa.send(Data("neu".utf8)) else { return XCTFail("send after release") }
+        let pulled = try await sb.pull()
+        XCTAssertNil(pulled.blocked)
+        XCTAssertEqual(try plaintexts(sb), ["neu"])
+    }
+
     func testRetentionGapBlocksTheLaggingMemberAndClosureExpires() async throws {
         let harness = try Harness.fromEnvironment()
         guard harness.control != nil else { throw XCTSkip("harness started without --control-port") }

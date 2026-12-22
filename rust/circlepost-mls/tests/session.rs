@@ -192,3 +192,46 @@ fn a_lost_race_is_resolved_by_pull_as_not_accepted() {
     assert!(matches!(pulled, Completion::Pulled(p) if p.integrated == 1));
     assert!(m[0].db.status(CIRCLE).unwrap().pending.is_none());
 }
+
+#[test]
+fn a_released_attempt_frees_the_outbox_and_stays_settled() {
+    let mut m = members();
+    let mut delivery = Delivery::default();
+    let id = |n| format!("m1.{}.{}", now() - 90_000, member_id(n));
+    let digest = |bytes: &[u8]| Sha256::digest(bytes).to_vec();
+
+    // A staged self-update that never reached the log: only its branch goes.
+    let commit = m[0].db.prepare_self_update(CIRCLE, 0, &id(20)).unwrap();
+    assert!(m[0].db.release_expired(CIRCLE, &commit.message_id).unwrap());
+    let status = m[0].db.status(CIRCLE).unwrap();
+    assert!(status.pending.is_none());
+    assert_eq!(status.epoch, 1);
+    let events = m[0].db.events(CIRCLE).unwrap();
+    assert_eq!((events[0].kind, events[0].sequence), (EventKind::AttemptNotAccepted, 0));
+
+    // An application record: its generation stays burned, the intent is kept.
+    let lost = m[0].db.prepare_application(CIRCLE, 0, &id(21), b"lost".to_vec(), Some("i1".into())).unwrap();
+    assert!(m[0].db.release_expired(CIRCLE, &lost.message_id).unwrap());
+    assert_eq!(m[0].db.events(CIRCLE).unwrap()[1].intent_ref.as_deref(), Some("i1"));
+    assert!(m[0].db.prepare_application(CIRCLE, 0, &lost.message_id, b"again".to_vec(), None).is_err(), "MessageID is spent");
+
+    // Sending works again and the peer reads it, past the burned generation.
+    let sent = m[0].run(Command::Send { plaintext: b"again".to_vec(), intent_ref: Some("i1".into()) }, &mut delivery).unwrap();
+    assert!(matches!(sent, Completion::Sent(SendOutcome::Accepted { sequence: 1, .. })));
+    assert!(matches!(m[1].run(Command::Pull, &mut delivery).unwrap(), Completion::Pulled(p) if p.integrated == 1 && p.blocked.is_none()));
+    // And a self-update still stages and merges after the discarded one.
+    assert!(matches!(m[0].run(Command::SelfUpdate, &mut delivery).unwrap(), Completion::Sent(SendOutcome::Accepted { sequence: 2, .. })));
+
+    // A receipt that turns up later contradicts the release: sticky block.
+    m[0].db.record_receipt(CIRCLE, &lost.message_id, 1, digest(&lost.bytes)).unwrap();
+    assert!(m[0].db.status(CIRCLE).unwrap().blocked.unwrap().starts_with("receipt_conflict"));
+}
+
+#[test]
+fn a_known_receipt_prevents_the_release() {
+    let m = members();
+    let r = m[0].db.prepare_application(CIRCLE, 0, &format!("m1.{}.{}", now(), member_id(22)), b"x".to_vec(), None).unwrap();
+    m[0].db.record_receipt(CIRCLE, &r.message_id, 1, Sha256::digest(&r.bytes).to_vec()).unwrap();
+    assert!(!m[0].db.release_expired(CIRCLE, &r.message_id).unwrap());
+    assert!(m[0].db.status(CIRCLE).unwrap().pending.is_some());
+}

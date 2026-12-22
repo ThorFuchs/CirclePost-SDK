@@ -596,6 +596,57 @@ impl CircleMls {
     }
 }
 
+impl CircleMls {
+    /// Settles the pending attempt as not accepted on closed-admission-window
+    /// evidence (CP-MLS-001 §9). The caller, the core session, has seen
+    /// `410 circlepost.message_id_expired` for the exact retry and then an
+    /// active head equal to `at_head`. Disposition, staged branch, outbox and
+    /// event change in one transaction; burned generations stay burned.
+    /// Returns `false` and changes nothing when a receipt is known or the
+    /// cursor is not at `at_head`.
+    ///
+    /// The event carries the sequence of the cursor (no log entry belongs to
+    /// it), so acknowledging it never covers a record still to come.
+    pub fn release_expired(&self, circle_id: &str, message_id: &str) -> Result<bool> {
+        self.with_tx(|tx| {
+            let fid = store::resolve(tx, circle_id)?;
+            let mut l = Self::load(tx, &fid)?;
+            if l.row.phase != Phase::Active {
+                return Err(not_permitted("releasing an attempt requires an active, unclosed Circle"));
+            }
+            if let Some(b) = &l.row.blocked {
+                return Err(not_permitted(format!("blocked: {b}")));
+            }
+            let Some(o) = store::load_outbox(tx, &fid)?.filter(|o| o.record.message_id == message_id) else {
+                return Err(not_permitted("no such pending record"));
+            };
+            if o.receipt.is_some() || l.row.cursor != o.record.at_head {
+                return Ok(false);
+            }
+            if o.record.kind == RecordKind::SelfUpdate {
+                l.group()?.clear_pending_commit(l.provider.storage()).map_err(engine)?;
+            }
+            store::delete_outbox(tx, &fid)?;
+            store::record_attempt(tx, &fid, message_id, "not_accepted", o.record.at_head + 1, &sha256(&o.record.bytes))?;
+            store::insert_event(
+                tx,
+                &fid,
+                &CircleEvent {
+                    sequence: l.row.cursor,
+                    kind: EventKind::AttemptNotAccepted,
+                    sender_member_id: None,
+                    message_id: Some(message_id.into()),
+                    plaintext: None,
+                    intent_ref: if o.record.cancelled { None } else { o.record.intent_ref },
+                    epoch: l.row.epoch,
+                },
+            )?;
+            l.persist(tx)?;
+            Ok(true)
+        })
+    }
+}
+
 #[uniffi::export]
 impl CircleMls {
     /// Opens (or creates) the database at `path`.

@@ -120,6 +120,12 @@ pub trait SessionEngine {
     fn prepare_self_update(&mut self, at_head: u64, message_id: &str) -> Result<PreparedRecord>;
     fn pending_record(&mut self) -> Result<Option<PreparedRecord>>;
     fn record_receipt(&mut self, message_id: &str, sequence: u64, payload_sha256: &[u8; 32]) -> Result<()>;
+    /// Settles the pending attempt as not accepted on closed-admission-window
+    /// evidence (CP-MLS-001 §9): an exact retry was answered with
+    /// `message_id_expired`, and a later active head equals its `at_head`.
+    /// `false`, with nothing changed, when durable state contradicts that
+    /// (a known receipt, or another cursor).
+    fn release_expired(&mut self, message_id: &str) -> Result<bool>;
     /// Makes the leave intent durable.
     fn begin_leave(&mut self) -> Result<()>;
 }
