@@ -28,6 +28,8 @@ jobs:
       - run: cargo clippy --locked --workspace --all-targets --manifest-path rust/Cargo.toml -- -D warnings
       - run: cargo test --locked --workspace --manifest-path rust/Cargo.toml
       - run: cargo build --locked --workspace --manifest-path rust/Cargo.toml
+      - name: Rust core against an external SQLite, as on Apple platforms
+        run: scripts/system-sqlite-test.sh
       - name: UniFFI Swift and Kotlin bindings are current
         run: scripts/circlepost-ffi-bindings.sh --check
       # Kotlin SDK (kotlin/): CirclePost client, the circlepost-ffi bindings over JNA

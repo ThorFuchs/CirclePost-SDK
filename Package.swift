@@ -24,7 +24,12 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
     products.append(.library(name: "CirclePostChatSQLite", targets: ["CircleChatSQLite"]))
     targets += [
         .binaryTarget(name: "CirclePostFFI", path: xcframework),
-        .target(name: "CirclePost", dependencies: ["CirclePostFFI", .product(name: "Crypto", package: "swift-crypto")]),
+        .target(
+            name: "CirclePost",
+            dependencies: ["CirclePostFFI", .product(name: "Crypto", package: "swift-crypto")],
+            // The Rust core uses the SQLite of the system (SDK-D23 §3).
+            linkerSettings: [.linkedLibrary("sqlite3")]
+        ),
         // Demo chat logic (S13): formation over a nearby carrier, archive, chat.
         .target(name: "CircleChatKit", dependencies: ["CirclePost", .product(name: "Crypto", package: "swift-crypto")]),
         // The ChatStore on Swift-SQLite (macOS, Linux; CSDK-LP-001 profiles).

@@ -66,7 +66,7 @@ This repository implements the client side and defines no wire protocol of its o
 scripts/circlepost-ffi-swift-smoke.sh   # Linux: builds libcirclepost_ffi, runs all Swift tests
 ```
 
-On a Mac, the root package has the products `CirclePost` (one import for the Rust core over `libcirclepost_ffi`: client, session, formation, MLS), `CirclePostChat` and `CirclePostChatSQLite` (SDK-D16 owner decision 2, [SDK-D21](docs/decisions/SDK-D21-s16b-circlepost-ffi.md)) once `scripts/build-xcframework.sh` has built `build/xcframework/CirclePostFFI.xcframework`; `swift test` then runs the same tests as the smoke package. Until then, and on Linux, the root package has no products. An app such as EquiVetica uses it as a local package (`.package(path: "../circlepost-sdk")`) until a hosted, checksummed XCFramework release exists.
+On a Mac, the root package has the products `CirclePost` (one import for the Rust core over `libcirclepost_ffi`: client, session, formation, MLS), `CirclePostChat` and `CirclePostChatSQLite` (SDK-D16 owner decision 2, [SDK-D21](docs/decisions/SDK-D21-s16b-circlepost-ffi.md)) once `scripts/build-xcframework.sh` has built `build/xcframework/CirclePostFFI.xcframework`; `swift test` then runs the same tests as the smoke package. Until then, and on Linux, the root package has no products. An app uses it as a local package (`.package(path: "../circlepost-sdk")`) until a hosted, checksummed XCFramework release exists (proposed in [SDK-D23](docs/decisions/SDK-D23-apple-distribution-and-sqlite.md)).
 
 ```bash
 cargo test --workspace --manifest-path rust/Cargo.toml
