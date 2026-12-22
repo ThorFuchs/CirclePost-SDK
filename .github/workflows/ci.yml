@@ -37,7 +37,7 @@ jobs:
       - name: Kotlin SDK tests (JVM)
         run: |
           java -version
-          kotlin/gradlew --project-dir kotlin --console=plain --no-daemon :circlepost-ffi:test :circlepost:test
+          kotlin/gradlew --project-dir kotlin --console=plain --no-daemon :circlepost-ffi:test :circlepost:test :circlepost-chat:test
       - name: Swift smoke test of the bindings (runner toolchain)
         run: |
           swift --version

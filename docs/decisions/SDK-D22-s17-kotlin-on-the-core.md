@@ -145,6 +145,12 @@ A record that is still open when the Circle closes stays *unresolved*: CP-MLS-00
 | `arm64-v8a` library | built and checked, never executed |
 | real device, network against a real provider from Android | not run |
 
+### 3.8 S17d (in progress)
+
+The chat logic is the module `circlepost-chat` (`org.circlepost.chat`), a port of `Sources/CircleChatKit` with the same payload format, rendezvous tags and message states. Its tests run on the JVM: formation of two and three devices by QR and by code over an in-memory carrier, then activation, chat, an unknown outcome and Leave against the in-memory provider (17 pass). Differences from Swift: the message store is one file format of its own and reports unreadable content as an error instead of an empty chat.
+
+Open: the carrier between iOS and Android devices (MultipeerConnectivity exists only on Apple platforms) and the Android app.
+
 ## 4. Questions for the owner (decided 2026-12-22: all as recommended)
 
 1. **Order.** S15c (Rust SDK and command line tool) and S15d are also open. Recommended: S17 first, following SDK-D16 owner decision 3 (Swift, then Kotlin), so that no second protocol implementation has to follow new errata.
