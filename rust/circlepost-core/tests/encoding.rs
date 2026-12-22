@@ -177,7 +177,7 @@ fn fixtures_match_the_pinned_digests() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 14);
+    assert_eq!(checked, 15);
 }
 
 #[test]

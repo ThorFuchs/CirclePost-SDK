@@ -118,6 +118,15 @@ fn problem_contract() {
     assert_eq!(problem_of(problem(409, "circlepost.head_changed", "", &[]), &append()).0.code, "circlepost.head_changed");
 }
 
+/// An HTTP component before the Delivery Service may refuse a malformed
+/// message itself: no evidence about the effect (CP-AP-001 §13, CP-E11).
+#[test]
+fn a_400_without_a_problem_body_leaves_the_outcome_unknown() {
+    for bare in [response(400, &[], ""), response(400, &[("Content-Type", "text/html"), ("Cache-Control", "no-store")], "<h1>Bad Request</h1>")] {
+        assert!(validate(&bare, &append()).unwrap_err().outcome_unknown());
+    }
+}
+
 #[test]
 fn cursor_expired() {
     let body = fixture("cursor-expired.json");
