@@ -1,6 +1,6 @@
 # SDK-D21 — S16b: `circlepost-ffi`, Swift onto the FFI
 
-**Status:** §1 and §2 ACCEPTED — owner decisions 2026-12-14: continue with S16b ("Lass uns genauso weiterbauen") and cut it into three steps ("Drei Schritte (b-1, b-2, b-3)"); S16b-1 is implemented. §3 item 1 ACCEPTED — owner decision 2026-12-14 ("Swift-Callback (Schlüssel bleibt)"); §3.5 records the first part of S16b-2 as implemented. §3.6 ACCEPTED — owner decision 2026-12-14 ("hast mein Okay dafür, für den nächsten Schritt") and implemented as recorded there. §3.7 ACCEPTED — owner decision 2026-12-14 ("Das ist genau richtig so … Lass uns das genauso machen") and implemented as recorded in §3.8. §4 is PROPOSED.
+**Status:** §1 and §2 ACCEPTED — owner decisions 2026-12-14: continue with S16b ("Lass uns genauso weiterbauen") and cut it into three steps ("Drei Schritte (b-1, b-2, b-3)"); S16b-1 is implemented. §3 item 1 ACCEPTED — owner decision 2026-12-14 ("Swift-Callback (Schlüssel bleibt)"); §3.5 records the first part of S16b-2 as implemented. §3.6 ACCEPTED — owner decision 2026-12-14 ("hast mein Okay dafür, für den nächsten Schritt") and implemented as recorded there. §3.7 ACCEPTED — owner decision 2026-12-14 ("Das ist genau richtig so … Lass uns das genauso machen") and implemented as recorded in §3.8. §4 ACCEPTED — owner decision 2026-12-16 (start on the Mac) and implemented as recorded in §4.1.
 **Date:** 2026-12-14
 **Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 and CP-E04 (both in force). This record changes no wire format, no CirclePost document and no transcript.
 **Implements:** [SDK-D16](SDK-D16-rust-sdk-architecture.md) §10 step S16 after [SDK-D20](SDK-D20-s16a-code-pairing-ffi-formation-rng.md) (S16a).
@@ -83,6 +83,26 @@ Proposed as: (1) run the interop suite through both paths against both servers a
 ## 4. S16b-3 (proposal)
 
 The iOS demo app (`demo/ios`) on `CirclePost` and `CirclePostFFI.xcframework`, with code pairing in its formation screens (show code, type code, compare the four-digit sas before consent). Built and tested on a Mac; the container has no Xcode.
+
+### 4.1 Implemented
+
+1. **App.** `demo/ios` builds against the module `CirclePost`, `CircleChatKit` and the `CirclePostFFI.xcframework` of `scripts/build-xcframework.sh`; no source change was needed for the switch itself. The next step of a formation (start, consent) now stands above the roster, because the consent button was below the visible area once the four digits were added.
+2. **Creator.** Per person, a choice between QR codes and a code; each method starts only when chosen, because a slot has one live session (PC-13). The code screen shows the code, its remaining validity and the PC-16 warning, then the four digits with "same" and "different". A used code needs a new one (PC-4). After three failed runs the app says that someone may have used a wrong or overheard code, and goes on only when the person says so (PC-5).
+3. **Invitee.** Types the code, sees the four digits at once and again next to the consent button (PC-15). The code and the digits are in memory only. The app stores just the fact that an attempt was paired by code: after a restart before the consent, it offers no consent, only cancelling.
+4. **Carrier.** While a code is live, both devices also announce `Rendezvous.tag(nameplate:)`; the invitee knows no FormationID before the run.
+5. **`CircleChatKit`.** `cancelCodeEntry()` on `FormationHub` and `ChatDevice`; a second typed code ends the first run, so its key cannot be stored for the wrong attempt; `pairingQR` drops the slot's code offer; `offerCode` throws `CodePairingError.stoppedAfterFailures` at the PC-5 stop.
+6. **Limits.** The core holds one attempt per formation and device. A device whose digits were rejected cannot join the same Circle again; it needs a new one. A real iPhone, the camera and more than two people through the UI are NOT_RUN.
+
+## Verification of S16b-3 (Mac, Xcode 27.2, iOS 27.2 simulators, 2026-12-22)
+
+| Check | Result |
+|---|---|
+| `scripts/build-xcframework.sh` (iOS, simulator, macOS) | builds; bindings up to date |
+| `swift test` (root package, macOS, XCFramework) | all pass; interop tests skipped without a server; new `FormationHubTests` for cancelled and replaced codes and for the PC-5 stop |
+| `scripts/circle-chat-ios.sh uitest`, code flow | pass on both simulators: same four digits on both screens, consent, start, one message each way |
+| `scripts/circle-chat-ios.sh uitest`, QR flow | pass on both simulators |
+| interop on an iOS simulator, Node harness (`circlepost-cloudflare` `6381a5d`), merged with the Swift-SQLite 1.7.0 update and its script fix | 10/10, 335 requests, as in the S16b-2b baseline |
+| iPhone, interop on iOS against the Swift server | not run |
 
 ## Verification of S16b-2c (Linux container, 2026-12-14)
 
