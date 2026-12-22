@@ -1,0 +1,111 @@
+package org.circlepost.demo.chat
+
+import android.content.Context
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import android.os.Handler
+import android.os.Looper
+import org.circlepost.chat.LanCarrier
+import org.circlepost.chat.LanDiscovery
+import org.circlepost.chat.LanService
+
+/**
+ * DNS-SD for [LanCarrier] with Android's NsdManager. Everything runs on the
+ * main thread, because NsdManager registers, unregisters and (before Android
+ * 14) resolves one service at a time and reports each end later.
+ */
+class NsdDiscovery(context: Context) : LanDiscovery {
+    private val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
+    private val main = Handler(Looper.getMainLooper())
+    private var run: Run? = null
+
+    override fun start(name: String, port: Int, announced: String, found: (LanService) -> Unit) {
+        main.post {
+            run?.stop()
+            run = Run(name, port, announced, found).also { it.start() }
+        }
+    }
+
+    override fun stop() {
+        main.post {
+            run?.stop()
+            run = null
+        }
+    }
+
+    private inner class Run(val name: String, val port: Int, val announced: String, val found: (LanService) -> Unit) {
+        private var active = true
+        private val waiting = ArrayDeque<NsdServiceInfo>()
+        private var resolving = false
+
+        private val registration = object : NsdManager.RegistrationListener {
+            override fun onServiceRegistered(info: NsdServiceInfo) {}
+            override fun onServiceUnregistered(info: NsdServiceInfo) {}
+            override fun onRegistrationFailed(info: NsdServiceInfo, error: Int) {}
+            override fun onUnregistrationFailed(info: NsdServiceInfo, error: Int) {}
+        }
+
+        private val discovery = object : NsdManager.DiscoveryListener {
+            override fun onServiceFound(info: NsdServiceInfo) {
+                main.post {
+                    // After a restart the system may append a number: "cc-0123abcd (2)".
+                    if (active && !info.serviceName.startsWith(name)) {
+                        waiting += info
+                        resolveNext()
+                    }
+                }
+            }
+
+            override fun onServiceLost(info: NsdServiceInfo) {}
+            override fun onDiscoveryStarted(type: String) {}
+            override fun onDiscoveryStopped(type: String) {}
+            override fun onStartDiscoveryFailed(type: String, error: Int) {}
+            override fun onStopDiscoveryFailed(type: String, error: Int) {}
+        }
+
+        fun start() {
+            val info = NsdServiceInfo().apply {
+                serviceName = name
+                serviceType = LanCarrier.SERVICE_TYPE
+                port = this@Run.port
+                setAttribute("t", announced)
+            }
+            nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, registration)
+            nsd.discoverServices(LanCarrier.SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discovery)
+        }
+
+        fun stop() {
+            active = false
+            for (end in listOf({ nsd.unregisterService(registration) }, { nsd.stopServiceDiscovery(discovery) })) {
+                try {
+                    end()
+                } catch (_: IllegalArgumentException) {
+                    // It never started.
+                }
+            }
+        }
+
+        @Suppress("DEPRECATION") // The replacement exists only from Android 14 on.
+        private fun resolveNext() {
+            if (!active || resolving) return
+            val next = waiting.removeFirstOrNull() ?: return
+            resolving = true
+            nsd.resolveService(next, object : NsdManager.ResolveListener {
+                override fun onServiceResolved(info: NsdServiceInfo) = done(info)
+                override fun onResolveFailed(info: NsdServiceInfo, error: Int) = done(null)
+            })
+        }
+
+        private fun done(info: NsdServiceInfo?) {
+            main.post {
+                resolving = false
+                val address = info?.host
+                val tags = info?.attributes?.get("t")?.decodeToString()
+                if (active && address != null && tags != null) {
+                    found(LanService(info.serviceName.take(name.length), address, info.port, tags))
+                }
+                resolveNext()
+            }
+        }
+    }
+}

@@ -34,8 +34,9 @@ dependencyResolutionManagement {
 rootProject.name = "circlepost-kotlin"
 include("circlepost-ffi", "circlepost", "circlepost-chat")
 
-// The Android library needs an Android SDK. Without one the JVM modules build
+// The Android library and the demo app need an Android SDK. Without one the JVM modules build
 // and test as before.
 if (providers.environmentVariable("ANDROID_HOME").isPresent || file("local.properties").exists()) {
-    include("circlepost-android")
+    include("circlepost-android", "demo-android")
+    project(":demo-android").projectDir = file("../demo/android")
 }

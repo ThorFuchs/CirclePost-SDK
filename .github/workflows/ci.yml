@@ -57,9 +57,10 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Native libraries
         run: ANDROID_NDK_HOME="$(ls -d "$ANDROID_HOME"/ndk/29.* | tail -1)" scripts/build-android-libs.sh
-      - name: Android library and its tests on two emulators
+      - name: Android library and demo app, tests on emulators
         run: |
           kotlin/gradlew --project-dir kotlin --console=plain --no-daemon \
             -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect \
             :circlepost-android:lintRelease :circlepost-android:assembleRelease \
-            :circlepost-android:api29DebugAndroidTest :circlepost-android:api36DebugAndroidTest
+            :circlepost-android:api29DebugAndroidTest :circlepost-android:api36DebugAndroidTest \
+            :demo-android:lintDebug :demo-android:api29DebugAndroidTest

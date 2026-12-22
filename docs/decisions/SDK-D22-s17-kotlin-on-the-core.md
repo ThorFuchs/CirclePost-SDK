@@ -149,11 +149,17 @@ A record that is still open when the Circle closes stays *unresolved*: CP-MLS-00
 
 The chat logic is the module `circlepost-chat` (`org.circlepost.chat`), a port of `Sources/CircleChatKit` with the same payload format, rendezvous tags and message states. Its tests run on the JVM: formation of two and three devices by QR and by code over an in-memory carrier, then activation, chat, an unknown outcome and Leave against the in-memory provider (17 pass). Differences from Swift: the message store is one file format of its own and reports unreadable content as an error instead of an empty chat.
 
-**Carrier.** `LanCarrier` connects devices in the same local network with DNS-SD (`_circle-lan._tcp`) and TCP, with the rules of the iOS carrier (SDK-D11 §2): random instance name, rendezvous tags in the TXT entry `t`, only the smaller name connects, an envelope for another device is forwarded once. The frame format is in the header of `LanCarrier.kt`. DNS-SD itself is an interface that the app implements with Android's `NsdManager`. Tests run over real TCP connections on the JVM, with a formation of three devices of which two never see each other. This is a proposal: the owner has not chosen the carrier yet.
+**Carrier.** `LanCarrier` connects devices in the same local network with DNS-SD (`_circle-lan._tcp`) and TCP, with the rules of the iOS carrier (SDK-D11 §2): random instance name, rendezvous tags in the TXT entry `t`, only the smaller name connects, an envelope for another device is forwarded once. The frame format is in the header of `LanCarrier.kt`. DNS-SD itself is an interface that the app implements with Android's `NsdManager`. Tests run over real TCP connections on the JVM, with a formation of three devices of which two never see each other. The owner chose this carrier on 2026-12-22 (instead of Google Nearby or Android only); it pulls the network carrier of S19 forward.
 
 Difference from MultipeerConnectivity: the connection is not encrypted. The content of an envelope is, but others in the same network see its routing members and which devices take part.
 
-Open: the owner's choice of the carrier, its iOS side, and the Android app.
+**App.** `demo/android` (Gradle module `:demo-android`, Jetpack Compose) has the screens and rules of `demo/ios`: formation with QR scans or a typed code, the four digits next to the consent, chat, Leave. It also shows `historyIncomplete`. Screenshots are blocked while a code or the digits are visible, except in debug builds.
+
+Its instrumented test drives the app through its screens. A second device in the same process pairs with it by code over Android's own DNS-SD and TCP; both activate, send a message each way against the in-memory provider, and the app leaves. It passes on an x86_64 emulator with Android 10 (API 29).
+
+Not checked: two physical devices, the camera scan, a real provider, iOS ↔ Android. The app targets API 36: from 37 on, Android asks for the runtime permission `ACCESS_LOCAL_NETWORK`, which the app does not request yet.
+
+Open: the iOS side of the carrier.
 
 ## 4. Questions for the owner (decided 2026-12-22: all as recommended)
 
