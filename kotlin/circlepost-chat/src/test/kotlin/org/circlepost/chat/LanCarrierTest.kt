@@ -156,6 +156,42 @@ class LanCarrierTest {
         }
     }
 
+    /** The peer vanished without closing and is back: its new connection replaces the dead one. */
+    @Test
+    fun aNewerConnectionReplacesTheOldOne() {
+        var port = 0
+        val node = Node(object : LanDiscovery {
+            override fun start(name: String, port: Int, announced: String, found: (LanService) -> Unit) = setPort(port)
+            private fun setPort(value: Int) { port = value }
+            override fun stop() {}
+        })
+        node.carrier.setTags(setOf("t"))
+        fun connect() = Socket(InetAddress.getLoopbackAddress(), port).also { socket ->
+            socket.soTimeout = 5000
+            val hello = "cc-00000000\nt"
+            DataOutputStream(socket.getOutputStream()).run {
+                writeInt(hello.length + 1)
+                writeByte(0)
+                writeBytes(hello)
+            }
+        }
+        fun read(socket: Socket) = DataInputStream(socket.getInputStream()).run { ByteArray(readInt()).also(::readFully).drop(1).toByteArray().decodeToString() }
+
+        connect().use { old ->
+            read(old)
+            eventually("connected") { node.carrier.connectedPeers == setOf("cc-00000000") }
+            connect().use { new ->
+                read(new)
+                assertEquals(-1, old.getInputStream().read(), "the old connection is closed")
+                Thread.sleep(100) // its end must not remove the new one
+                assertEquals(setOf("cc-00000000"), node.carrier.connectedPeers)
+                node.carrier.send(listOf("x".toByteArray()))
+                assertEquals("x", read(new))
+            }
+        }
+        eventually("nobody is left") { node.carrier.connectedPeers.isEmpty() }
+    }
+
     /** Three devices form a Circle over TCP although Ben and Cleo never see each other. */
     @Test
     fun aCircleFormsOverTheNetworkThroughTheCreator() {

@@ -56,6 +56,12 @@ public class LanCarrier(
     private val onConnected: () -> Unit = {},
     /** The names of the connected peers changed. Must only pass them on: no call back into the hub or the carrier. */
     private val onPeers: (Set<String>) -> Unit = {},
+    /**
+     * Makes the system notice a peer that vanished without closing (Wi-Fi
+     * gone, battery empty). Java has no portable way to shorten the default
+     * of two hours, so a platform should set its own times here.
+     */
+    private val keepAlive: (Socket) -> Unit = { it.keepAlive = true },
 ) : AutoCloseable {
     /** Random: never the person's label. */
     public val name: String = "cc-" + ByteArray(4).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
@@ -183,6 +189,7 @@ public class LanCarrier(
     /** Hello in both directions, then envelopes until the connection ends. */
     private fun run(socket: Socket, expected: String?) {
         socket.tcpNoDelay = true
+        keepAlive(socket)
         socket.soTimeout = TIMEOUT_MS
         val output = DataOutputStream(socket.getOutputStream().buffered())
         val hello = synchronized(lock) { "$name\n${Rendezvous.announce(tags)}" }
@@ -198,8 +205,10 @@ public class LanCarrier(
 
         val peer = Peer(other, socket)
         synchronized(lock) {
-            if (!Rendezvous.matches(parts[1], tags) || other in peers) return
-            peers[other] = peer
+            if (!Rendezvous.matches(parts[1], tags)) return
+            // A peer connects again only after it lost its connection, which
+            // this side may not have noticed: the newer one counts.
+            peers.put(other, peer)?.close()
             onPeers(peers.keys.toSet())
         }
         val writer = thread(name = "circle-lan-write", isDaemon = true) { peer.write(output) }
@@ -213,8 +222,7 @@ public class LanCarrier(
         } finally {
             writer.interrupt()
             synchronized(lock) {
-                peers.remove(other)
-                onPeers(peers.keys.toSet())
+                if (peers.remove(other, peer)) onPeers(peers.keys.toSet())
             }
         }
     }
@@ -226,6 +234,8 @@ public class LanCarrier(
         fun offer(envelope: ByteArray) {
             if (!queue.offer(envelope)) closeQuietly(socket)
         }
+
+        fun close() = closeQuietly(socket)
 
         fun write(output: DataOutputStream) {
             try {

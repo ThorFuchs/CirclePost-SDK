@@ -60,7 +60,7 @@ class TwoDeviceChatTest {
         CircleStorage.openEngine(File(home, "engine")), FileChatStore(File(home, "chat")), InMemoryAuthorizationKeyStore(),
         { CirclePostClient(DeliveryOrigin(it), provider) },
     )
-    private val carrier: LanCarrier = LanCarrier(NsdDiscovery(context), ::received, { ben.hub.retransmit(ben.formingIds()) })
+    private val carrier: LanCarrier = LanCarrier(NsdDiscovery(context), ::received, { ben.hub.retransmit(ben.formingIds()) }, keepAlive = ::shortKeepAlive)
 
     private fun received(envelope: ByteArray, peer: String) {
         when (val disposition = ben.hub.receive(envelope)) {

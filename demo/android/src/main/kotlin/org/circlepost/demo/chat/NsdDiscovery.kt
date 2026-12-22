@@ -5,6 +5,10 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.system.Os
+import android.system.OsConstants
+import java.net.Socket
 import org.circlepost.chat.LanCarrier
 import org.circlepost.chat.LanDiscovery
 import org.circlepost.chat.LanService
@@ -106,6 +110,17 @@ class NsdDiscovery(context: Context) : LanDiscovery {
                 }
                 resolveNext()
             }
+        }
+    }
+}
+
+/** A vanished peer is noticed after about 25 seconds: 10 s idle, then 3 probes 5 s apart, as in the iOS app. */
+fun shortKeepAlive(socket: Socket) {
+    socket.keepAlive = true
+    ParcelFileDescriptor.fromSocket(socket).use { descriptor ->
+        // TCP_KEEPIDLE, TCP_KEEPINTVL and TCP_KEEPCNT of Linux; OsConstants does not name them.
+        for ((option, value) in listOf(4 to 10, 5 to 5, 6 to 3)) {
+            Os.setsockoptInt(descriptor.fileDescriptor, OsConstants.IPPROTO_TCP, option, value)
         }
     }
 }

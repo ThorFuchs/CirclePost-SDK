@@ -107,6 +107,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         onEnvelope = ::received,
         onConnected = { device?.let { it.hub.retransmit(it.formingIds()) } },
         onPeers = { peers -> mutable.update { it.copy(peers = peers.size) } },
+        keepAlive = ::shortKeepAlive,
     )
     private val reloading = Mutex()
     private val activations = HashMap<String, Job>()
