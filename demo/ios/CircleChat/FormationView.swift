@@ -6,7 +6,7 @@ import SwiftUI
 struct FormationView: View {
     let formationID: String
     @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var carrier: NearbyCarrier
+    @EnvironmentObject private var carrier: DeviceCarrier
     @State private var pairing: FormationSlot?
     @State private var confirmCancel = false
 

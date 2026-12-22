@@ -38,13 +38,14 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_NSCameraUsageDescription: Zum direkten Scannen der Paarungs-QR-Codes der anderen Person.
-        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Die Geräte eines neuen Circles tauschen die verschlüsselten Formationsnachrichten direkt in der Nähe aus.
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Die Geräte eines neuen Circles tauschen die verschlüsselten Formationsnachrichten direkt in der Nähe oder im selben WLAN aus.
     info:
       path: CircleChat/Info.plist
       properties:
         NSBonjourServices:
           - _circle-chat._tcp
           - _circle-chat._udp
+          - _circle-lan._tcp
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
   CircleChatUITests:

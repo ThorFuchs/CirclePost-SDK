@@ -77,6 +77,12 @@ struct ChatView: View {
                     if let last = sorted.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
                 }
             }
+            // Also when the Circle is closed or blocked: it says why messages are missing.
+            if model.state?.historyIncomplete == true {
+                Label("Der Verlauf ist unvollständig. Fehlende Nachrichten lassen sich nicht mehr abrufen.", systemImage: "exclamationmark.triangle")
+                    .font(.footnote).foregroundStyle(.orange).padding(8).frame(maxWidth: .infinity).background(.thinMaterial)
+                    .accessibilityIdentifier("history-incomplete")
+            }
             if closed {
                 Label("Dieser Circle ist geschlossen. Der Verlauf bleibt auf diesem Gerät.", systemImage: "lock")
                     .font(.footnote).padding(8).frame(maxWidth: .infinity).background(.thinMaterial)

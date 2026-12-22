@@ -3,7 +3,7 @@ import SwiftUI
 
 struct CircleListView: View {
     @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var carrier: NearbyCarrier
+    @EnvironmentObject private var carrier: DeviceCarrier
     @State private var showNew = false
     @State private var showJoin = false
     @State private var showSettings = false

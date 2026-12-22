@@ -1,10 +1,9 @@
 // The app's state on the main actor: the device (engine, hub, archive,
-// keychain), the nearby carrier and the settings. Formation and activation
+// keychain), the carrier and the settings. Formation and activation
 // run here; each open chat has its own ChatModel.
 import CircleChatKit
 import CirclePost
 import Foundation
-import MultipeerConnectivity
 import SwiftUI
 
 @MainActor
@@ -22,7 +21,7 @@ final class AppModel: ObservableObject {
     @AppStorage("deliveryOrigin") var deliveryOrigin = "https://delivery.example:8443"
     @AppStorage("loopbackPort") var loopbackPort = 8787
 
-    let carrier = NearbyCarrier()
+    let carrier = DeviceCarrier()
     private(set) var device: ChatDevice?
     private var activationTasks: [String: Task<Void, Never>] = [:]
 
@@ -205,7 +204,7 @@ final class AppModel: ObservableObject {
 
     // MARK: -
 
-    private func received(_ envelope: Data, from peer: MCPeerID) async {
+    private func received(_ envelope: Data, from peer: String) async {
         guard let device else { return }
         let disposition = await device.hub.receive(envelope)
         switch disposition {

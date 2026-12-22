@@ -1,27 +1,24 @@
-// The nearby carrier of the formation envelopes (CP-FP-001 §5.3: a direct
+// The nearby link of the device carrier (DeviceCarrier) for formation envelopes (CP-FP-001 §5.3: a direct
 // device-to-device carrier, no file service, no CirclePost mailbox).
 //
 // MultipeerConnectivity with encryption required. A device announces and
 // looks for peers only while it has a formation in progress, under the
-// rendezvous tags of those attempts (Rendezvous.tag). Every envelope goes to
-// every connected peer; a peer without the recipient key forwards it once to
-// its other peers, so a member that reaches only the creator still gets the
-// readiness of the others. The carrier never reads, changes or stores an
-// envelope: the core admits or refuses it.
+// rendezvous tags of those attempts (Rendezvous.tag). It exists only on
+// Apple's platforms; LanCarrier also reaches Android. The link never reads,
+// changes or stores an envelope: the core admits or refuses it.
 import CircleChatKit
 import Foundation
 import MultipeerConnectivity
 
-final class NearbyCarrier: NSObject, ObservableObject {
+final class NearbyCarrier: NSObject {
     static let serviceType = "circle-chat"
     /// Frame type of an envelope frame (one envelope per MPC message).
     private static let envelopeFrame: UInt8 = 1
 
-    @Published private(set) var connectedPeers: [String] = []
-    /// Called on the main queue with each received envelope and its peer.
-    var onEnvelope: (Data, MCPeerID) -> Void = { _, _ in }
-    /// Called on the main queue when a peer connected (time to retransmit).
-    var onConnected: () -> Void = {}
+    /// Called on the main queue with each received envelope and its peer's name.
+    var onEnvelope: (Data, String) -> Void = { _, _ in }
+    /// Called on the main queue with the names of all connected peers.
+    var onPeers: (Set<String>) -> Void = { _ in }
 
     private let me: MCPeerID
     private let session: MCSession
@@ -33,11 +30,10 @@ final class NearbyCarrier: NSObject, ObservableObject {
         get { lock.withLock { _tags } }
         set { lock.withLock { _tags = newValue } }
     }
-    private var forwarded = EnvelopeMemory()
 
-    override init() {
-        // A random peer name: never the person's label.
-        me = MCPeerID(displayName: "cc-" + UUID().uuidString.prefix(8).lowercased())
+    /// `name` is random (LanFrame.randomName): never the person's label.
+    init(name: String) {
+        me = MCPeerID(displayName: name)
         session = MCSession(peer: me, securityIdentity: nil, encryptionPreference: .required)
         super.init()
         session.delegate = self
@@ -65,21 +61,9 @@ final class NearbyCarrier: NSObject, ObservableObject {
         self.browser = browser
     }
 
-    /// Sends envelopes to every connected peer.
-    func send(_ envelopes: [Data]) {
-        for envelope in envelopes {
-            _ = forwarded.insert(envelope)
-            deliver(envelope, to: session.connectedPeers)
-        }
-    }
-
-    /// Passes an envelope this device cannot open on to the other peers, once.
-    func forward(_ envelope: Data, from peer: MCPeerID) {
-        guard forwarded.insert(envelope) else { return }
-        deliver(envelope, to: session.connectedPeers.filter { $0 != peer })
-    }
-
-    private func deliver(_ envelope: Data, to peers: [MCPeerID]) {
+    /// Sends one envelope to these connected peers.
+    func send(_ envelope: Data, to names: Set<String>) {
+        let peers = session.connectedPeers.filter { names.contains($0.displayName) }
         guard !peers.isEmpty else { return }
         var frame = Data([Self.envelopeFrame])
         frame.append(envelope)
@@ -87,21 +71,20 @@ final class NearbyCarrier: NSObject, ObservableObject {
     }
 
     private func publishPeers() {
-        let names = session.connectedPeers.map(\.displayName).sorted()
-        DispatchQueue.main.async { self.connectedPeers = names }
+        let names = Set(session.connectedPeers.map(\.displayName))
+        DispatchQueue.main.async { self.onPeers(names) }
     }
 }
 
 extension NearbyCarrier: MCSessionDelegate {
     func session(_ session: MCSession, peer peerID: MCPeerID, didChange state: MCSessionState) {
         publishPeers()
-        if state == .connected { DispatchQueue.main.async { self.onConnected() } }
     }
 
     func session(_ session: MCSession, didReceive data: Data, fromPeer peerID: MCPeerID) {
         guard data.first == Self.envelopeFrame, data.count > 1 else { return }
         let envelope = Data(data.dropFirst())
-        DispatchQueue.main.async { self.onEnvelope(envelope, peerID) }
+        DispatchQueue.main.async { self.onEnvelope(envelope, peerID.displayName) }
     }
 
     func session(_ session: MCSession, didReceive stream: InputStream, withName streamName: String, fromPeer peerID: MCPeerID) {}
