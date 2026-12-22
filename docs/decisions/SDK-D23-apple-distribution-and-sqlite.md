@@ -1,6 +1,6 @@
 # SDK-D23 — Apple distribution and one SQLite
 
-**Status:** ACCEPTED — owner decision 2026-12-22 ("Ja, SQLite vom System": §2 and option A of §3). The Rust side and the workflows are implemented (§6); nothing has run on a Mac yet. Releases and tags are made by the owner only.
+**Status:** ACCEPTED — owner decision 2026-12-22 ("Ja, SQLite vom System": §2 and option A of §3). The Rust side and the workflows are implemented (§6) and checked on a Mac (§5); the two workflows have not run yet. Releases and tags are made by the owner only.
 **Date:** 2026-12-22
 **Baseline:** [SDK-D21](SDK-D21-s16b-circlepost-ffi.md) (one binary target `CirclePostFFI`, one module `CirclePost`). No wire format and no public Swift API changes.
 
@@ -66,18 +66,21 @@ Steps:
 | C program that prints `sqlite3_libversion()`, linked with our static library first, then SQLite 3.43.2 | prints 3.54.1 |
 | the same with the order swapped | prints 3.43.2 |
 | the same with our library first and its SQLite symbols hidden (`ld -r`, `objcopy --localize-symbols`) | prints 3.43.2 |
-| Apple linker, iOS, macOS | not run |
+| Mac (macOS 27.3, Xcode 27.2): `scripts/build-xcframework.sh`, `scripts/apple-sqlite-check.sh` | pass; no slice (macOS, iOS, iOS simulator) defines SQLite; the system version is 3.54.0 on macOS 27.3 and in the iOS 27.2 simulator |
+| the same Mac: `swift test` | 104 tests: 91 pass, 13 skipped, none fail |
+| the same Mac: link map of the iOS demo app (simulator, debug) | SQLite comes only from `libsqlite3.tbd` of the iOS SDK; the app defines no `sqlite3_*` function |
+| iOS 18, macOS 15, release build for a device | not run |
 
 ## 6. Implementation
 
 - `rust/circlepost-mls/Cargo.toml`: `bundled` for every target except Apple. `cargo tree` shows it for Linux and Android and not for `aarch64-apple-ios` and `aarch64-apple-darwin`.
 - `Package.swift`: the target `CirclePost` links `sqlite3`.
 - `scripts/system-sqlite-test.sh` (CI job `rust`): the two crates on Linux against SQLite 3.43.2 with the options in which Apple's build differs from our copy. 94 tests pass, and the static library defines no SQLite function.
-- `scripts/apple-sqlite-check.sh` and `.github/workflows/apple.yml`: XCFramework, symbol check of every slice, SQLite versions and `swift test` on a `macos-15` runner, which has iOS 18 simulators. **Not run yet.**
+- `scripts/apple-sqlite-check.sh` and `.github/workflows/apple.yml`: XCFramework, symbol check of every slice, SQLite versions and `swift test` on a `macos-15` runner, which has iOS 18 simulators. Both scripts pass on a Mac; **the workflow has not run yet.**
 - `.github/workflows/bridge-release.yml`: builds the draft release of §2 step 1, started by hand on `main`. **Not run yet.**
 - `scripts/build-xcframework.sh` builds for iOS 18 and macOS 15.
 
-Not done: the manifest with the release address (§2 steps 2 and 3) and `CIRCLEPOST_FFI_PATH`; both need the first published release. The link map of the demo app (§3 step 2) needs the app build.
+Not done: the manifest with the release address (§2 steps 2 and 3) and `CIRCLEPOST_FFI_PATH`. Both need the first published release.
 
 **Compile options.** Apple's SQLite is built with `THREADSAFE=2`, `DEFAULT_WAL_SYNCHRONOUS=1`, `DQS=3` and without extension loading. The core depends on none of the other defaults of our copy:
 
