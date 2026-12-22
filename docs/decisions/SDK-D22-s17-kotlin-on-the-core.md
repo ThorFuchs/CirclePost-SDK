@@ -8,7 +8,7 @@
 ## 1. Preparation (done)
 
 - Swift-SQLite is raised from 1.5.1 to 1.7.0 in both manifests and lock files. No source change. Swift-JSON is not a dependency of this repository, so its version 2 changes nothing here.
-- `scripts/circle-s04-interop.sh` passed the service values to iOS test runs under the old names `TEST_RUNNER_CDA_S04_*`, while the tests read `CIRCLEPOST_S04_*`. The names now match. Not run: this path needs a Mac.
+- `scripts/circle-s04-interop.sh` passed the service values to iOS test runs under the old names `TEST_RUNNER_CDA_S04_*`, while the tests read `CIRCLEPOST_S04_*`. The names now match. Checked later on a Mac, together with the pending iOS app changes: 10/10 in the iOS 27.2 simulator against the Node harness, and `swift test` on macOS passes with Swift-SQLite 1.7.0.
 - Baseline for the retirement rule (SDK-D16 item 8), Kotlin client before the move: 3/3 interop tests against each server, 64 requests each, identical tables (§Verification).
 
 ## 2. Steps
@@ -104,7 +104,8 @@ Swift 6.4.3, cargo 1.97.0, Swift-SQLite 1.7.0.
 | interop, Swift client, Node harness (`circlepost-cloudflare` `6381a5d`) | 10/10, 335 requests |
 | interop, Swift client, Swift server (`circlepost-server` `5daaec4`) | 10/10, 334 requests; one is the activation 401 race of SDK-D21 §3.8 |
 | interop, Kotlin client, each server | 3/3, 64 requests; the two tables are identical |
-| macOS, iOS, Android | not run |
+| macOS, iOS | see §1; not part of this Linux run |
+| Android | not run |
 
 The Kotlin baseline table, the same for both servers:
 

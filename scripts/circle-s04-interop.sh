@@ -65,7 +65,10 @@ case "$kind" in
   node)
     [ -x "$ds/local-provider/stage.sh" ] || { echo "node needs a CirclePost-Cloudflare checkout" >&2; exit 1; }
     stage="$("$ds/local-provider/stage.sh")"
-    start_provider() { exec node --experimental-transform-types --no-warnings "$stage/local-provider/server.mjs" \
+    # Node 26 no longer knows this flag and refuses to start with it.
+    node_flags=(--no-warnings)
+    node --experimental-transform-types -e '' 2>/dev/null && node_flags+=(--experimental-transform-types)
+    start_provider() { exec node "${node_flags[@]}" "$stage/local-provider/server.mjs" \
       --origin "$origin" --port 0 --control-port 0 --dir "$1" ${provider_args[@]+"${provider_args[@]}"}; } ;;
   swift)
     [ -d "$ds/server" ] || { echo "swift needs a CirclePost-Server checkout" >&2; exit 1; }
