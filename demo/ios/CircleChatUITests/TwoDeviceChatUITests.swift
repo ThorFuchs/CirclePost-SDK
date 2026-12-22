@@ -106,6 +106,8 @@ final class TwoDeviceChatUITests: XCTestCase {
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-CircleChatReset"]
+        // The local-network link alone, as between iPhone and Android.
+        if ProcessInfo.processInfo.environment["CIRCLE_CHAT_LAN_ONLY"] == "1" { app.launchArguments.append("-CircleChatLanOnly") }
         // Local network permission, should the system ask.
         addUIInterruptionMonitor(withDescription: "permission") { alert in
             for label in ["Allow", "Erlauben", "OK"] where alert.buttons[label].exists {

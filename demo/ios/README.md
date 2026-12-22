@@ -5,7 +5,8 @@ Circle Chat is a small iOS demo chat on the `CirclePost` Swift module and `Circl
 | Part | Where |
 |---|---|
 | Formation hub, archive, chat, device facade (platform-neutral, tested on Linux) | `Sources/CircleChatKit` |
-| SwiftUI app, nearby carrier (MultipeerConnectivity), QR display and scan | `demo/ios/CircleChat` |
+| Local network link that iPhone and Android share (`LanCarrier`) | `Sources/CircleChatKit` |
+| SwiftUI app, nearby link (MultipeerConnectivity), both links as one carrier (`DeviceCarrier`), QR display and scan | `demo/ios/CircleChat` |
 | Two-device UI test | `demo/ios/CircleChatUITests` |
 | Xcode project (XcodeGen spec; the generated project is not committed) | `demo/ios/project.yml` |
 
@@ -25,7 +26,7 @@ Then form a Circle and chat:
 1. **Person A** taps **+**, enters names and opens the new Circle.
 2. Person A taps **Paaren** next to person B's name and chooses QR codes or a code (see below).
 3. **Person B** taps the join button and pairs the same way.
-4. The devices check each other over the nearby link. Then person B opens the invitation and taps **Beitreten**.
+4. The devices check each other directly (see [below](#how-the-devices-reach-each-other)). Then person B opens the invitation and taps **Beitreten**.
 5. Once every person is paired, person A taps **Circle starten**.
 6. Both apps confirm the Circle with the provider. Once it is active, the chat opens from the list.
 
@@ -41,11 +42,36 @@ A code works once and expires. After three failed attempts for a person, the app
 
 The simulator has no camera. In debug builds, the QR text can instead be copied on one device and pasted on the other. The simulators share the Mac's pasteboard. This is a development shortcut, not the direct scan that CP-FP-001 requires.
 
-Both flows also run automated on two simulators, with their own Node provider on port 8787 (`CIRCLE_CHAT_FLOWS=code` runs only the code flow):
+Both flows also run automated on two simulators, with their own Node provider on port 8787. A third flow, `lan`, pairs by code with the nearby link switched off. `CIRCLE_CHAT_FLOWS=lan` runs only that flow:
 
 ```bash
 scripts/circle-chat-ios.sh uitest <udid-anna> <udid-ben>
 ```
+
+## How the devices reach each other
+
+While a Circle forms, the devices exchange the formation envelopes directly. The app uses two links at the same time:
+
+- **Nearby** (MultipeerConnectivity): only between Apple devices. Works without a shared WLAN, and the link itself is encrypted.
+- **Same WLAN** (DNS-SD and TCP): also reaches the Android demo. Both devices must be in the same network, and the network must let its devices reach each other. Guest networks often do not.
+
+A device found over both links gets each envelope over the nearby link only. If that link drops, the app switches to the WLAN and sends again.
+
+The WLAN link itself is not encrypted. The contents of the envelopes are, but others in the same network can see that a Circle is being formed, the random device name, the random tag of the attempt and the sizes. The device name changes with every start of the app and never contains a person's name. The app announces itself only while a Circle is forming.
+
+The format of the WLAN link, which both platforms must keep:
+
+| Part | Format |
+|---|---|
+| DNS-SD | type `_circle-lan._tcp`; instance `cc-` and 8 random lowercase hex digits, of which only these 11 characters count; TXT `t` holds the announced tags |
+| Connection | the device with the smaller name opens it |
+| Frame | 4 octets length (big-endian) of what follows, 1 octet type, content |
+| Type 0, hello | first frame in each direction, once: name, line feed, announced tags |
+| Type 1 | one envelope, at most 360448 octets |
+
+Any other frame, an unexpected name or no shared tag closes the connection.
+
+iOS asks for access to the local network the first time. Without it, neither link finds other devices.
 
 ## Chat payload `circle-chat/1`
 

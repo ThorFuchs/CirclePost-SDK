@@ -6,8 +6,9 @@
 #   scripts/circle-chat-ios.sh run <udid>...     # build, install and launch on simulators
 #   scripts/circle-chat-ios.sh uitest <udid-a> <udid-b>
 #                                                # two-device UI test: Anna on a, Ben on b,
-#                                                # paired by QR and then by code
-#                                                # (CIRCLE_CHAT_FLOWS="qr code")
+#                                                # paired by QR, by code, and by
+#                                                # code over the local network alone
+#                                                # (CIRCLE_CHAT_FLOWS="qr code lan")
 #
 # Needs XcodeGen and the XCFramework (scripts/build-xcframework.sh). Derived
 # data lives on the system volume: codesign rejects bundles on exFAT/FAT.
@@ -66,11 +67,13 @@ case "${1:-build}" in
     xcrun simctl boot "$3" 2>/dev/null || true
     t=CircleChatUITests/TwoDeviceChatUITests
     rc=0
-    for flow in ${CIRCLE_CHAT_FLOWS:-qr code}; do
+    for flow in ${CIRCLE_CHAT_FLOWS:-qr code lan}; do
+      export TEST_RUNNER_CIRCLE_CHAT_LAN_ONLY=0
       case "$flow" in
         qr) anna_test=testAnnaCreatesPairsStartsAndChats; ben_test=testBenJoinsConsentsAndChats ;;
         code) anna_test=testAnnaPairsByCodeStartsAndChats; ben_test=testBenJoinsByCodeConsentsAndChats ;;
-        *) echo "unknown flow $flow (qr, code)" >&2; exit 1 ;;
+        lan) anna_test=testAnnaPairsByCodeStartsAndChats; ben_test=testBenJoinsByCodeConsentsAndChats; TEST_RUNNER_CIRCLE_CHAT_LAN_ONLY=1 ;;
+        *) echo "unknown flow $flow (qr, code, lan)" >&2; exit 1 ;;
       esac
       dir="$shared/$flow"
       mkdir -p "$dir"
