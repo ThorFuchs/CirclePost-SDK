@@ -1,6 +1,7 @@
 // End to end through the UI on two simulators at once (S13): Anna creates a
-// Circle on one, Ben joins on the other. The two test processes exchange the
-// pairing QR texts through files in CIRCLE_CHAT_SHARED on the Mac, in place
+// Circle on one, Ben joins on the other, paired by QR codes or by a typed code
+// (CP-PC-001, S16b-3). The two test processes exchange the QR texts, or the
+// code and the four digits each screen shows, through files in CIRCLE_CHAT_SHARED on the Mac, in place
 // of the cameras; the envelopes go over the app's nearby carrier, the
 // provider is the local one on the Mac's loopback.
 //
@@ -20,6 +21,49 @@ final class TwoDeviceChatUITests: XCTestCase {
     }
 
     func testAnnaCreatesPairsStartsAndChats() throws {
+        try anna { app in
+            tap(app.buttons["pair-qr"])
+            let q1 = try value(of: app.images["qr"], prefix: "CP1:")
+            try put("q1", q1)
+            tap(app.buttons["scan-response"])
+            type(app.textViews["qr-text"].exists ? app.textViews["qr-text"] : app.textFields["qr-text"], try take("q2"))
+            tap(app.buttons["qr-apply"])
+        }
+    }
+
+    func testAnnaPairsByCodeStartsAndChats() throws {
+        try anna { app in
+            tap(app.buttons["pair-by-code"])
+            try put("code", try value(of: app.staticTexts["pair-code"]))
+            let sas = try value(of: app.staticTexts["sas"])
+            attach(app, "Anna-sas")
+            XCTAssertEqual(sas, try take("ben-sas"), "both screens show the same digits")
+            tap(app.buttons["sas-confirm"])
+        }
+    }
+
+    func testBenJoinsConsentsAndChats() throws {
+        try ben { app in
+            type(app.textViews["qr-text"].exists ? app.textViews["qr-text"] : app.textFields["qr-text"], try take("q1"))
+            tap(app.buttons["qr-apply"])
+            let q2 = try value(of: app.images["qr"], prefix: "CP1:")
+            try put("q2", q2)
+        }
+    }
+
+    func testBenJoinsByCodeConsentsAndChats() throws {
+        try ben { app in
+            tap(app.segmentedControls.buttons["Code"])
+            type(app.textFields["code-text"], try take("code"))
+            tap(app.buttons["code-apply"])
+            try put("ben-sas", try value(of: app.staticTexts["sas"]))
+            attach(app, "Ben-sas")
+        }
+    }
+
+    // MARK: -
+
+    private func anna(pair: (XCUIApplication) throws -> Void) throws {
         let app = launch()
         app.buttons["new"].tap()
         type(app.textFields["own-label"], "Anna")
@@ -28,11 +72,7 @@ final class TwoDeviceChatUITests: XCTestCase {
 
         open(app, "circle-row")
         tap(app.buttons["pair"])
-        let q1 = try value(of: app.images["qr"])
-        try put("q1", q1)
-        tap(app.buttons["scan-response"])
-        type(app.textViews["qr-text"].exists ? app.textViews["qr-text"] : app.textFields["qr-text"], try take("q2"))
-        tap(app.buttons["qr-apply"])
+        try pair(app)
 
         tap(app.buttons["start"])
         back(app)
@@ -45,13 +85,10 @@ final class TwoDeviceChatUITests: XCTestCase {
         attach(app, "Anna")
     }
 
-    func testBenJoinsConsentsAndChats() throws {
+    private func ben(pair: (XCUIApplication) throws -> Void) throws {
         let app = launch()
         app.buttons["join"].tap()
-        type(app.textViews["qr-text"].exists ? app.textViews["qr-text"] : app.textFields["qr-text"], try take("q1"))
-        tap(app.buttons["qr-apply"])
-        let q2 = try value(of: app.images["qr"])
-        try put("q2", q2)
+        try pair(app)
         tap(app.buttons["continue"])
 
         open(app, "circle-row")
@@ -65,8 +102,6 @@ final class TwoDeviceChatUITests: XCTestCase {
         _ = try take("anna-done")
         attach(app, "Ben")
     }
-
-    // MARK: -
 
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
@@ -115,10 +150,11 @@ final class TwoDeviceChatUITests: XCTestCase {
         tap(app.buttons["send"])
     }
 
-    private func value(of element: XCUIElement) throws -> String {
+    private func value(of element: XCUIElement, prefix: String = "") throws -> String {
         wait(element)
         let text = try XCTUnwrap(element.value as? String)
-        XCTAssertTrue(text.hasPrefix("CP1:"))
+        XCTAssertFalse(text.isEmpty)
+        XCTAssertTrue(text.hasPrefix(prefix))
         return text
     }
 

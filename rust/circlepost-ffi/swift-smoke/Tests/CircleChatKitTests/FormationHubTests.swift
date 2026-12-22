@@ -136,6 +136,64 @@ final class FormationHubTests: XCTestCase {
         XCTAssertEqual(records, [])
         await XCTAssertThrowsErrorAsync(try await creator.hub.confirmCode(slotID: slot.slotId))
     }
+
+    /// Withdrawn runs (S16b-3): a cancelled entry sends nothing, a second typed
+    /// code replaces the first, and showing Q1 ends the slot's code.
+    func testCancelledAndReplacedCodesEndTheirRuns() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let mesh = try await ChatMesh(count: 2, directory: dir)
+        let (creator, invitee) = (mesh.devices[0], mesh.devices[1])
+        let created = try await creator.createCircle(ownLabel: "Anna", otherLabels: ["Ben"], deliveryOrigin: "https://provider.circle.test")
+        let slots = try await creator.status(created.formationID).slots
+        let slot = try XCTUnwrap(slots.first { !$0.own })
+
+        // Cancelled before the announce arrives: the announce starts nothing.
+        let first = try await creator.hub.offerCode(formationID: created.formationID, slotID: slot.slotId)
+        try await invitee.enterCode(first.code)
+        await invitee.cancelCodeEntry()
+        try await mesh.pump()
+        XCTAssertEqual(mesh.codeEvents.count, 0, "\(mesh.codeEvents)")
+
+        // A malformed code leaves a waiting entry alone; a new code replaces it.
+        try await invitee.enterCode(first.code)
+        await XCTAssertThrowsErrorAsync(try await invitee.enterCode("nope"))
+        let second = try await creator.hub.offerCode(formationID: created.formationID, slotID: slot.slotId)
+        try await invitee.enterCode(second.code)
+        try await mesh.pump()
+        guard case let .verified(_, sas) = mesh.codeEvents.last?.event else { return XCTFail("\(mesh.codeEvents)") }
+        XCTAssertEqual(sas.count, 4)
+
+        // Showing Q1 instead ends the code run: it can no longer be confirmed.
+        _ = try await creator.hub.pairingQR(formationID: created.formationID, slotID: slot.slotId)
+        await XCTAssertThrowsErrorAsync(try await creator.hub.confirmCode(slotID: slot.slotId))
+    }
+
+    /// PC-5: after three failed runs no code is offered until the person continues.
+    func testThreeRejectedRunsStopCodesUntilThePersonContinues() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let mesh = try await ChatMesh(count: 4, directory: dir)
+        let creator = mesh.devices[0]
+        let created = try await creator.createCircle(ownLabel: "Anna", otherLabels: ["Ben"], deliveryOrigin: "https://provider.circle.test")
+        let slots = try await creator.status(created.formationID).slots
+        let slot = try XCTUnwrap(slots.first { !$0.own })
+        for run in 1 ... 3 {
+            let offer = try await creator.hub.offerCode(formationID: created.formationID, slotID: slot.slotId)
+            try await mesh.devices[run].enterCode(offer.code)
+            try await mesh.pump()
+            let failures = try await creator.hub.rejectCode(slotID: slot.slotId)
+            XCTAssertEqual(failures, UInt32(run))
+        }
+        do {
+            _ = try await creator.hub.offerCode(formationID: created.formationID, slotID: slot.slotId)
+            XCTFail("a fourth code was offered")
+        } catch {
+            XCTAssertEqual(error as? CodePairingError, .stoppedAfterFailures)
+        }
+        try await creator.hub.continueCodePairing(formationID: created.formationID, slotID: slot.slotId)
+        _ = try await creator.hub.offerCode(formationID: created.formationID, slotID: slot.slotId)
+    }
 }
 
 private func XCTAssertThrowsErrorAsync<T>(_ expression: @autoclosure () async throws -> T, file: StaticString = #filePath, line: UInt = #line) async {
