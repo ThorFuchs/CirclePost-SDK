@@ -159,7 +159,9 @@ Its instrumented test drives the app through its screens. A second device in the
 
 Not checked: two physical devices, the camera scan, a real provider, iOS ↔ Android. The app targets API 36: from 37 on, Android asks for the runtime permission `ACCESS_LOCAL_NETWORK`, which the app does not request yet.
 
-Open: the iOS side of the carrier.
+The iOS app has its side of the carrier since pull request 6, with the same format (`Sources/CircleChatKit/LanCarrier.swift`). It keeps MultipeerConnectivity next to it.
+
+Open: a Circle between an iPhone and an Android device.
 
 ## 4. Questions for the owner (decided 2026-12-22: all as recommended)
 
