@@ -1,0 +1,114 @@
+# SDK-D22 — S17: Kotlin onto the core, outcome rules of CP-E06, Android
+
+**Status:** ACCEPTED — owner decision 2026-12-22 ("Ja, Kotlin und Android", with all recommendations of §4). §1 is done. Nothing in §2–§3 is implemented yet.
+**Date:** 2026-12-22
+**Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 and CP-E04. CP-E05 and CP-E06 were accepted by the owner on 2026-12-22 and are in [CirclePost-Spec PR 5](https://github.com/ThorFuchs/CirclePost-Spec/pull/5), not merged when this was written. This record changes no wire format.
+**Implements:** [SDK-D16](SDK-D16-rust-sdk-architecture.md) §10 step S17 after S16b-2 ([SDK-D21](SDK-D21-s16b-circlepost-ffi.md)). S16b-3 (iOS app) is independent of it.
+
+## 1. Preparation (done)
+
+- Swift-SQLite is raised from 1.5.1 to 1.7.0 in both manifests and lock files. No source change. Swift-JSON is not a dependency of this repository, so its version 2 changes nothing here.
+- `scripts/circle-s04-interop.sh` passed the service values to iOS test runs under the old names `TEST_RUNNER_CDA_S04_*`, while the tests read `CIRCLEPOST_S04_*`. The names now match. Not run: this path needs a Mac.
+- Baseline for the retirement rule (SDK-D16 item 8), Kotlin client before the move: 3/3 interop tests against each server, 64 requests each, identical tables (§Verification).
+
+## 2. Steps
+
+| Step | Content | Where it can be checked |
+|---|---|---|
+| **S17a** | The client rules of CP-E06 in the Rust core. Swift gets them at once, Kotlin with S17b | Linux: cargo, Swift smoke package, interop with the test clock |
+| **S17b** | Kotlin runs over `CoreClient` and `CoreSession`; the Kotlin CirclePost and session layers retire; names of SDK-D16 item 9 | Linux: JVM tests, interop against both servers |
+| **S17c** | Android library: native libraries, key store, storage; tests on an emulator | CI on a hosted Linux runner |
+| **S17d** | Android demo chat, iOS ↔ Android in one Circle | emulator in CI; a Mac and devices for iOS ↔ Android |
+
+One pull request per step. S17a waits for the merge of the specification PR, because its wording is normative.
+
+## 3. Design
+
+### 3.1 S17a: outcome rules
+
+**Release after a closed admission window (CP-MLS-001 §9).** Today `on_append` returns `Refused` for `410 circlepost.message_id_expired`, and the outbox row stays. In a quiet Circle that Member can then never send again.
+
+1. After that answer to an exact retry, the session starts a new Pull. Its snapshot is therefore requested after the 410.
+2. If the snapshot shows an active Circle whose head equals `atHead`, and no receipt is stored for the attempt, a new engine operation settles the attempt as not accepted. In one transaction it records the disposition, drops only the staged branch and deletes the outbox row. Sender generations are not rolled back.
+3. If the head is beyond `atHead`, only the existing successor-slot rule applies.
+4. A stored receipt, a block, or a failed Pull leaves the attempt pending.
+5. The command ends with the existing outcome `NotAccepted`, so the FFI types do not change.
+6. A receipt or record that arrives later for a released attempt is the sticky safety conflict of §4.
+
+**Cancelled records.** `ResumePending` skips them today. It will send the exact retry only when the signature's `created` is at least `issuedAt + 86460`; the same steps then settle it. A cancelled intent is never replaced.
+
+**Leave without a receipt (CP-CL-001 §5).** The behaviour already allows repeating Leave. The comments that tell an application to retry "before `receiptExpiresAt`" are wrong for a client without a receipt and are corrected. No denial is reported as a confirmed departure.
+
+**Push off (CP-PM-001 §6).** The SDK sends push registration and unregistration as single calls and keeps no push state. The durable unregister intent per Circle needs a table and a session command. Recommended: build it with the first push integration, not in S17, and document until then that the application owns the intent.
+
+### 3.2 S17b: Kotlin over the core
+
+- **Signing.** Kotlin implements the `AuthorizationSigner` callback over its own key, as Swift does. The private key does not enter Rust memory. Bouncy Castle stays for Ed25519 only.
+- **Client and session.** `CirclePostClient` keeps its public suspend functions and exceptions and runs over `CoreClient`/`CoreCall`. `CircleSession` runs over `CoreSession`. OkHttp stays the transport and sends each prepared request once.
+- **Deleted afterwards:** the Kotlin signing, wire contract, response validator, response parsers and session rules, with the tests that the core covers. `scripts/generate-wire-contract.py` then has no output left and goes too.
+- **Retirement rule.** The old layers go only when the interop table against both servers equals the baseline of §1. `CircleMember`, `CircleStorage` and the clock and gap tests, which Kotlin never had, are ported from Swift in this step.
+- **Names.**
+
+| Today | New |
+|---|---|
+| Gradle modules `circle-sdk`, `circle-core` | `circlepost` |
+| Gradle module `circle-mls` | `circlepost-ffi` |
+| Packages `org.circle.sdk`, `org.circle.core` | `org.circlepost` |
+| UniFFI package `org.circle.mls` | `org.circlepost.mls` (`org.circlepost.ffi` stays) |
+| `FormationProviderDriver`, `…Run`, `…Exception` | `FormationDeliveryDriver`, `…Run`, `…Exception` |
+| `CIRCLE_MLS_LIB_DIR` | `CIRCLEPOST_FFI_LIB_DIR` |
+
+The database file name `circle-mls.sqlite` stays, so stored state keeps loading.
+
+### 3.3 S17c: Android library
+
+- A separate Gradle module `circlepost-android` adds the Android parts, so the JVM modules still build without an Android SDK.
+- `libcirclepost_ffi.so` for `arm64-v8a` and `x86_64`, built with `cargo` and the NDK. JNA comes as its AAR; the 64-bit libraries in 5.19.1 are aligned to 16 KB pages. Our own library is checked for the same alignment in CI.
+- **Keys at rest.** The Ed25519 key is encrypted with an AES-GCM key held in the Android Keystore and decrypted only to sign. This does not depend on a device's Ed25519 support in the Keystore. The raw key is in app memory while signing, as with the software key on iOS.
+- **Storage.** The engine database is in `noBackupFilesDir`: restored MLS state is not qualified.
+- **CI.** GitHub's `ubuntu-24.04` image lists NDK 27, 29 and 30 and the platform packages. The first task of S17c is a build that proves cross-compiling the bundled SQLite and the crypto crates; this has not been tried yet.
+
+## 4. Questions for the owner (decided 2026-12-22: all as recommended)
+
+1. **Order.** S15c (Rust SDK and command line tool) and S15d are also open. Recommended: S17 first, following SDK-D16 owner decision 3 (Swift, then Kotlin), so that no second protocol implementation has to follow new errata.
+2. **S17a before the Kotlin move.** Recommended: yes. The rule is then written once, in the core.
+3. **Lowest Android version.** Recommended: Android 10 (API 29).
+4. **Push unregister intent.** Recommended: with the first push integration (§3.1).
+
+## Verification of §1 (Linux container, 2026-12-22)
+
+Swift 6.4.3, cargo 1.97.0, Swift-SQLite 1.7.0.
+
+| Check | Result |
+|---|---|
+| `cargo test --locked --workspace` | all pass |
+| `scripts/circlepost-ffi-bindings.sh --check` | up to date |
+| `scripts/circlepost-ffi-swift-smoke.sh` | all pass; the 11 interop tests are skipped there |
+| root `swift build` (Linux, no XCFramework) | builds, no products |
+| `kotlin/gradlew test` | 76 passed |
+| interop, Swift client, Node harness (`circlepost-cloudflare` `6381a5d`) | 10/10, 335 requests |
+| interop, Swift client, Swift server (`circlepost-server` `5daaec4`) | 10/10, 334 requests; one is the activation 401 race of SDK-D21 §3.8 |
+| interop, Kotlin client, each server | 3/3, 64 requests; the two tables are identical |
+| macOS, iOS, Android | not run |
+
+The Kotlin baseline table, the same for both servers:
+
+```text
+   1  200 GET /v1/capabilities
+   2  200 GET /v1/circles/{id}/head
+  30  200 GET /v1/circles/{id}/messages?after=N
+   1  200 POST /v1/circles/{id}/leave
+   1  200 POST /v1/circles/{id}/members/{id}/authorization-key-rotations/{id}/confirm
+   2  200 POST /v1/circles/{id}/messages?atHead=N
+   5  200 POST /v1/formations/{id}/activation
+   9  201 POST /v1/circles/{id}/messages?atHead=N
+   1  201 PUT /v1/circles/{id}/members/{id}/authorization-key-rotations/{id}
+   3  201 PUT /v1/formations/{id}
+   4  202 POST /v1/formations/{id}/activation
+   3  401 GET /v1/circles/{id}/head circlepost.authentication_failed
+   1  403 GET /v1/circles/{id}/head circlepost.authorization_key_inactive
+   1  409 POST /v1/circles/{id}/messages?atHead=N circlepost.head_changed
+total 64
+```
+
+This is local evidence only. No conformance claim follows from it.
