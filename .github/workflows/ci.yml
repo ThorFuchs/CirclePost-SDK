@@ -37,7 +37,7 @@ jobs:
       - name: Kotlin SDK tests (JVM)
         run: |
           java -version
-          kotlin/gradlew --project-dir kotlin --console=plain --no-daemon :circlepost-ffi:test :circlepost:test
+          kotlin/gradlew --project-dir kotlin --console=plain --no-daemon :circlepost-ffi:test :circlepost:test :circlepost-chat:test
       - name: Swift smoke test of the bindings (runner toolchain)
         run: |
           swift --version
@@ -57,9 +57,18 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Native libraries
         run: ANDROID_NDK_HOME="$(ls -d "$ANDROID_HOME"/ndk/29.* | tail -1)" scripts/build-android-libs.sh
-      - name: Android library and its tests on two emulators
+      - name: Android library and demo app, tests on emulators
         run: |
           kotlin/gradlew --project-dir kotlin --console=plain --no-daemon \
             -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect \
             :circlepost-android:lintRelease :circlepost-android:assembleRelease \
-            :circlepost-android:api29DebugAndroidTest :circlepost-android:api36DebugAndroidTest
+            :circlepost-android:api29DebugAndroidTest :circlepost-android:api36DebugAndroidTest \
+            :demo-android:lintDebug :demo-android:api29DebugAndroidTest
+      # Gradle only says that a test failed, not which one or why.
+      - name: Failed emulator tests
+        if: failure()
+        run: |
+          find kotlin/circlepost-android/build demo/android/build -path '*androidTest-results*' -name 'TEST-*.xml' -print0 |
+            xargs -0 -r grep -h -A 25 -E '<(failure|testsuite) ' | cut -c1-400 || true
+          find kotlin/circlepost-android/build demo/android/build -path '*androidTest-results*' -name 'logcat-*.txt' -print0 |
+            xargs -0 -r grep -h -E 'TestRunner|AndroidRuntime|NsdDiscovery|circlepost' | tail -200 | cut -c1-400 || true

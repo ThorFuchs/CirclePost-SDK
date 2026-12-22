@@ -6,6 +6,7 @@ The Kotlin SDK for the JVM and Android, over the Rust core ([SDK-D22](../docs/de
 |---|---|---|
 | `circlepost` | `org.circlepost` | `CirclePostClient`, `CircleSession` (Append, paged Pull, exact resend, self-update, Leave, key rotation), `CircleMember` (session plus key lifecycle), `CircleStorage`, `FormationDeliveryDriver`, `AdmissionWallet`, `AuthorizationKey` (Ed25519), `OkHttpTransport` (never retries or redirects by itself), and the identifiers and strict JSON/JCS |
 | `circlepost-ffi` | `org.circlepost.mls`, `org.circlepost.ffi` | UniFFI Kotlin bindings of `libcirclepost_ffi` (generated in `rust/circlepost-ffi/bindings/kotlin`), loaded over JNA |
+| `circlepost-chat` | `org.circlepost.chat` | Demo chat logic, the counterpart of `Sources/CircleChatKit`: formation with QR and code pairing, a carrier for the local network (DNS-SD and TCP), message store in files, chat. Pure JVM |
 | `circlepost-android` | `org.circlepost.android` | Android library (Android 10 and later, arm64-v8a and x86_64): the native libraries, `AndroidKeystoreAuthorizationKeyStore`, `AndroidCircleStorage`. Part of the build only with an Android SDK (`ANDROID_HOME`) |
 
 The core prepares and checks every request and answer and decides what a session does next. Kotlin sends each prepared request once and signs with a key that never enters Rust memory.

@@ -141,9 +141,27 @@ A record that is still open when the Circle closes stays *unresolved*: CP-MLS-00
 | Check | Result |
 |---|---|
 | `circlepost-android` tests, emulator with Android 10 (API 29, x86_64, without hardware acceleration) in the Linux container | 7 pass: 5 of the key store; formation, sending, receiving, key rotation and erasure against the in-memory provider; storage location |
-| API 36 emulator, CI job `android` | not run yet |
+| CI job `android`: emulators with API 29 and API 36, with hardware acceleration | pass (pull request 11) |
 | `arm64-v8a` library | built and checked, never executed |
 | real device, network against a real provider from Android | not run |
+
+### 3.8 S17d (in progress)
+
+The chat logic is the module `circlepost-chat` (`org.circlepost.chat`), a port of `Sources/CircleChatKit` with the same payload format, rendezvous tags and message states. Its tests run on the JVM: formation of two and three devices by QR and by code over an in-memory carrier, then activation, chat, an unknown outcome and Leave against the in-memory provider (17 pass). Differences from Swift: the message store is one file format of its own and reports unreadable content as an error instead of an empty chat.
+
+**Carrier.** `LanCarrier` connects devices in the same local network with DNS-SD (`_circle-lan._tcp`) and TCP, with the rules of the iOS carrier (SDK-D11 §2): random instance name, rendezvous tags in the TXT entry `t`, only the smaller name connects, an envelope for another device is forwarded once. The frame format is in the header of `LanCarrier.kt`. A lost connection is dialed again, and a newer connection of a peer replaces the older one; on Android TCP keepalive notices a vanished peer after about 25 seconds. DNS-SD itself is an interface that the app implements with Android's `NsdManager`. Before Android 14 the system refuses to resolve a service while another discovery of the process does, and it reports each service once; the app therefore asks again after a failure, as long as the service is announced (`NsdDiscoveryTest`). Tests run over real TCP connections on the JVM, with a formation of three devices of which two never see each other. The owner chose this carrier on 2026-12-22 (instead of Google Nearby or Android only); it pulls the network carrier of S19 forward.
+
+Difference from MultipeerConnectivity: the connection is not encrypted. The content of an envelope is, but others in the same network see its routing members and which devices take part.
+
+**App.** `demo/android` (Gradle module `:demo-android`, Jetpack Compose) has the screens and rules of `demo/ios`: formation with QR scans or a typed code, the four digits next to the consent, chat, Leave. It also shows `historyIncomplete`. Screenshots are blocked while a code or the digits are visible, except in debug builds.
+
+Its instrumented test drives the app through its screens. A second device in the same process pairs with it by code over Android's own DNS-SD and TCP; both activate, send a message each way against the in-memory provider, and the app leaves. It passes on an x86_64 emulator with Android 10 (API 29).
+
+Not checked: two physical devices, the camera scan, a real provider, iOS ↔ Android. The app targets API 36: from 37 on, Android asks for the runtime permission `ACCESS_LOCAL_NETWORK`, which the app does not request yet.
+
+The iOS app has its side of the carrier since pull request 6, with the same format (`Sources/CircleChatKit/LanCarrier.swift`). It keeps MultipeerConnectivity next to it.
+
+Open: a Circle between an iPhone and an Android device.
 
 ## 4. Questions for the owner (decided 2026-12-22: all as recommended)
 
