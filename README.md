@@ -1,12 +1,45 @@
 # CirclePost-SDK
 
-Native SDK for accountless, local-first, end-to-end encrypted Circles on the CirclePost Protocol (formerly Circle Delivery API, CDA).
+[![CI](https://github.com/ThorFuchs/CirclePost-SDK/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ThorFuchs/CirclePost-SDK/actions/workflows/ci.yml)
+[![Protocol edition 0.1.0-draft.23](https://img.shields.io/badge/protocol-0.1.0--draft.23-125779.svg)](https://github.com/ThorFuchs/CirclePost-Spec)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-**Status:** The owner authorized SDK implementation on 2026-12-09. The SDK targets CirclePost edition **`0.1.0-draft.23`** (erratum CP-E01: CirclePost names, labels and error codes; exact edition equality, no fallback). Since CDA-E04 (draft.22) the Delivery Service assigns the CircleID at the first provision: the three formation operations use `/v1/formations/{formationID}`, every other operation `/v1/circles/{circleID}` with the pinned CircleID, and the MLS group_id is the FormationID. Local state of an earlier edition is refused, not migrated. There is no supported release yet, and no conformance or security claim.
+**The client SDK for CirclePost: private, end-to-end encrypted Circles without accounts, for Swift and Kotlin apps on a shared Rust core.**
 
-## One specification, multiple implementations
+## What CirclePost is
 
-[CirclePost-Spec](https://github.com/ThorFuchs/CirclePost-Spec) owns the language-independent normative contracts: CP-0001 and its profiles, the MLS profile CP-MLS-001, OpenAPI and test vectors. Delivery Services are implemented in [CirclePost-Server](https://github.com/ThorFuchs/CirclePost-Server) (Swift, self-hosted) and [CirclePost-Cloudflare](https://github.com/ThorFuchs/CirclePost-Cloudflare). This repository implements the client side and defines no competing wire protocol. Questions about the specification are resolved upstream.
+CirclePost lets a small group of two to eight people exchange messages privately. Such a group is called a Circle. There are no accounts, phone numbers or directories: members meet by scanning a QR code or typing a short code. Messages are end-to-end encrypted with MLS ([RFC 9420](https://www.rfc-editor.org/rfc/rfc9420)). The server in between, the Delivery Service, stores the encrypted messages for a limited time and keeps them in order. It cannot read them.
+
+An app uses this SDK to form a Circle, encrypt and sign its messages, send and fetch them, and keep its state on the device.
+
+## How the repositories fit together
+
+```text
+app + CirclePost-SDK  --- HTTPS /v1 --->  Delivery Service
+encrypts and signs                        stores and orders encrypted messages
+                                          (CirclePost-Server or CirclePost-Cloudflare)
+
+CirclePost-Spec defines what both sides must do.
+```
+
+| Repository | Role |
+|---|---|
+| [CirclePost-Spec](https://github.com/ThorFuchs/CirclePost-Spec) | The protocol: normative text, OpenAPI, test vectors and conformance catalogue |
+| **CirclePost-SDK** (this repository) | The client side: a Rust core with Swift and Kotlin SDKs, and a demo chat |
+| [CirclePost-Server](https://github.com/ThorFuchs/CirclePost-Server) | A self-hosted Delivery Service in Swift, and the Circle Monitor app for macOS |
+| [CirclePost-Cloudflare](https://github.com/ThorFuchs/CirclePost-Cloudflare) | A Delivery Service on Cloudflare Workers and Durable Objects, as a deployment example |
+
+The specification decides. A change to the protocol starts there as a numbered [erratum](https://github.com/ThorFuchs/CirclePost-Spec/blob/main/spec/errata/README.md), and the implementations follow.
+
+This repository implements the client side and defines no wire protocol of its own. Questions about the specification are resolved in CirclePost-Spec.
+
+## Status
+
+**There is no supported release yet, and no conformance or security claim.**
+
+- The SDK targets exactly one protocol edition, **`0.1.0-draft.23`**, with no fallback. Local state of an earlier edition is refused, not migrated.
+- The Delivery Service assigns the CircleID when a Circle is first provisioned. The three formation operations use `/v1/formations/{formationID}`, every other operation `/v1/circles/{circleID}`. The MLS group_id is the FormationID.
+- What works today is listed under [Verified so far](#verified-so-far), what comes next under [Roadmap](#roadmap).
 
 ## Layout
 
@@ -37,10 +70,6 @@ On a Mac, the root package has the products `CirclePost` (one import for the Rus
 
 ```bash
 cargo test --workspace --manifest-path rust/Cargo.toml
-```
-
-```bash
-scripts/circlepost-ffi-swift-smoke.sh
 ```
 
 On a Mac, `scripts/build-xcframework.sh` builds `build/xcframework/CirclePostFFI.xcframework` (iOS device, iOS simulator and macOS; arm64 and x86_64) with its zip checksum.
@@ -126,4 +155,4 @@ The plan for S15–S20 follows [SDK-D16](docs/decisions/SDK-D16-rust-sdk-archite
 
 ## Consumer independence
 
-EquiVetica is an intended consumer, not a normative dependency. The SDK must stay usable by any application.
+The SDK depends on no particular app and must stay usable by any application.
