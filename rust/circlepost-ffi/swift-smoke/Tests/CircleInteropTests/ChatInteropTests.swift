@@ -79,6 +79,10 @@ final class ChatInteropTests: XCTestCase {
         } catch let CircleSessionError.closed(finalHead) {
             XCTAssertNotNil(finalHead)
         }
+        // Nothing was prepared for it, and the chat says so (CP-MLS-001 §9).
+        let refused = try await anna.messages().first { $0.text == "Noch da?" }
+        XCTAssertEqual(refused?.delivery, .notSent)
+        XCTAssertFalse(state.historyIncomplete)
         let reopened = try ChatArchive(directory: dir.appendingPathComponent("device0/chat"))
         XCTAssertEqual(reopened.messages(circleID: circleID).filter { $0.delivery == .stored }.map(\.text), ["Hallo zusammen", "Hi Anna"])
         // Ben's records and messages are in the SQLite store (ChatMesh): read

@@ -105,6 +105,15 @@ pub struct EngineStatus {
     pub leaving: bool,
 }
 
+/// How a prepared record was durably settled (CP-MLS-001 §9).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Settled {
+    /// Its exact own echo is integrated at `sequence`.
+    Accepted { sequence: u64 },
+    /// Its nonacceptance is proven.
+    NotAccepted,
+}
+
 /// MLS engine operations on one active Circle, used by
 /// [`crate::session::Session`]. Each call is one durable step of the engine.
 pub trait SessionEngine {
@@ -119,6 +128,9 @@ pub trait SessionEngine {
     fn prepare_application(&mut self, at_head: u64, message_id: &str, plaintext: &[u8], intent_ref: Option<&str>) -> Result<PreparedRecord>;
     fn prepare_self_update(&mut self, at_head: u64, message_id: &str) -> Result<PreparedRecord>;
     fn pending_record(&mut self) -> Result<Option<PreparedRecord>>;
+    /// The durable disposition of a record prepared earlier; `None` while it
+    /// is unresolved (or unknown).
+    fn settled(&mut self, message_id: &str) -> Result<Option<Settled>>;
     fn record_receipt(&mut self, message_id: &str, sequence: u64, payload_sha256: &[u8; 32]) -> Result<()>;
     /// Settles the pending attempt as not accepted on closed-admission-window
     /// evidence (CP-MLS-001 §9): an exact retry was answered with

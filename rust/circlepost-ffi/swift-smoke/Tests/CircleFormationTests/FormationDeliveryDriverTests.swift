@@ -92,8 +92,12 @@ final class FakeProvider: CirclePostTransport, @unchecked Sendable {
     var script: [HTTPResponse] = []
     private(set) var seen: [Seen] = []
 
+    /// The device has no network: no request arrives.
+    var offline = false
+
     func send(_ request: SignedRequest, responseLimit: Int) async throws -> HTTPResponse {
-        lock.withLock { handle(request) }
+        if offline { throw TransportError.network("offline") }
+        return lock.withLock { handle(request) }
     }
 
     private func handle(_ request: SignedRequest) -> HTTPResponse {

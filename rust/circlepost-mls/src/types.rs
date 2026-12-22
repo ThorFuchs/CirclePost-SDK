@@ -163,6 +163,30 @@ pub struct EngineStatus {
     pub pending: Option<PreparedRecord>,
     /// A durable leave intent exists: no new record may be prepared.
     pub leaving: bool,
+    /// Records of this Circle cannot be processed completely: `blocked` is
+    /// set (a retention gap included), or this Member left, or erased the
+    /// Circle, before it had read through `final_head`. Show it as an
+    /// incomplete history, also when the Circle is closed (CP-MLS-001 §9).
+    pub history_incomplete: bool,
+}
+
+/// What became of one send intent, from durable state (CP-MLS-001 §9). A
+/// client must not show one of these states as another. The fifth state, an
+/// incomplete history, belongs to the Circle:
+/// [`EngineStatus::history_incomplete`].
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum IntentState {
+    /// No attempt was prepared: the intent exists only in the app.
+    NotSent,
+    /// An attempt was prepared, and neither its acceptance nor its
+    /// nonacceptance is proven. It may be in the log.
+    Unresolved { message_id: String },
+    /// The exact own echo is integrated at `sequence`. This says nothing
+    /// about receipt or reading by others.
+    Accepted { message_id: String, sequence: u64 },
+    /// Nonacceptance of the latest attempt is proven, and no attempt is
+    /// unresolved or accepted.
+    NotAccepted { message_id: String },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]

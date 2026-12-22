@@ -304,6 +304,11 @@ void uniffi_circlepost_mls_fn_method_circlemls_erase(uint64_t ptr, RustBuffer ci
 RustBuffer uniffi_circlepost_mls_fn_method_circlemls_events(uint64_t ptr, RustBuffer circle_id, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_MLS_FN_METHOD_CIRCLEMLS_INTENT_STATE
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_MLS_FN_METHOD_CIRCLEMLS_INTENT_STATE
+RustBuffer uniffi_circlepost_mls_fn_method_circlemls_intent_state(uint64_t ptr, RustBuffer circle_id, RustBuffer intent_ref, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_MLS_FN_METHOD_CIRCLEMLS_JOIN_GROUP
 #define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_MLS_FN_METHOD_CIRCLEMLS_JOIN_GROUP
 RustBuffer uniffi_circlepost_mls_fn_method_circlemls_join_group(uint64_t ptr, RustBuffer formation_id, RustBuffer roster, RustBuffer welcome, RustCallStatus *_Nonnull out_status
@@ -945,6 +950,12 @@ uint16_t uniffi_circlepost_mls_checksum_method_circlemls_erase(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_MLS_CHECKSUM_METHOD_CIRCLEMLS_EVENTS
 #define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_MLS_CHECKSUM_METHOD_CIRCLEMLS_EVENTS
 uint16_t uniffi_circlepost_mls_checksum_method_circlemls_events(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_MLS_CHECKSUM_METHOD_CIRCLEMLS_INTENT_STATE
+#define UNIFFI_FFIDEF_UNIFFI_CIRCLEPOST_MLS_CHECKSUM_METHOD_CIRCLEMLS_INTENT_STATE
+uint16_t uniffi_circlepost_mls_checksum_method_circlemls_intent_state(void
     
 );
 #endif

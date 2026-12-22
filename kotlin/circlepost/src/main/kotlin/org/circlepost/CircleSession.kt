@@ -19,6 +19,7 @@ import org.circlepost.ffi.SessionSendOutcome
 import org.circlepost.ffi.SessionStep
 import org.circlepost.mls.CircleEvent
 import org.circlepost.mls.CircleMls
+import org.circlepost.mls.IntentState
 import org.circlepost.mls.Phase
 
 /** Outcome of one send attempt of a prepared record. */
@@ -214,8 +215,9 @@ public class CircleSession(
 
     /**
      * Sends the unresolved prepared record again, exactly as prepared (same
-     * MessageID, atHead and bytes; a fresh HTTP proof). `null` when no record
-     * is pending.
+     * MessageID, atHead and bytes; a fresh HTTP proof). `null` when there is
+     * nothing to send: no record is unresolved, or a cancelled one may not be
+     * sent yet.
      */
     public suspend fun resumePending(): SendOutcome? {
         val c = run(SessionCommand.ResumePending)
@@ -230,6 +232,15 @@ public class CircleSession(
             is SessionSendOutcome.Pending -> SendOutcome.Pending(o.messageId, o.reason, o.retryAfter)
         }
     }
+
+    /**
+     * What became of the record sent with [intentRef], from durable state. Ask
+     * this after [send] threw: an error can come before the record was
+     * prepared (not sent) or after it (unresolved). An app must not show one
+     * state as another (CP-MLS-001 §9); an incomplete history is
+     * `EngineStatus.historyIncomplete`.
+     */
+    public fun intentState(intentRef: String): IntentState = engine.intentState(circle, intentRef)
 
     // Leave and closure (CP-CL-001)
 

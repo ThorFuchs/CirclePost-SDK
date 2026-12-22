@@ -26,7 +26,10 @@ fn now() -> u64 {
 }
 
 fn form() -> Vec<CircleMls> {
-    let nodes: Vec<CircleMls> = (0..2).map(|_| CircleMls::open_in_memory().unwrap()).collect();
+    form_in((0..2).map(|_| CircleMls::open_in_memory().unwrap()).collect())
+}
+
+fn form_in(nodes: Vec<CircleMls>) -> Vec<CircleMls> {
     let ids: Vec<String> = (1..=2).map(member_id).collect();
     let keys: Vec<Vec<u8>> = nodes.iter().zip(&ids).map(|(db, id)| db.begin_formation(FORMATION, id, ORIGIN).unwrap()).collect();
     let roster: Vec<RosterEntry> = ids.iter().zip(&keys).map(|(m, k)| RosterEntry { member_id: m.clone(), signature_key: k.clone() }).collect();
@@ -234,4 +237,77 @@ fn a_known_receipt_prevents_the_release() {
     m[0].db.record_receipt(CIRCLE, &r.message_id, 1, Sha256::digest(&r.bytes).to_vec()).unwrap();
     assert!(!m[0].db.release_expired(CIRCLE, &r.message_id).unwrap());
     assert!(m[0].db.status(CIRCLE).unwrap().pending.is_some());
+}
+
+/// The states of CP-MLS-001 §9 from durable state alone.
+#[test]
+fn an_intent_is_in_exactly_one_state_and_keeps_it_after_acknowledgement() {
+    let mut m = members();
+    let mut delivery = Delivery::default();
+    let state = |db: &CircleMls| db.intent_state(CIRCLE, "i1").unwrap();
+    let id = |n| format!("m1.{}.{}", now() - 90_000, member_id(n));
+    assert_eq!(state(&m[0].db), IntentState::NotSent);
+
+    let lost = m[0].db.prepare_application(CIRCLE, 0, &id(30), b"x".to_vec(), Some("i1".into())).unwrap();
+    assert_eq!(state(&m[0].db), IntentState::Unresolved { message_id: lost.message_id.clone() });
+    // A receipt alone is not acceptance, and cancelling settles nothing.
+    m[0].db.cancel_pending(CIRCLE).unwrap();
+    assert_eq!(state(&m[0].db), IntentState::Unresolved { message_id: lost.message_id.clone() });
+    assert!(m[0].db.release_expired(CIRCLE, &lost.message_id).unwrap());
+    m[0].db.acknowledge_events(CIRCLE, u64::MAX >> 1).unwrap();
+    assert_eq!(state(&m[0].db), IntentState::NotAccepted { message_id: lost.message_id });
+
+    let second = m[0].db.prepare_application(CIRCLE, 0, &id(31), b"x".to_vec(), Some("i1".into())).unwrap();
+    m[0].db.record_receipt(CIRCLE, &second.message_id, 1, Sha256::digest(&second.bytes).to_vec()).unwrap();
+    assert_eq!(state(&m[0].db), IntentState::Unresolved { message_id: second.message_id.clone() });
+    delivery.log.push((member_id(1), second.message_id.clone(), second.bytes.clone()));
+    m[0].run(Command::Pull, &mut delivery).unwrap();
+    m[0].db.acknowledge_events(CIRCLE, 1).unwrap();
+    assert_eq!(state(&m[0].db), IntentState::Accepted { message_id: second.message_id, sequence: 1 });
+    assert_eq!(m[0].db.intent_state(CIRCLE, "i2").unwrap(), IntentState::NotSent);
+}
+
+#[test]
+fn erasing_a_circle_leaves_an_open_attempt_unresolved() {
+    let m = members();
+    let r = m[0].db.prepare_application(CIRCLE, 0, &format!("m1.{}.{}", now(), member_id(32)), b"x".to_vec(), Some("i1".into())).unwrap();
+    m[0].db.erase(CIRCLE, true).unwrap();
+    assert_eq!(m[0].db.intent_state(CIRCLE, "i1").unwrap(), IntentState::Unresolved { message_id: r.message_id });
+}
+
+#[test]
+fn history_is_incomplete_after_a_gap_or_a_leave_before_the_final_head() {
+    let m = members();
+    let incomplete = |i: usize| m[i].db.status(CIRCLE).unwrap().history_incomplete;
+    assert!(!incomplete(0));
+    m[0].db.mark_gap(CIRCLE, 5).unwrap();
+    assert!(incomplete(0));
+    // Closed by a peer: the rest can still be read.
+    m[1].db.mark_closed(CIRCLE, 3).unwrap();
+    assert!(!incomplete(1));
+    // Once this Member left as well, it cannot.
+    m[1].db.begin_leave(CIRCLE).unwrap();
+    assert!(incomplete(1));
+}
+
+/// A database written before `attempt_intent` existed opens unchanged, and
+/// what its events and outbox know is taken over.
+#[test]
+fn an_older_database_keeps_the_state_of_its_intents() {
+    let dir = std::env::temp_dir().join(format!("circle-intents-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("circle-mls.sqlite");
+    let id = |n| format!("m1.{}.{}", now(), member_id(n));
+    let nodes = form_in(vec![CircleMls::open(path.to_str().unwrap()).unwrap(), CircleMls::open_in_memory().unwrap()]);
+    let lost = nodes[0].prepare_application(CIRCLE, 0, &id(40), b"x".to_vec(), Some("lost".into())).unwrap();
+    nodes[0].release_expired(CIRCLE, &lost.message_id).unwrap();
+    let open = nodes[0].prepare_application(CIRCLE, 0, &id(41), b"x".to_vec(), Some("open".into())).unwrap();
+    drop(nodes);
+    rusqlite::Connection::open(&path).unwrap().execute_batch("DROP TABLE attempt_intent").unwrap();
+
+    let old = CircleMls::open(path.to_str().unwrap()).unwrap();
+    assert_eq!(old.intent_state(CIRCLE, "lost").unwrap(), IntentState::NotAccepted { message_id: lost.message_id });
+    assert_eq!(old.intent_state(CIRCLE, "open").unwrap(), IntentState::Unresolved { message_id: open.message_id });
+    drop(old);
+    std::fs::remove_dir_all(&dir).unwrap();
 }

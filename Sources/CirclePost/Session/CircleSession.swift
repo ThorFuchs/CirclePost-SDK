@@ -148,8 +148,9 @@ public struct CircleSession: Sendable {
     }
 
     /// Sends the unresolved prepared record again, exactly as prepared
-    /// (same MessageID, atHead and bytes; a fresh HTTP proof). `nil` when no
-    /// record is pending.
+    /// (same MessageID, atHead and bytes; a fresh HTTP proof). `nil` when
+    /// there is nothing to send: no record is unresolved, or a cancelled one
+    /// may not be sent yet.
     public func resumePending() async throws -> SendOutcome? {
         let completion = try await run(.resumePending)
         if case .nothingPending = completion { return nil }
@@ -163,6 +164,15 @@ public struct CircleSession: Sendable {
         case let .sent(.pending(messageID, reason, retryAfter)): return .pending(messageID: messageID, reason: reason, retryAfter: retryAfter)
         default: throw CirclePostError.inconsistentResponse("the core answered a send with \(completion)")
         }
+    }
+
+    /// What became of the record sent with `intentRef`, from durable state.
+    /// Ask this after `send` threw: an error can come before the record was
+    /// prepared (not sent) or after it (unresolved). An app must not show one
+    /// state as another (CP-MLS-001 §9); an incomplete history is
+    /// `EngineStatus.historyIncomplete`.
+    public func intentState(_ intentRef: String) throws -> IntentState {
+        try engine.intentState(circleId: circleID.text, intentRef: intentRef)
     }
 
     // MARK: - Leave and closure (CP-CL-001)

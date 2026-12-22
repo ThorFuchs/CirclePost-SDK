@@ -7,8 +7,10 @@ package org.circlepost
 import java.nio.file.Path
 import kotlinx.coroutines.runBlocking
 import org.circlepost.ffi.SessionException
+import org.circlepost.mls.IntentState
 import org.circlepost.mls.Phase
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assertions.fail
@@ -111,6 +113,34 @@ class CircleSessionTest {
         assertThrows<CircleSessionException.Blocked> { runBlocking { sb.send("x".toByteArray()) } }
         assertAccepted(4uL, sa.send("vier".toByteArray()))
         sb.erase(abandon = true)
+    }
+
+    /** The states of CP-MLS-001 §9 stay apart, also when a send ends with an exception. */
+    @Test
+    fun everyIntentIsInOneState() = runBlocking {
+        val pair = ActivatedPair(dir)
+        val (sa, sb) = pair.sessions
+        // The Pull before the send fails: nothing was prepared.
+        pair.provider.script += problem(503, "circlepost.delivery_service_unavailable", emptyMap())
+        assertThrows<CirclePostException.ProblemResponse> { runBlocking { sa.send("eins".toByteArray(), "i1") } }
+        assertEquals(IntentState.NotSent, sa.intentState("i1"))
+
+        pair.provider.holdAppends = 1
+        val open = sa.send("eins".toByteArray(), "i1") as SendOutcome.Pending
+        assertEquals(IntentState.Unresolved(open.messageId), sa.intentState("i1"))
+        assertAccepted(1uL, sb.send("B".toByteArray()))
+        sa.pull()
+        sa.acknowledge(1uL)
+        assertEquals(IntentState.NotAccepted(open.messageId), sa.intentState("i1"))
+        val again = sa.send("eins".toByteArray(), "i1") as SendOutcome.Accepted
+        assertEquals(IntentState.Accepted(again.messageId, 2uL), sa.intentState("i1"))
+
+        // The fifth state belongs to the Circle.
+        assertFalse(sb.engine.status(sb.circleId.text).historyIncomplete)
+        assertAccepted(3uL, sa.send("zwei".toByteArray()))
+        pair.provider.expire(sa.circleId, 3uL)
+        sb.pull()
+        assertTrue(sb.engine.status(sb.circleId.text).historyIncomplete)
     }
 
     /** Errors of the engine reach the caller as the core names them; a problem outside a send is the client's. */

@@ -680,6 +680,14 @@ public protocol CircleMlsProtocol: AnyObject, Sendable {
     func events(circleId: String) throws  -> [CircleEvent]
     
     /**
+     * What became of the application record sent with `intent_ref`, from
+     * durable state, also after its events are acknowledged and after a
+     * failed or interrupted send. An accepted attempt decides over a later
+     * one, and an unresolved one over one not accepted.
+     */
+    func intentState(circleId: String, intentRef: String) throws  -> IntentState
+    
+    /**
      * Noncreator: consumes the Welcome with embedded ratchet_tree and verifies
      * epoch 1 against the locally pinned roster. One-use: the KeyPackage
      * private material is consumed by the engine.
@@ -1094,6 +1102,23 @@ open func events(circleId: String)throws  -> [CircleEvent]  {
     uniffi_circlepost_mls_fn_method_circlemls_events(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(circleId),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * What became of the application record sent with `intent_ref`, from
+     * durable state, also after its events are acknowledged and after a
+     * failed or interrupted send. An accepted attempt decides over a later
+     * one, and an unresolved one over one not accepted.
+     */
+open func intentState(circleId: String, intentRef: String)throws  -> IntentState  {
+    return try  FfiConverterTypeIntentState_lift(try rustCallWithError(FfiConverterTypeCircleMlsError_lift) {
+        uniffiCallStatus in
+    uniffi_circlepost_mls_fn_method_circlemls_intent_state(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(circleId),
+        FfiConverterString.lower(intentRef),uniffiCallStatus
     )
 })
 }
@@ -2565,13 +2590,26 @@ public struct EngineStatus: Equatable, Hashable {
      * A durable leave intent exists: no new record may be prepared.
      */
     public var leaving: Bool
+    /**
+     * Records of this Circle cannot be processed completely: `blocked` is
+     * set (a retention gap included), or this Member left, or erased the
+     * Circle, before it had read through `final_head`. Show it as an
+     * incomplete history, also when the Circle is closed (CP-MLS-001 §9).
+     */
+    public var historyIncomplete: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
     public init(phase: Phase, cursor: UInt64, epoch: UInt64, finalHead: UInt64?, blocked: String?, pending: PreparedRecord?, 
         /**
          * A durable leave intent exists: no new record may be prepared.
-         */leaving: Bool) {
+         */leaving: Bool, 
+        /**
+         * Records of this Circle cannot be processed completely: `blocked` is
+         * set (a retention gap included), or this Member left, or erased the
+         * Circle, before it had read through `final_head`. Show it as an
+         * incomplete history, also when the Circle is closed (CP-MLS-001 §9).
+         */historyIncomplete: Bool) {
         self.phase = phase
         self.cursor = cursor
         self.epoch = epoch
@@ -2579,6 +2617,7 @@ public struct EngineStatus: Equatable, Hashable {
         self.blocked = blocked
         self.pending = pending
         self.leaving = leaving
+        self.historyIncomplete = historyIncomplete
     }
 
     
@@ -2603,7 +2642,8 @@ public struct FfiConverterTypeEngineStatus: FfiConverterRustBuffer {
                 finalHead: FfiConverterOptionUInt64.read(from: &buf), 
                 blocked: FfiConverterOptionString.read(from: &buf), 
                 pending: FfiConverterOptionTypePreparedRecord.read(from: &buf), 
-                leaving: FfiConverterBool.read(from: &buf)
+                leaving: FfiConverterBool.read(from: &buf), 
+                historyIncomplete: FfiConverterBool.read(from: &buf)
         )
     }
 
@@ -2615,6 +2655,7 @@ public struct FfiConverterTypeEngineStatus: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.blocked, into: &buf)
         FfiConverterOptionTypePreparedRecord.write(value.pending, into: &buf)
         FfiConverterBool.write(value.leaving, into: &buf)
+        FfiConverterBool.write(value.historyIncomplete, into: &buf)
     }
 }
 
@@ -4610,6 +4651,117 @@ public func FfiConverterTypeFormationStage_lift(_ buf: RustBuffer) throws -> For
 
 
 
+/**
+ * What became of one send intent, from durable state (CP-MLS-001 §9). A
+ * client must not show one of these states as another. The fifth state, an
+ * incomplete history, belongs to the Circle:
+ * [`EngineStatus::history_incomplete`].
+ */
+
+public enum IntentState: Equatable, Hashable {
+    
+    /**
+     * No attempt was prepared: the intent exists only in the app.
+     */
+    case notSent
+    /**
+     * An attempt was prepared, and neither its acceptance nor its
+     * nonacceptance is proven. It may be in the log.
+     */
+    case unresolved(messageId: String
+    )
+    /**
+     * The exact own echo is integrated at `sequence`. This says nothing
+     * about receipt or reading by others.
+     */
+    case accepted(messageId: String, sequence: UInt64
+    )
+    /**
+     * Nonacceptance of the latest attempt is proven, and no attempt is
+     * unresolved or accepted.
+     */
+    case notAccepted(messageId: String
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension IntentState: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeIntentState: FfiConverterRustBuffer {
+    typealias SwiftType = IntentState
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> IntentState {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .notSent
+        
+        case 2: return .unresolved(messageId: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 3: return .accepted(messageId: try FfiConverterString.read(from: &buf), sequence: try FfiConverterUInt64.read(from: &buf)
+        )
+        
+        case 4: return .notAccepted(messageId: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: IntentState, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .notSent:
+            writeInt(&buf, Int32(1))
+        
+        
+        case let .unresolved(messageId):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(messageId, into: &buf)
+            
+        
+        case let .accepted(messageId,sequence):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(messageId, into: &buf)
+            FfiConverterUInt64.write(sequence, into: &buf)
+            
+        
+        case let .notAccepted(messageId):
+            writeInt(&buf, Int32(4))
+            FfiConverterString.write(messageId, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIntentState_lift(_ buf: RustBuffer) throws -> IntentState {
+    return try FfiConverterTypeIntentState.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeIntentState_lower(_ value: IntentState) -> RustBuffer {
+    return FfiConverterTypeIntentState.lower(value)
+}
+
+
+
 
 public enum Phase: Equatable, Hashable {
     
@@ -5515,6 +5667,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circlepost_mls_checksum_method_circlemls_events() != 40254) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_circlepost_mls_checksum_method_circlemls_intent_state() != 61655) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_circlepost_mls_checksum_method_circlemls_join_group() != 34692) {

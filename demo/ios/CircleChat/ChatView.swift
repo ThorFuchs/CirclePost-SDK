@@ -152,9 +152,10 @@ private struct Bubble: View {
 
     private var delivery: String {
         switch message.delivery {
+        case .notSent: "noch nicht gesendet"
         case .sending: "wird gesendet …"
         case .stored: "gespeichert"
-        case .failed: "nicht gesendet"
+        case .failed: "nicht angenommen"
         }
     }
 }

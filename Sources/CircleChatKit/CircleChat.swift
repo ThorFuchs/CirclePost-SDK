@@ -14,6 +14,9 @@ public struct ChatState: Equatable, Sendable {
     /// Earliest UTC second the pending record may be sent again.
     public var retryAfter: UInt64?
     public var leaving: Bool
+    /// Records are missing from this chat and cannot be read any more. Show
+    /// it also when the Circle is closed (CP-MLS-001 §9).
+    public var historyIncomplete: Bool
 }
 
 public actor CircleChat {
@@ -45,13 +48,18 @@ public actor CircleChat {
         await acquire()
         defer { release() }
         let session = try member.session()
-        try await resumeIfDue(session)
-        _ = try await session.pull()
+        do {
+            try await resumeIfDue(session)
+            _ = try await session.pull()
+        } catch {
+            try? await archiveEvents(session)
+            throw error
+        }
         try await archiveEvents(session)
         return try state()
     }
 
-    /// Stores the text as sending, then sends it; a record that lost the head
+    /// Stores the text as not sent, then sends it; a record that lost the head
     /// to another one is prepared again, at most `maxAttempts` times.
     public func send(_ text: String) async throws {
         let payload = try ChatPayload.encode(text)
@@ -59,7 +67,7 @@ public actor CircleChat {
         defer { release() }
         let intent = UUID().uuidString.lowercased()
         try await store.apply([.append(ChatMessage(id: intent, sequence: nil, sender: member.memberID.text, own: true, kind: .text,
-                                                   text: text, delivery: .sending, epoch: nil))], circleID: circleID)
+                                                   text: text, delivery: .notSent, epoch: nil))], circleID: circleID)
         let session = try member.session()
         do {
             try await resumeIfDue(session, force: true)
@@ -85,7 +93,6 @@ public actor CircleChat {
                 return
             }
         }
-        try await store.apply([.setDelivery(id: intent, .failed)], circleID: circleID)
     }
 
     /// Leaves the Circle (CP-CL-001); the chat stays readable.
@@ -101,7 +108,7 @@ public actor CircleChat {
     public func state() throws -> ChatState {
         let status = try member.engine.status(circleId: circleID)
         return ChatState(closed: status.phase == .closed, blocked: status.blocked, pending: status.pending != nil,
-                         retryAfter: retryAfter, leaving: status.leaving)
+                         retryAfter: retryAfter, leaving: status.leaving, historyIncomplete: status.historyIncomplete)
     }
 
     // MARK: -
@@ -115,8 +122,26 @@ public actor CircleChat {
         }
     }
 
-    /// Archives the engine's events, then acknowledges them.
+    /// Archives the engine's events, acknowledges them, and brings the
+    /// delivery state of the own messages in line with the engine.
     private func archiveEvents(_ session: CircleSession) async throws {
+        try await archiveNewEvents(session)
+        // The engine's durable state decides, not the way a send ended: it
+        // is right after an error, a crash and a later resolution as well.
+        var changes: [ChatStoreChange] = []
+        for message in try await store.messages(circleID: circleID) where message.own && message.delivery != .stored {
+            switch try session.intentState(message.id) {
+            case let .accepted(_, sequence):
+                changes.append(.ownEcho(intent: message.id, sequence: sequence, epoch: message.epoch))
+            case let state:
+                let delivery = ChatMessage.Delivery(state)
+                if delivery != message.delivery { changes.append(.setDelivery(id: message.id, delivery)) }
+            }
+        }
+        if !changes.isEmpty { try await store.apply(changes, circleID: circleID) }
+    }
+
+    private func archiveNewEvents(_ session: CircleSession) async throws {
         let events = try session.events()
         guard let last = events.last else { return }
         var changes: [ChatStoreChange] = []
@@ -130,7 +155,7 @@ public actor CircleChat {
             case .ownEcho:
                 if let intent = event.intentRef { changes.append(.ownEcho(intent: intent, sequence: event.sequence, epoch: event.epoch)) }
             case .peerCommit, .attemptNotAccepted:
-                continue
+                continue // The engine keeps the outcome of the attempt.
             }
         }
         if !changes.isEmpty { try await store.apply(changes, circleID: circleID) }
