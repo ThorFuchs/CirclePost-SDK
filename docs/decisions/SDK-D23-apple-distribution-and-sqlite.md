@@ -1,6 +1,6 @@
 # SDK-D23 — Apple distribution and one SQLite
 
-**Status:** PROPOSED. Nothing here is implemented; the owner decides §4. Releases and tags are made by the owner only.
+**Status:** ACCEPTED — owner decision 2026-12-22 ("Ja, SQLite vom System": §2 and option A of §3). The Rust side and the workflows are implemented (§6); nothing has run on a Mac yet. Releases and tags are made by the owner only.
 **Date:** 2026-12-22
 **Baseline:** [SDK-D21](SDK-D21-s16b-circlepost-ffi.md) (one binary target `CirclePostFFI`, one module `CirclePost`). No wire format and no public Swift API changes.
 
@@ -44,15 +44,15 @@ Consequences:
 
 **Recommended: A.** `circlepost-mls` gets `bundled` only where the target vendor is not Apple; Linux and Android keep the compiled copy. The core does not need a fixed version or functions of its own: it uses STRICT tables, foreign keys, WAL and `synchronous=FULL`, and sets these itself on every open instead of relying on compile options.
 
-**Open risk.** rusqlite 0.43 states SQLite 3.45.3 as its lowest supported version. Which version iOS 18.0 and macOS 15.0 contain is not confirmed: no reliable source was found, and it has to be read on a device or simulator. The core was therefore tested with the older 3.43.2 (§5): all tests of the two crates pass. If the system version is below 3.45.3, this combination is tested by us but not supported by rusqlite, and each rusqlite update needs the same test again. If the Mac check in step 2 below fails, B is the fallback; hiding the symbols was tried on Linux and works.
+**Open risk.** rusqlite 0.43 states SQLite 3.45.3 as its lowest supported version. macOS 27.3 and the iOS 27.2 simulator contain 3.54.0 (measured on a Mac). The version in iOS 18 and macOS 15 is not measured yet: no reliable source was found, and the workflow of §6 reads it on a runner. The core was therefore tested with the older 3.43.2 (§5): all tests of the two crates pass. If the system version is below 3.45.3, this combination is tested by us but not supported by rusqlite, and each rusqlite update needs the same test again. If the Mac check in step 2 below fails, B is the fallback; hiding the symbols was tried on Linux and works.
 
 Steps:
 
 1. Cargo change and a CI job on Linux that runs the two crates against an external SQLite of the lowest version we support.
-2. On a Mac: print `sqlite3_libversion()` on the oldest supported iOS simulator and macOS; run `swift test` and the simulator tests; prove with `nm` that no slice of the XCFramework defines `sqlite3_*`, and with the link map of the demo app that SQLite comes only from the system.
+2. On a Mac or a macOS runner: print `sqlite3_libversion()` on the oldest available iOS 18 simulator and macOS 15; run `swift test` and the simulator tests; prove with `nm` that no slice of the XCFramework defines `sqlite3_*`, and with the link map of the demo app that SQLite comes only from the system.
 3. Only then the first `bridge-v` release (§2), so that no release carries the second copy.
 
-## 4. Questions for the owner
+## 4. Questions for the owner (decided 2026-12-22: both as recommended)
 
 1. **Distribution as in §2.** Recommended: yes.
 2. **SQLite on Apple.** Recommended: A, with B as fallback.
@@ -67,3 +67,20 @@ Steps:
 | the same with the order swapped | prints 3.43.2 |
 | the same with our library first and its SQLite symbols hidden (`ld -r`, `objcopy --localize-symbols`) | prints 3.43.2 |
 | Apple linker, iOS, macOS | not run |
+
+## 6. Implementation
+
+- `rust/circlepost-mls/Cargo.toml`: `bundled` for every target except Apple. `cargo tree` shows it for Linux and Android and not for `aarch64-apple-ios` and `aarch64-apple-darwin`.
+- `Package.swift`: the target `CirclePost` links `sqlite3`.
+- `scripts/system-sqlite-test.sh` (CI job `rust`): the two crates on Linux against SQLite 3.43.2 with the options in which Apple's build differs from our copy. 94 tests pass, and the static library defines no SQLite function.
+- `scripts/apple-sqlite-check.sh` and `.github/workflows/apple.yml`: XCFramework, symbol check of every slice, SQLite versions and `swift test` on a `macos-15` runner, which has iOS 18 simulators. **Not run yet.**
+- `.github/workflows/bridge-release.yml`: builds the draft release of §2 step 1, started by hand on `main`. **Not run yet.**
+- `scripts/build-xcframework.sh` builds for iOS 18 and macOS 15.
+
+Not done: the manifest with the release address (§2 steps 2 and 3) and `CIRCLEPOST_FFI_PATH`; both need the first published release. The link map of the demo app (§3 step 2) needs the app build.
+
+**Compile options.** Apple's SQLite is built with `THREADSAFE=2`, `DEFAULT_WAL_SYNCHRONOUS=1`, `DQS=3` and without extension loading. The core depends on none of the other defaults of our copy:
+
+- Threads: rusqlite opens every connection with `SQLITE_OPEN_NO_MUTEX`, so our copy runs in the same multi-thread mode; the engine keeps its one connection behind a mutex.
+- Durability: `synchronous=FULL`, `journal_mode=WAL` and `foreign_keys=ON` are set on every open.
+- Extensions, full-text search and sessions are not used.

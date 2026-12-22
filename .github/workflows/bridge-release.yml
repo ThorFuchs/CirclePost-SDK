@@ -1,0 +1,42 @@
+name: Bridge release draft
+
+# Builds CirclePostFFI.xcframework from main and uploads it to a DRAFT release
+# bridge-vX.Y.Z (SDK-D23 §2). Started by hand. Publishing the draft, the pull
+# request with its address and checksum, and the version tag are separate
+# steps of the owner.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of the bridge, X.Y.Z
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Check the version
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not X.Y.Z" >&2; exit 1; }
+      - uses: actions/checkout@v4
+      - run: scripts/build-xcframework.sh
+      - run: scripts/apple-sqlite-check.sh
+      - run: swift test
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip=build/xcframework/CirclePostFFI.xcframework.zip
+          checksum="$(swift package compute-checksum "$zip")"
+          gh release create "bridge-v$VERSION" "$zip" --draft --target "$GITHUB_SHA" \
+            --title "CirclePostFFI $VERSION" \
+            --notes "Binary target of the Swift package, built from $GITHUB_SHA. Checksum: \`$checksum\`"

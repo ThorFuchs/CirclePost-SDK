@@ -18,7 +18,7 @@ openmls_rust_crypto = "=0.6.0"
 openmls_basic_credential = "=0.6.0"
 openmls_traits = "=0.6.0"
 openmls_memory_storage = "=0.6.0"
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = "0.43"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.22"
@@ -35,3 +35,10 @@ zeroize = "1"
 # (Privacy Pass token type 2). Evaluated in SDK-D15 against RFC 9474 A.3
 # and RFC 9578 A.2 vectors (tests/admission.rs).
 blind-rsa-signatures = { version = "=0.19.0", default-features = false }
+
+# SDK-D23 §3: everywhere but on Apple platforms the core compiles its own
+# SQLite; there it links the one of the system, which the app uses too.
+# `--cfg circlepost_system_sqlite` selects the Apple set on Linux for
+# scripts/system-sqlite-test.sh.
+[target.'cfg(not(any(target_vendor = "apple", circlepost_system_sqlite)))'.dependencies]
+rusqlite = { version = "0.43", features = ["bundled"] }

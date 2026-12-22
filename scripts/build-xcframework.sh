@@ -13,8 +13,9 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 crate="$root/rust/circlepost-ffi"
 out="$root/build/xcframework"
-export IPHONEOS_DEPLOYMENT_TARGET=17.0
-export MACOSX_DEPLOYMENT_TARGET=14.0
+# The minimums of Package.swift.
+export IPHONEOS_DEPLOYMENT_TARGET=18.0
+export MACOSX_DEPLOYMENT_TARGET=15.0
 
 [ "$(uname -s)" = "Darwin" ] || { echo "build-xcframework.sh requires macOS" >&2; exit 1; }
 
