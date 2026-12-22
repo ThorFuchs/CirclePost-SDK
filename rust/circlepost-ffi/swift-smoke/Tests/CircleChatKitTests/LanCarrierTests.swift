@@ -89,6 +89,34 @@ final class LanCarrierTests: XCTestCase {
         try await eventually("connected again") { a.log.connects > connects && a.log.peers == ["cc-0000000b"] && b.log.peers == ["cc-0000000a"] }
     }
 
+    /// A peer that lost its connection unnoticed dials again: the new connection replaces the old one.
+    func testANewConnectionOfTheSamePeerReplacesTheOldOne() async throws {
+        let network = TestNetwork()
+        let a = node("cc-55555555", network)
+        a.carrier.setTags(["t"])
+        try await eventually("a listens") { network.port(of: "cc-55555555") != nil }
+        let port = try XCTUnwrap(network.port(of: "cc-55555555"))
+        let hello = LanFrame.hello(name: "cc-00000000", announced: "t").encoded()
+        async let first: Void = Self.sendUntilClosed(hello, port: port)
+        try await eventually("the first connection counts") { a.log.connects == 1 }
+        let second = NWConnection(host: "127.0.0.1", port: port, using: .tcp)
+        defer { second.cancel() }
+        second.start(queue: .global())
+        second.send(content: hello, completion: .contentProcessed { _ in })
+        // The peer counts as newly connected, so the app sends everything again.
+        try await eventually("the second connection counts") { a.log.connects == 2 }
+        try await first
+        XCTAssertEqual(a.log.peers, ["cc-00000000"])
+
+        let envelope = LanFrame.envelope(Data("again".utf8)).encoded()
+        a.carrier.send(Data("again".utf8), to: ["cc-00000000"])
+        let expected = LanFrame.hello(name: "cc-55555555", announced: Rendezvous.announce(["t"])).encoded() + envelope
+        let received: Data? = await withCheckedContinuation { done in
+            second.receive(minimumIncompleteLength: expected.count, maximumLength: expected.count) { data, _, _, _ in done.resume(returning: data) }
+        }
+        XCTAssertEqual(received, expected)
+    }
+
     /// Three devices form a Circle over TCP although Ben and Cleo never see each other.
     func testACircleFormsOverTheNetworkThroughTheCreator() async throws {
         let dir = try temporaryDirectory()
