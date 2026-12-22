@@ -1,4 +1,4 @@
-// Circle Kotlin SDK (S12). JVM and Android share these modules.
+// CirclePost Kotlin SDK. JVM and Android share these modules.
 pluginManagement {
     repositories {
         mavenCentral()
@@ -12,5 +12,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "circle-kotlin"
-include("circle-sdk", "circle-mls", "circle-core")
+rootProject.name = "circlepost-kotlin"
+include("circlepost-ffi", "circlepost")
