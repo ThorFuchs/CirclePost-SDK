@@ -17,7 +17,7 @@
 # service values reach the test process as TEST_RUNNER_ variables. A
 # simulator shares the Mac's loopback interface.
 # With CIRCLE_INTEROP_CLIENT=kotlin the Kotlin interop tests (kotlin/,
-# circle-core, tag "interop") run instead of the Swift ones, against the same
+# circlepost, tag "interop") run instead of the Swift ones, against the same
 # service choice; they need a JDK 17+ and load libcirclepost_ffi through JNA.
 # With CIRCLE_INTEROP_ADMISSION=provision (or provision,activation; Swift
 # provider only) the provider runs the candidate CP-CA-001 client admission
@@ -98,7 +98,7 @@ list_tests() {
     swift) awk '/^final class [A-Za-z]+: XCTestCase/ {c=$3; sub(":","",c)} /func test[A-Za-z0-9]+\(/ {m=$0; sub(/.*func /,"",m); sub(/\(.*/,"",m); print c "/" m}' \
       "$root"/rust/circlepost-ffi/swift-smoke/Tests/CircleInteropTests/*.swift ;;
     kotlin) awk '/^class [A-Za-z]+InteropTest/ {c=$2; sub(/[ {].*/,"",c)} /@Test/ {t=1; next} t && /fun [A-Za-z0-9]+\(/ {m=$0; sub(/.*fun /,"",m); sub(/\(.*/,"",m); print c "/" m; t=0}' \
-      "$root"/kotlin/circle-core/src/test/kotlin/org/circle/core/interop/*.kt ;;
+      "$root"/kotlin/circlepost/src/test/kotlin/org/circlepost/interop/*.kt ;;
     *) echo "CIRCLE_INTEROP_CLIENT must be swift or kotlin" >&2; exit 1 ;;
   esac
 }
@@ -119,13 +119,13 @@ if [ "$client" = "kotlin" ]; then
   [ -z "$destination" ] || { echo "CIRCLE_INTEROP_DESTINATION is for the Swift client" >&2; exit 1; }
   crate="$root/rust/circlepost-ffi"
   cargo build --locked --lib --manifest-path "$crate/Cargo.toml"
-  export CIRCLE_MLS_LIB_DIR="${CARGO_TARGET_DIR:-$crate/../target}/debug"
+  export CIRCLEPOST_FFI_LIB_DIR="${CARGO_TARGET_DIR:-$crate/../target}/debug"
   gradle=("$root/kotlin/gradlew" --project-dir "$root/kotlin" --console=plain)
-  "${gradle[@]}" -q :circle-core:testClasses
+  "${gradle[@]}" -q :circlepost:testClasses
   # Prints one PASSED/SKIPPED/FAILED line per test; a skipped test fails the run.
   run_test() {
     local out
-    out="$("${gradle[@]}" :circle-core:interopTest --tests "org.circle.core.interop.${1//\//.}" 2>&1)" || { echo "$out"; return 1; }
+    out="$("${gradle[@]}" :circlepost:interopTest --tests "org.circlepost.interop.${1//\//.}" 2>&1)" || { echo "$out"; return 1; }
     local results
     results="$(grep -E "^[A-Za-z]+InteropTest > .* (PASSED|SKIPPED|FAILED)$" <<<"$out" || true)"
     echo "$results"

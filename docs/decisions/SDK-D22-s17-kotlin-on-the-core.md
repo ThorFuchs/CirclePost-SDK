@@ -1,6 +1,6 @@
 # SDK-D22 — S17: Kotlin onto the core, outcome rules of CP-E06, Android
 
-**Status:** ACCEPTED — owner decision 2026-12-22 ("Ja, Kotlin und Android", with all recommendations of §4). §1 is done. S17a is implemented (§3.4).
+**Status:** ACCEPTED — owner decision 2026-12-22 ("Ja, Kotlin und Android", with all recommendations of §4). §1 is done. S17a (§3.4) and S17b (§3.5) are implemented.
 **Date:** 2026-12-22
 **Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 and CP-E04. CP-E05 and CP-E06 were accepted by the owner on 2026-12-22 and are in [CirclePost-Spec PR 5](https://github.com/ThorFuchs/CirclePost-Spec/pull/5), not merged when this was written. This record changes no wire format.
 **Implements:** [SDK-D16](SDK-D16-rust-sdk-architecture.md) §10 step S17 after S16b-2 ([SDK-D21](SDK-D21-s16b-circlepost-ffi.md)). S16b-3 (iOS app) is independent of it.
@@ -74,7 +74,7 @@ The database file name `circle-mls.sqlite` stays, so stored state keeps loading.
 - `SessionEngine::release_expired` in `circlepost-mls` changes disposition, staged Commit, outbox and event in one transaction. It refuses when a receipt is known or the cursor is not at `atHead`. The event carries the cursor's sequence. The FFI interface and the bindings are unchanged.
 - `ResumePending` sends a cancelled record only from `issuedAt + 86460` on.
 - The Leave comments in Rust, Swift and Kotlin no longer name `receiptExpiresAt` as a limit the client knows.
-- Kotlin's own session keeps the old behaviour until S17b.
+- Kotlin's own session kept the old behaviour until S17b (§3.5).
 
 | Check (Linux, 2026-12-22) | Result |
 |---|---|
@@ -82,6 +82,22 @@ The database file name `circle-mls.sqlite` stays, so stored state keeps loading.
 | `scripts/circlepost-ffi-bindings.sh --check` | up to date |
 | `scripts/circlepost-ffi-swift-smoke.sh` | all pass |
 | interop `ClockInteropTests`, Node harness and Swift server | 2/2 each; the new test loses an Append, passes the window, is refused with the 410, releases the record and sends again |
+
+### 3.5 S17b (implemented)
+
+- `CirclePostClient` runs over `CoreClient`, `CircleSession` over `CoreSession`. The Kotlin signing, wire contract, response validator, parsers and session rules are gone, and so is `scripts/generate-wire-contract.py`. The names are those of §3.2.
+- Changes for callers besides the names: `CirclePostClient` no longer has `prepare`, `exchange` and `signatureLifetime` (the core always signs for 300 s). The three formation calls take an optional `pinnedCircleId`; another CircleID is then `CirclePostException.CircleIdConflict`. `ClientAdmissionCapability.IssuerKey.publicKey` holds the DER bytes. `AuthorizationKeyStore` is keyed by the FormationID, as in Swift. Engine errors inside a session command arrive as `SessionException.Engine`.
+- `PinnedOffer` still carries the admission part, which the core's pinned offer lacks; `head` compares only what the core compares, as before.
+- New: `CircleMember`, `CircleStorage`, an in-memory provider for the unit tests, and seven interop tests (clock, gap closing, `CircleMember`) next to the three old ones.
+
+| Check (Linux, 2026-12-22) | Result |
+|---|---|
+| `kotlin/gradlew test` | 61 pass. Fewer than the 76 before: the model, validator and signing tests went with their code, which `rust/circlepost-core` tests |
+| interop, the three baseline tests, each server | 3/3, 64 requests; both tables equal the baseline below (retirement rule met) |
+| interop, the seven new tests, each server | 7/7, 242 requests; the two tables are identical |
+| interop, admission (`provision` and `provision,activation`), Swift server | 1/1 each |
+| `scripts/circlepost-ffi-bindings.sh --check` | up to date |
+| macOS, iOS, Android | not run |
 
 ## 4. Questions for the owner (decided 2026-12-22: all as recommended)
 

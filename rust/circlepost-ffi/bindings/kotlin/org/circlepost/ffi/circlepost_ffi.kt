@@ -31,12 +31,12 @@ import java.nio.charset.CodingErrorAction
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
-import org.circle.mls.CircleMls
-import org.circle.mls.CircleMlsException
-import org.circle.mls.FfiConverterTypeCircleMls
-import org.circle.mls.FfiConverterTypeCircleMlsError
-import org.circle.mls.RustBuffer as RustBufferCircleMls
-import org.circle.mls.RustBuffer as RustBufferCircleMlsError
+import org.circlepost.mls.CircleMls
+import org.circlepost.mls.CircleMlsException
+import org.circlepost.mls.FfiConverterTypeCircleMls
+import org.circlepost.mls.FfiConverterTypeCircleMlsError
+import org.circlepost.mls.RustBuffer as RustBufferCircleMls
+import org.circlepost.mls.RustBuffer as RustBufferCircleMlsError
 
 // This is a helper for safely working with byte buffers returned from the Rust code.
 // A rust-owned buffer is represented by its capacity, its current length, and a
@@ -837,7 +837,7 @@ internal object UniffiLib {
         Native.register(UniffiLib::class.java, findLibraryName(componentName = "circlepost_ffi"))
         uniffiEnsureInitialized()
         uniffiCallbackInterfaceAuthorizationSigner.register(this)
-        org.circle.mls.uniffiEnsureInitialized()
+        org.circlepost.mls.uniffiEnsureInitialized()
         
     }
 
@@ -6431,7 +6431,7 @@ public object FfiConverterSequenceTypeCoreLogMessage: FfiConverterRustBuffer<Lis
 
 object CircleMlsExceptionExternalErrorHandler : UniffiRustCallStatusErrorHandler<CircleMlsException> {
     override fun lift(error_buf: RustBuffer.ByValue): CircleMlsException =
-        org.circle.mls.CircleMlsException.ErrorHandler.lift(
+        org.circlepost.mls.CircleMlsException.ErrorHandler.lift(
             RustBufferCircleMlsError.ByValue().apply {
                 capacity = error_buf.capacity
                 len = error_buf.len

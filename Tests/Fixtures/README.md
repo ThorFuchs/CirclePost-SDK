@@ -17,4 +17,4 @@ f978189fd5387fe5daed5b989641ad7bf47e4d3a72a6c718ab99b52e12644e3a  message-page.j
 ed5fa647e95739d7aab523a49805f464be9bea68eeb63a182ed026440e6f6a45  wire-contract.json
 ```
 
-Shared by the Swift `CirclePostClientTests` (rust/circlepost-ffi/swift-smoke) and the Kotlin `circle-sdk` tests. `kotlin/circle-sdk/src/main/kotlin/org/circle/sdk/WireContract.kt` is generated from `wire-contract.json` by `scripts/generate-wire-contract.py`. The Swift client has no wire table of its own since SDK-D21 §3.7: the Rust core embeds its own copy (`rust/circlepost-core/contract/wire-contract.json`).
+Shared by the Swift `CirclePostClientTests` (rust/circlepost-ffi/swift-smoke) and the Kotlin `circlepost` tests. Neither client has a wire table of its own (SDK-D21 §3.7, SDK-D22 §3.2): the Rust core embeds its own copy (`rust/circlepost-core/contract/wire-contract.json`).
