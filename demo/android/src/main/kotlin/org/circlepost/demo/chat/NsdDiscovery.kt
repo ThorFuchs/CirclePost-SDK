@@ -8,6 +8,7 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
+import android.util.Log
 import java.net.Socket
 import org.circlepost.chat.LanCarrier
 import org.circlepost.chat.LanDiscovery
@@ -39,6 +40,7 @@ class NsdDiscovery(context: Context) : LanDiscovery {
 
     private inner class Run(val name: String, val port: Int, val announced: String, val found: (LanService) -> Unit) {
         private var active = true
+        private val present = mutableSetOf<String>()
         private val waiting = ArrayDeque<NsdServiceInfo>()
         private var resolving = false
 
@@ -54,13 +56,20 @@ class NsdDiscovery(context: Context) : LanDiscovery {
                 main.post {
                     // After a restart the system may append a number: "cc-0123abcd (2)".
                     if (active && !info.serviceName.startsWith(name)) {
+                        present += info.serviceName
                         waiting += info
                         resolveNext()
                     }
                 }
             }
 
-            override fun onServiceLost(info: NsdServiceInfo) {}
+            override fun onServiceLost(info: NsdServiceInfo) {
+                main.post {
+                    present -= info.serviceName
+                    waiting.removeAll { it.serviceName == info.serviceName }
+                }
+            }
+
             override fun onDiscoveryStarted(type: String) {}
             override fun onDiscoveryStopped(type: String) {}
             override fun onStartDiscoveryFailed(type: String, error: Int) {}
@@ -95,22 +104,43 @@ class NsdDiscovery(context: Context) : LanDiscovery {
             val next = waiting.removeFirstOrNull() ?: return
             resolving = true
             nsd.resolveService(next, object : NsdManager.ResolveListener {
-                override fun onServiceResolved(info: NsdServiceInfo) = done(info)
-                override fun onResolveFailed(info: NsdServiceInfo, error: Int) = done(null)
+                override fun onServiceResolved(info: NsdServiceInfo) = done { resolved(info) }
+                override fun onResolveFailed(info: NsdServiceInfo, error: Int) = done {
+                    Log.w("NsdDiscovery", "resolve failed: $error")
+                    main.postDelayed({ again(next) }, RETRY_MS)
+                }
             })
         }
 
-        private fun done(info: NsdServiceInfo?) {
+        private fun done(result: () -> Unit) {
             main.post {
                 resolving = false
-                val address = info?.host
-                val tags = info?.attributes?.get("t")?.decodeToString()
-                if (active && address != null && tags != null) {
-                    found(LanService(info.serviceName.take(name.length), address, info.port, tags))
-                }
+                result()
                 resolveNext()
             }
         }
+
+        private fun resolved(info: NsdServiceInfo) {
+            val address = info.host
+            val tags = info.attributes["t"]?.decodeToString()
+            if (active && address != null && tags != null) {
+                found(LanService(info.serviceName.take(name.length), address, info.port, tags))
+            }
+        }
+
+        /**
+         * The system reports a service only once, and it refuses to resolve
+         * while another discovery of this process does (before Android 14).
+         */
+        private fun again(info: NsdServiceInfo) {
+            if (!active || info.serviceName !in present) return
+            waiting += info
+            resolveNext()
+        }
+    }
+
+    private companion object {
+        const val RETRY_MS = 1_000L
     }
 }
 

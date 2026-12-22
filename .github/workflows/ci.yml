@@ -64,3 +64,11 @@ jobs:
             :circlepost-android:lintRelease :circlepost-android:assembleRelease \
             :circlepost-android:api29DebugAndroidTest :circlepost-android:api36DebugAndroidTest \
             :demo-android:lintDebug :demo-android:api29DebugAndroidTest
+      # Gradle only says that a test failed, not which one or why.
+      - name: Failed emulator tests
+        if: failure()
+        run: |
+          find kotlin/circlepost-android/build demo/android/build -path '*androidTest-results*' -name 'TEST-*.xml' -print0 |
+            xargs -0 -r grep -h -A 25 -E '<(failure|testsuite) ' | cut -c1-400 || true
+          find kotlin/circlepost-android/build demo/android/build -path '*androidTest-results*' -name 'logcat-*.txt' -print0 |
+            xargs -0 -r grep -h -E 'TestRunner|AndroidRuntime|NsdDiscovery|circlepost' | tail -200 | cut -c1-400 || true
