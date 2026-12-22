@@ -7,9 +7,9 @@ import CirclePost
 extension FormationStage {
     var title: String {
         switch self {
-        case .pairing: "Paarung: Personen nacheinander scannen"
+        case .pairing: "Paarung: Personen nacheinander paaren"
         case .allBound: "Alle Personen gepaart – Circle kann starten"
-        case .awaitingChallenge: "QR gezeigt – warte auf die Gegenseite"
+        case .awaitingChallenge: "Einladung geprüft – warte auf die Gegenseite"
         case .awaitingConfirm: "Gegenseitige Prüfung läuft"
         case .awaitingConsent: "Geprüft – bitte Beitritt bestätigen"
         case .awaitingAttestation: "Zugestimmt – warte auf Bestätigung"
@@ -19,6 +19,14 @@ extension FormationStage {
         case .groupEstablished: "MLS-Gruppe geprüft – sammle Bereitschaft"
         case .readinessComplete: "Alle bereit – Anbieter wird bestätigt"
         case .activated: "Aktiv"
+        }
+    }
+
+    /// Invitee: consent was given (or the attempt is further along).
+    var isPastConsent: Bool {
+        switch self {
+        case .pairing, .allBound, .awaitingChallenge, .awaitingConfirm, .awaitingConsent: false
+        default: true
         }
     }
 }

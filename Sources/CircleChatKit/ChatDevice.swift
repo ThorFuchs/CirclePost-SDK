@@ -95,8 +95,21 @@ public actor ChatDevice {
     @discardableResult
     public func enterCode(_ code: String) async throws -> Bool {
         let key = AuthorizationKey.generate()
+        let before = codeKey
         codeKey = key
-        return try await hub.enterCode(code, key: key)
+        do {
+            return try await hub.enterCode(code, key: key)
+        } catch {
+            // A malformed code changes nothing in the hub.
+            codeKey = before
+            throw error
+        }
+    }
+
+    /// The person gave up on the typed code before `.code(.joined)`.
+    public func cancelCodeEntry() async {
+        codeKey = nil
+        await hub.cancelCodeEntry()
     }
 
     /// After `.code(.joined)`: stores the key and the record, as after a scan.

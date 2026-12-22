@@ -1,6 +1,6 @@
-# Circle Chat for iOS (demo, S13)
+# Circle Chat for iOS (demo)
 
-Circle Chat is a small iOS demo chat on top of the Circle SDK. Two to eight people form a Circle by scanning each other's QR codes, then chat through a CirclePost provider. It is for local development only, with no conformance claim. Decision and evidence: [SDK-D11](../../docs/decisions/SDK-D11-s13-ios-demo-chat.md).
+Circle Chat is a small iOS demo chat on the `CirclePost` Swift module and `CirclePostFFI.xcframework`. Two to eight people form a Circle by scanning each other's QR codes or by typing a short code, then chat through a CirclePost provider. It is for local development only, with no conformance claim. Decisions and evidence: [SDK-D11](../../docs/decisions/SDK-D11-s13-ios-demo-chat.md) and [SDK-D21 §4](../../docs/decisions/SDK-D21-s16b-circlepost-ffi.md).
 
 | Part | Where |
 |---|---|
@@ -23,16 +23,25 @@ scripts/circle-chat-ios.sh run <udid-a> <udid-b>
 Then form a Circle and chat:
 
 1. **Person A** taps **+**, enters names and opens the new Circle.
-2. Person A taps **Paaren** next to person B's name. The app shows a QR code (Q1).
-3. **Person B** taps the scan button and scans Q1. The app then shows Q2.
-4. Person A taps **Antwort-Code scannen** and scans Q2.
-5. The devices check each other over the nearby link. Then person B taps **Beitreten**.
-6. Once every person is paired, person A taps **Circle starten**.
-7. Both apps confirm the Circle with the provider. Once it is active, the chat opens from the list.
+2. Person A taps **Paaren** next to person B's name and chooses QR codes or a code (see below).
+3. **Person B** taps the join button and pairs the same way.
+4. The devices check each other over the nearby link. Then person B opens the invitation and taps **Beitreten**.
+5. Once every person is paired, person A taps **Circle starten**.
+6. Both apps confirm the Circle with the provider. Once it is active, the chat opens from the list.
+
+**With QR codes:** person A shows Q1, person B scans it and shows Q2, and person A scans Q2.
+
+**With a code** (CP-PC-001):
+
+1. Person A chooses **Code zeigen**. The app shows a code of the form `NNN-PPPP-PPPP`.
+2. Person B chooses **Code** and types it. Read the code from the screen or say it in person; never send it in a message.
+3. Both screens show the same four digits. Person A confirms them, and person B sees them again next to **Beitreten**.
+
+A code works once and expires. After three failed attempts for a person, the app stops and warns before it shows another code. The code and the digits are never stored: if person B's app restarts before joining, the invitation can only be cancelled.
 
 The simulator has no camera. In debug builds, the QR text can instead be copied on one device and pasted on the other. The simulators share the Mac's pasteboard. This is a development shortcut, not the direct scan that CP-FP-001 requires.
 
-The whole flow also runs automated on two simulators, with its own Node provider on port 8787:
+Both flows also run automated on two simulators, with their own Node provider on port 8787 (`CIRCLE_CHAT_FLOWS=code` runs only the code flow):
 
 ```bash
 scripts/circle-chat-ios.sh uitest <udid-anna> <udid-ben>

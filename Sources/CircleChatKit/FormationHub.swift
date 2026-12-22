@@ -51,6 +51,13 @@ public enum CodeEvent: Equatable, Sendable {
     case wrongCode(slotID: String?, failures: UInt32?)
 }
 
+public enum CodePairingError: Error, Equatable {
+    /// Three runs for this slot failed: someone may have used a wrong or
+    /// overheard code. Tell the person; only their explicit
+    /// `continueCodePairing` allows another code (PC-5).
+    case stoppedAfterFailures
+}
+
 /// A code the creator shows to one person.
 public struct CodeOffer: Equatable, Sendable {
     /// `NNN-PPPP-PPPP`. Show it only on this device's screen.
@@ -109,8 +116,11 @@ public actor FormationHub {
     }
 
     /// Q1 for one open slot, to be shown to that person's device.
+    /// A live code for the slot ends: the core retires its session (PC-13).
     public func pairingQR(formationID: String, slotID: String) throws -> String {
-        try engine.formationPairingQr(formationId: formationID, slotId: slotID, now: clock())
+        let qr = try engine.formationPairingQr(formationId: formationID, slotId: slotID, now: clock())
+        offers = offers.filter { (try? $0.value.slotId()) != slotID }
+        return qr
     }
 
     /// The creator scanned the invitee's Q2: the encrypted challenge goes out.
@@ -134,7 +144,12 @@ public actor FormationHub {
     /// the carrier; show `code` to the person who joins. A new code for the
     /// same slot replaces the previous one.
     public func offerCode(formationID: String, slotID: String) throws -> CodeOffer {
-        let offer = try engine.formationOfferCode(formationId: formationID, slotId: slotID, now: clock())
+        let offer: FormationCodeOffer
+        do {
+            offer = try engine.formationOfferCode(formationId: formationID, slotId: slotID, now: clock())
+        } catch let CircleMlsError.NotPermitted(message) where message.contains("code pairing stopped for this slot") {
+            throw CodePairingError.stoppedAfterFailures
+        }
         let announce = try offer.announce()
         let info = try codeMessageInfo(message: announce)
         offers = offers.filter { (try? $0.value.slotId()) != slotID }
@@ -180,13 +195,22 @@ public actor FormationHub {
     /// The person typed a code. Starts at once if its announce has arrived,
     /// otherwise when it arrives (`.code(.started)`). Returns whether C1 went out.
     /// The caller stores `key` under the FormationID of `.code(.joined)`.
+    /// One entry at a time: an earlier typed code or run on this device ends.
     @discardableResult
     public func enterCode(_ code: String, key: AuthorizationKey) throws -> Bool {
         let nameplate = try codeNameplate(code: code)
+        cancelCodeEntry()
         typed = (code, nameplate, Self.public(key))
         guard let announce = announces.last(where: { $0.nameplate == nameplate }) else { return false }
         try start(announce.message)
         return true
+    }
+
+    /// The person gave up on the typed code: nothing more is sent for it, and
+    /// a late answer is `.notForThisDevice`.
+    public func cancelCodeEntry() {
+        typed = nil
+        entries = [:]
     }
 
     private func start(_ announce: Data) throws {

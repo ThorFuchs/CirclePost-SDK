@@ -5,7 +5,9 @@
 #   scripts/circle-chat-ios.sh build             # build for the iOS simulator
 #   scripts/circle-chat-ios.sh run <udid>...     # build, install and launch on simulators
 #   scripts/circle-chat-ios.sh uitest <udid-a> <udid-b>
-#                                                # two-device UI test: Anna on a, Ben on b
+#                                                # two-device UI test: Anna on a, Ben on b,
+#                                                # paired by QR and then by code
+#                                                # (CIRCLE_CHAT_FLOWS="qr code")
 #
 # Needs XcodeGen and the XCFramework (scripts/build-xcframework.sh). Derived
 # data lives on the system volume: codesign rejects bundles on exFAT/FAT.
@@ -48,7 +50,10 @@ case "${1:-build}" in
     cda="${CIRCLE_CHAT_CLOUDFLARE:-$root/../CirclePost-Cloudflare}"
     stage="$("$cda/local-provider/stage.sh")"
     mkdir -p "$shared/provider"
-    node --experimental-transform-types --no-warnings "$stage/local-provider/server.mjs" \
+    # Node 26 strips types by default and no longer knows the flag.
+    node_flags=(--no-warnings)
+    if node --experimental-transform-types -e "" 2>/dev/null; then node_flags+=(--experimental-transform-types); fi
+    node "${node_flags[@]}" "$stage/local-provider/server.mjs" \
       --origin https://delivery.example:8443 --port 8787 --dir "$shared/provider" > "$shared/provider.log" 2>&1 &
     provider=$!
     trap 'kill "$provider" 2>/dev/null; rm -rf "$stage"' EXIT
@@ -59,20 +64,29 @@ case "${1:-build}" in
     xcodebuild build-for-testing "${flags[@]}" -destination "id=$2" -quiet
     xcrun simctl boot "$2" 2>/dev/null || true
     xcrun simctl boot "$3" 2>/dev/null || true
-    # xcodebuild hands TEST_RUNNER_* (prefix removed) to the test process.
-    export TEST_RUNNER_CIRCLE_CHAT_SHARED="$shared"
     t=CircleChatUITests/TwoDeviceChatUITests
-    xcodebuild test-without-building "${flags[@]}" -destination "id=$2" -only-testing:"$t/testAnnaCreatesPairsStartsAndChats" \
-      -resultBundlePath "$shared/anna.xcresult" > "$shared/anna.log" 2>&1 &
-    anna=$!
-    xcodebuild test-without-building "${flags[@]}" -destination "id=$3" -only-testing:"$t/testBenJoinsConsentsAndChats" \
-      -resultBundlePath "$shared/ben.xcresult" > "$shared/ben.log" 2>&1 &
-    ben=$!
     rc=0
-    wait "$anna" || rc=1
-    wait "$ben" || rc=1
-    for who in anna ben; do
-      echo "== $who"; grep -E "Test Case .*(passed|failed)|error:|skipped" "$shared/$who.log" || tail -20 "$shared/$who.log"
+    for flow in ${CIRCLE_CHAT_FLOWS:-qr code}; do
+      case "$flow" in
+        qr) anna_test=testAnnaCreatesPairsStartsAndChats; ben_test=testBenJoinsConsentsAndChats ;;
+        code) anna_test=testAnnaPairsByCodeStartsAndChats; ben_test=testBenJoinsByCodeConsentsAndChats ;;
+        *) echo "unknown flow $flow (qr, code)" >&2; exit 1 ;;
+      esac
+      dir="$shared/$flow"
+      mkdir -p "$dir"
+      # xcodebuild hands TEST_RUNNER_* (prefix removed) to the test process.
+      export TEST_RUNNER_CIRCLE_CHAT_SHARED="$dir"
+      xcodebuild test-without-building "${flags[@]}" -destination "id=$2" -only-testing:"$t/$anna_test" \
+        -resultBundlePath "$dir/anna.xcresult" > "$dir/anna.log" 2>&1 &
+      anna=$!
+      xcodebuild test-without-building "${flags[@]}" -destination "id=$3" -only-testing:"$t/$ben_test" \
+        -resultBundlePath "$dir/ben.xcresult" > "$dir/ben.log" 2>&1 &
+      ben=$!
+      wait "$anna" || rc=1
+      wait "$ben" || rc=1
+      for who in anna ben; do
+        echo "== $flow: $who"; grep -E "Test Case .*(passed|failed)|error:|skipped" "$dir/$who.log" || tail -20 "$dir/$who.log"
+      done
     done
     echo "== provider-observed requests (count, status, method, target shape, code)"
     grep '"kind":"request"' "$shared/provider.log" | python3 -c '

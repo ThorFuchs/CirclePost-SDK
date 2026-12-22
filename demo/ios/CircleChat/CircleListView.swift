@@ -13,7 +13,7 @@ struct CircleListView: View {
             List {
                 if model.records.isEmpty {
                     ContentUnavailableView("Noch keine Circles", systemImage: "circle.dashed",
-                                           description: Text("Starte einen neuen Circle oder scanne eine Einladung."))
+                                           description: Text("Starte einen neuen Circle oder tritt mit QR-Code oder Code bei."))
                 }
                 ForEach(model.records) { record in
                     NavigationLink(value: record.formationID) {
@@ -86,7 +86,7 @@ struct NewCircleView: View {
                         Button("Person hinzufügen") { others.append("") }
                     }
                 } header: { Text("Weitere Personen (1 bis 7)") } footer: {
-                    Text("Du paarst danach jede Person direkt: Ihr scannt gegenseitig eure QR-Codes. Anbieter: \(model.deliveryOrigin)")
+                    Text("Du paarst danach jede Person direkt, mit gegenseitig gescannten QR-Codes oder einem kurzen Code. Anbieter: \(model.deliveryOrigin)")
                 }
             }
             .navigationTitle("Neuer Circle")

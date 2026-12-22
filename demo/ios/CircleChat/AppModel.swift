@@ -12,6 +12,12 @@ final class AppModel: ObservableObject {
     @Published private(set) var records: [CircleRecord] = []
     @Published private(set) var statuses: [String: FormationStatus] = [:]
     @Published private(set) var activation: [String: String] = [:]
+    /// Creator: running code pairings by slot. In memory only (CP-PC-001 PC-3).
+    @Published private(set) var codeOffers: [String: CodeOfferState] = [:]
+    /// Invitee: the typed code's run.
+    @Published private(set) var codeEntry: CodeEntryState?
+    /// Invitee: the four digits by FormationID until the consent (PC-9, PC-15).
+    @Published private(set) var sas: [String: String] = [:]
     @Published var error: String?
     @AppStorage("deliveryOrigin") var deliveryOrigin = "https://delivery.example:8443"
     @AppStorage("loopbackPort") var loopbackPort = 8787
@@ -66,8 +72,11 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Q1 for one slot. A code shown for it ends.
     func pairingQR(_ record: CircleRecord, slotID: String) async -> String? {
-        await run { device in try await device.hub.pairingQR(formationID: record.formationID, slotID: slotID) }
+        let qr = await run { device in try await device.hub.pairingQR(formationID: record.formationID, slotID: slotID) }
+        if qr != nil { codeOffers[slotID] = nil }
+        return qr
     }
 
     func scanResponse(_ record: CircleRecord, qrText: String) async {
@@ -98,12 +107,115 @@ final class AppModel: ObservableObject {
         _ = await run { device in try await device.markClosed(record.formationID) }
     }
 
+    // MARK: Code pairing (CP-PC-001)
+
+    /// Creator: a new code for one slot; the previous one ends.
+    func offerCode(_ record: CircleRecord, slotID: String) async {
+        guard let device else { return }
+        do {
+            codeOffers[slotID] = .shown(try await device.hub.offerCode(formationID: record.formationID, slotID: slotID))
+        } catch CodePairingError.stoppedAfterFailures {
+            codeOffers[slotID] = .stopped
+        } catch {
+            self.error = describe(error)
+        }
+        await reload()
+    }
+
+    /// Creator: both screens show the same four digits.
+    func confirmCode(slotID: String) async -> Bool {
+        let status = await run { device in try await device.hub.confirmCode(slotID: slotID) }
+        codeOffers[slotID] = nil
+        return status != nil
+    }
+
+    /// Creator: the digits differ; the code is used up.
+    func rejectCode(slotID: String) async {
+        let failures = await run { device in try await device.hub.rejectCode(slotID: slotID) }
+        codeOffers[slotID] = failures.map(Self.failed)
+    }
+
+    /// Creator: the person goes on after three failed runs (PC-5).
+    func continueCodePairing(_ record: CircleRecord, slotID: String) async {
+        let status = await run { device in try await device.hub.continueCodePairing(formationID: record.formationID, slotID: slotID) }
+        if status != nil { await offerCode(record, slotID: slotID) }
+    }
+
+    /// Invitee: runs the typed code. False when it is not a code at all.
+    func enterCode(_ code: String) async -> Bool {
+        guard let device else { return false }
+        do {
+            let nameplate = try codeNameplate(code: code)
+            // Set first: events of this run may arrive before enterCode returns.
+            codeEntry = .searching(nameplate: nameplate)
+            if try await device.enterCode(code), codeEntry == .searching(nameplate: nameplate) {
+                codeEntry = .checking(nameplate: nameplate)
+            }
+            await reload()
+            return true
+        } catch {
+            codeEntry = nil
+            self.error = "Das ist kein gültiger Code. Er hat die Form NNN-PPPP-PPPP."
+            return false
+        }
+    }
+
+    /// Invitee: gives up on the typed code, or leaves the finished run's screen.
+    func cancelCodeEntry() async {
+        if codeEntry?.nameplate != nil { await device?.cancelCodeEntry() }
+        codeEntry = nil
+        await reload()
+    }
+
+    /// Invitee: this attempt was paired by code. Only the fact is stored,
+    /// never the code or the digits.
+    func pairedByCode(_ record: CircleRecord) -> Bool {
+        UserDefaults.standard.bool(forKey: Self.codeMarker(record.formationID))
+    }
+
+    private static func codeMarker(_ formationID: String) -> String { "codePaired." + formationID }
+
+    private static func failed(_ failures: UInt32) -> CodeOfferState {
+        failures >= 3 ? .stopped : .failed(failures: failures)
+    }
+
+    private func received(code event: CodeEvent, on device: ChatDevice) async {
+        switch event {
+        case let .started(nameplate):
+            codeEntry = .checking(nameplate: nameplate)
+        case let .answered(slotID):
+            if case let .shown(offer) = codeOffers[slotID] { codeOffers[slotID] = .answered(offer) }
+        case let .joined(formationID, digits):
+            do {
+                // Before the record exists: a restart must not lose that the
+                // digits still have to be compared.
+                UserDefaults.standard.set(true, forKey: Self.codeMarker(formationID))
+                try await device.codeJoined(formationID)
+                sas[formationID] = digits
+                codeEntry = .joined(formationID: formationID)
+            } catch {
+                codeEntry = .failed(describe(error))
+            }
+        case let .verified(slotID, digits):
+            codeOffers[slotID] = .verified(sas: digits)
+        case let .wrongCode(slotID, failures):
+            if let slotID { codeOffers[slotID] = Self.failed(failures ?? 0) } else { codeEntry = .wrongCode }
+        }
+    }
+
     // MARK: -
 
     private func received(_ envelope: Data, from peer: MCPeerID) async {
         guard let device else { return }
         let disposition = await device.hub.receive(envelope)
-        if disposition == .notForThisDevice { carrier.forward(envelope, from: peer) }
+        switch disposition {
+        case .notForThisDevice: carrier.forward(envelope, from: peer)
+        case let .code(event): await received(code: event, on: device)
+        case let .rejected(reason):
+            // The core refused the creator's answer: this run is over.
+            if (try? codeMessageInfo(message: envelope))?.kind == .two, codeEntry?.nameplate != nil { codeEntry = .failed(reason) }
+        default: break
+        }
         await reload()
     }
 
@@ -123,7 +235,14 @@ final class AppModel: ObservableObject {
         }
         self.statuses.merge(statuses) { $1 }
         records = ((try? await device.records()) ?? records).sorted { $0.createdAt > $1.createdAt }
-        carrier.setTags(Set(((try? await device.formingIDs()) ?? []).map { Rendezvous.tag(formationID: $0) }))
+        for (id, status) in statuses where status.stopped != nil || status.stage.isPastConsent {
+            sas[id] = nil
+            UserDefaults.standard.removeObject(forKey: Self.codeMarker(id))
+        }
+        let forming = ((try? await device.formingIDs()) ?? []).map { Rendezvous.tag(formationID: $0) }
+        // Before a code run the invitee knows only the code's nameplate.
+        let codes = (codeOffers.values.map(\.nameplate) + [codeEntry?.nameplate]).compactMap { $0 }.map { Rendezvous.tag(nameplate: $0) }
+        carrier.setTags(Set(forming + codes))
         for (id, status) in statuses where status.stage == .readinessComplete && activationTasks[id] == nil {
             startActivation(id)
         }
