@@ -141,7 +141,7 @@ A record that is still open when the Circle closes stays *unresolved*: CP-MLS-00
 | Check | Result |
 |---|---|
 | `circlepost-android` tests, emulator with Android 10 (API 29, x86_64, without hardware acceleration) in the Linux container | 7 pass: 5 of the key store; formation, sending, receiving, key rotation and erasure against the in-memory provider; storage location |
-| API 36 emulator, CI job `android` | not run yet |
+| CI job `android`: emulators with API 29 and API 36, with hardware acceleration | pass (pull request 11) |
 | `arm64-v8a` library | built and checked, never executed |
 | real device, network against a real provider from Android | not run |
 
