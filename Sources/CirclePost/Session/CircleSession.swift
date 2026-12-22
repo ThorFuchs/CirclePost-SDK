@@ -12,8 +12,9 @@ public enum SendOutcome: Equatable, Sendable {
     /// The provider stored the record at `sequence` and its own echo has been
     /// integrated from the log.
     case accepted(messageID: String, sequence: UInt64)
-    /// Another record took the slot (`circlepost.head_changed`, resolved by Pull).
-    /// The record is void; prepare a new one for the same intent if wanted.
+    /// Another record took the slot (`circlepost.head_changed`, resolved by Pull),
+    /// or the record's admission window ended without it being accepted
+    /// (CP-MLS-001 §9). The record is void; prepare a new one for the same intent if wanted.
     case notAccepted(messageID: String)
     /// The outcome is unknown (transport, 503, 429). The record stays
     /// pending; `resumePending()` sends exactly the same request again.
@@ -42,8 +43,8 @@ public enum LeaveOutcome: Equatable, Sendable {
     /// an exact retry). The engine is closed at `receipt.finalHead`.
     case left(LeaveReceipt)
     /// The outcome is unknown. The leave intent stays durable and sends stay
-    /// suspended; call `leave()` again (same key, fresh proof) before
-    /// `receiptExpiresAt` to obtain the original receipt.
+    /// suspended; call `leave()` again (same key, fresh proof) with bounded
+    /// backoff. No denial proves the departure (CP-CL-001 §5).
     case pending(reason: String, retryAfter: UInt64?)
 }
 

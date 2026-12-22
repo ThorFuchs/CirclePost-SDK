@@ -9,6 +9,11 @@
 //!   exact echo is integrated from the log.
 //! - A prepared record is never retargeted and never resent with different
 //!   bytes, MessageID or atHead.
+//! - `circlepost.message_id_expired` alone proves nothing. Together with an
+//!   active head, read afterwards, that still equals the record's atHead it
+//!   proves that the record was never accepted and releases it (CP-MLS-001 §9).
+//! - A cancelled record is sent again only when that retry can no longer
+//!   admit it, to learn its outcome.
 //! - A durable leave intent suspends sends and key rotation.
 //! - `circlepost.cursor_expired` with a floor beyond the next sequence is a
 //!   retention gap and blocks the engine at its durable cursor (no skip).
@@ -28,6 +33,11 @@ use crate::model::{LeaveReceipt, RotationState};
 use crate::response::CirclePostError;
 use crate::rng::Rng;
 
+/// A cancelled record may be retried only with `created` at least this long
+/// after its issuedAt (CP-MLS-001 §9): the first-admission window of 86400 s
+/// plus the 60 s by which `created` may lie ahead of Delivery Service time.
+const CANCELLED_RETRY_SECONDS: u64 = 86_460;
+
 /// What the application asks the session to do.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -40,7 +50,8 @@ pub enum Command {
     /// Pull to the head, prepare an empty-proposal self-update Commit and
     /// send it once.
     SelfUpdate,
-    /// Send the unresolved prepared record again, exactly as prepared.
+    /// Send the unresolved prepared record again, exactly as prepared. A
+    /// cancelled record is skipped until its first-admission window is over.
     ResumePending,
     /// Leave the Circle, closing it for every Member.
     Leave,
@@ -64,8 +75,9 @@ pub struct Keys<'a> {
 pub enum SendOutcome {
     /// Stored at `sequence`, and the own echo has been integrated.
     Accepted { message_id: String, sequence: u64 },
-    /// Another record took the slot. The record is void; prepare a new one
-    /// for the same intent if wanted.
+    /// Another record took the slot, or the record's admission window ended
+    /// without it being accepted. The record is void; prepare a new one for
+    /// the same intent if wanted (never for a cancelled one).
     NotAccepted { message_id: String },
     /// The outcome is unknown (transport, 503, 429) or the echo is not yet
     /// integrated. The record stays pending; [`Command::ResumePending`]
@@ -91,7 +103,8 @@ pub enum LeaveOutcome {
     /// The Circle is closed; the engine is closed at `receipt.final_head`.
     Left(LeaveReceipt),
     /// The outcome is unknown. The leave intent stays durable; start
-    /// [`Command::Leave`] again before `receiptExpiresAt`.
+    /// [`Command::Leave`] again with bounded backoff. Without a receipt its
+    /// expiry is unknown, and no denial proves the departure (CP-CL-001 §5).
     Pending { reason: String, retry_after: Option<u64> },
 }
 
@@ -165,6 +178,8 @@ enum Then {
     Report,
     Prepare(Prepare),
     HeadChanged(PreparedRecord),
+    /// Pull after `message_id_expired`: its snapshot was requested later.
+    Expired(PreparedRecord),
     CircleClosed,
     Stored { record: PreparedRecord, sequence: u64 },
     /// Pull before Leave: its failure is ignored.
@@ -176,6 +191,8 @@ struct Pulling {
     integrated: u64,
     head_at_read: u64,
     closed_at: Option<u64>,
+    /// The own record of [`Then::Expired`] was in the log after all.
+    own_echo: Option<u64>,
 }
 
 #[derive(Clone, Debug)]
@@ -223,7 +240,7 @@ impl Session {
             }
             Command::SelfUpdate => self.prepare_and_send(Prepare::SelfUpdate, engine, keys, now, rng),
             Command::ResumePending => match engine.pending_record()? {
-                Some(record) if !record.cancelled => self.transmit(record, keys, now, rng),
+                Some(record) if !record.cancelled || past_cancelled_retry(&record, now)? => self.transmit(record, keys, now, rng),
                 _ => Ok(Step::Done(Completion::NothingPending)),
             },
             Command::Leave => {
@@ -290,7 +307,7 @@ impl Session {
         let status = engine.status()?;
         if let Some(blocked) = status.blocked {
             let result = PullResult { integrated: pull.integrated, cursor: status.cursor, head_at_read: pull.head_at_read, blocked: Some(blocked), closed_at: pull.closed_at };
-            return self.pulled(result, then, engine, keys, now, rng);
+            return self.pulled(result, pull.own_echo, then, engine, keys, now, rng);
         }
         // A drained closed Circle has nothing left to read; after the own
         // Leave the Delivery Service no longer serves this Member at all.
@@ -302,7 +319,7 @@ impl Session {
                 blocked: None,
                 closed_at: pull.closed_at,
             };
-            return self.pulled(result, then, engine, keys, now, rng);
+            return self.pulled(result, pull.own_echo, then, engine, keys, now, rng);
         }
         match self.client.fetch(self.circle_id, status.cursor, None, keys.current, now, rng) {
             Ok(call) => Ok(self.send(call, Waiting::Fetch { after: status.cursor, pull, then })),
@@ -358,9 +375,12 @@ impl Session {
                     blocked: Some(blocked),
                     closed_at: pull.closed_at,
                 };
-                return self.pulled(result, then, engine, keys, now, rng);
+                return self.pulled(result, pull.own_echo, then, engine, keys, now, rng);
             }
             pull.integrated += 1;
+            if matches!(&then, Then::Expired(record) if record.message_id == message.message_id.text()) {
+                pull.own_echo = Some(message.sequence);
+            }
         }
         if !page.has_more || page.messages.is_empty() {
             let result = PullResult {
@@ -370,7 +390,7 @@ impl Session {
                 blocked: None,
                 closed_at: pull.closed_at,
             };
-            return self.pulled(result, then, engine, keys, now, rng);
+            return self.pulled(result, pull.own_echo, then, engine, keys, now, rng);
         }
         self.pull(pull, then, engine, keys, now, rng)
     }
@@ -382,7 +402,8 @@ impl Session {
         }
     }
 
-    fn pulled(&mut self, result: PullResult, then: Then, engine: &mut dyn SessionEngine, keys: Keys<'_>, now: u64, rng: &mut dyn Rng) -> Outcome {
+    #[allow(clippy::too_many_arguments)]
+    fn pulled(&mut self, result: PullResult, own_echo: Option<u64>, then: Then, engine: &mut dyn SessionEngine, keys: Keys<'_>, now: u64, rng: &mut dyn Rng) -> Outcome {
         if let Then::Report = then {
             return Ok(Step::Done(Completion::Pulled(result)));
         }
@@ -418,6 +439,26 @@ impl Session {
                     })));
                 }
                 Ok(Step::Done(Completion::Sent(SendOutcome::NotAccepted { message_id: record.message_id })))
+            }
+            Then::Expired(record) => {
+                let status = engine.status()?;
+                if status.closed {
+                    return Err(SessionError::Closed { final_head: status.final_head });
+                }
+                let message_id = record.message_id;
+                if let Some(sequence) = own_echo {
+                    return Ok(Step::Done(Completion::Sent(SendOutcome::Accepted { message_id, sequence })));
+                }
+                let pending = status.pending.is_some_and(|p| p.message_id == message_id);
+                // Beyond atHead only a verified record in the slot decides,
+                // which the Pull has then already integrated.
+                let released = !pending
+                    || (result.head_at_read == record.at_head && status.cursor == record.at_head && engine.release_expired(&message_id)?);
+                Ok(Step::Done(Completion::Sent(if released {
+                    SendOutcome::NotAccepted { message_id }
+                } else {
+                    SendOutcome::Pending { message_id, reason: "circlepost.message_id_expired".into(), retry_after: None }
+                })))
             }
             Then::CircleClosed => Err(SessionError::Closed { final_head: engine.status()?.final_head }),
             Then::Stored { record, sequence } => {
@@ -478,6 +519,9 @@ impl Session {
                     reason: problem.code.clone(),
                     retry_after: retry_after_seconds,
                 }))),
+                // Never admitted from here on; only an unchanged head read
+                // after this answer proves that it was not accepted before.
+                (410, "circlepost.message_id_expired") => self.pull(Pulling::default(), Then::Expired(record), engine, keys, now, rng),
                 // Closed before this record was stored: Pull drains to the
                 // final head; the record can never be accepted.
                 (410, "circlepost.circle_closed") => self.pull(Pulling::default(), Then::CircleClosed, engine, keys, now, rng),
@@ -524,6 +568,12 @@ impl Session {
         let call = self.client.confirm_key_rotation(self.circle_id, next, now, rng)?;
         Ok(self.send(call, Waiting::Confirm))
     }
+}
+
+/// Whether a retry signed at `now` can no longer admit a cancelled record.
+fn past_cancelled_retry(record: &PreparedRecord, now: u64) -> Result<bool, SessionError> {
+    let id = MessageId::parse(&record.message_id).map_err(|e| SessionError::Engine(EngineError::InvalidInput(e.to_string())))?;
+    Ok(now >= id.issued_at.saturating_add(CANCELLED_RETRY_SECONDS))
 }
 
 fn on_leave(reply: Result<Reply, CirclePostError>, engine: &mut dyn SessionEngine) -> Outcome {

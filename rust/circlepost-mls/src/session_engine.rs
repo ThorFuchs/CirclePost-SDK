@@ -77,6 +77,10 @@ impl core::SessionEngine for SessionEngine<'_> {
         Ok(self.mls.record_receipt(&self.circle_id, message_id, sequence, payload_sha256.to_vec())?)
     }
 
+    fn release_expired(&mut self, message_id: &str) -> core::Result<bool> {
+        Ok(self.mls.release_expired(&self.circle_id, message_id)?)
+    }
+
     fn begin_leave(&mut self) -> core::Result<()> {
         Ok(self.mls.begin_leave(&self.circle_id)?)
     }

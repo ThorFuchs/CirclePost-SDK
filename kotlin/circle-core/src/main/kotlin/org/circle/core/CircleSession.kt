@@ -63,7 +63,7 @@ public sealed class LeaveOutcome {
     /**
      * The outcome is unknown. The leave intent stays durable and sends stay
      * suspended; call [CircleSession.leave] again (same key, fresh proof)
-     * before `receiptExpiresAt` to obtain the original receipt.
+     * with bounded backoff. No denial proves the departure (CP-CL-001 §5).
      */
     public data class Pending(val reason: String, val retryAfter: ULong?) : LeaveOutcome()
 }
