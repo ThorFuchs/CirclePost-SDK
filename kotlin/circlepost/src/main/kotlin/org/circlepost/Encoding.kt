@@ -133,7 +133,8 @@ public object CanonicalDecimal {
  */
 public class MessageId(public val issuedAt: Long, public val random: Identifier16 = Identifier16.random()) {
     init {
-        if (issuedAt !in 0..999_999_999_999) throw CirclePostEncodingException.InvalidMessageId("issuedAt $issuedAt")
+        // A UTC second up to 9999-12-31T23:59:59Z (CP-0001 G.1).
+        if (issuedAt !in 0..253_402_300_799) throw CirclePostEncodingException.InvalidMessageId("issuedAt $issuedAt")
     }
 
     public val text: String get() = "m1.$issuedAt.${random.text}"

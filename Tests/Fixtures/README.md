@@ -14,7 +14,10 @@ d7af9386451142ed61b41863196a9f7fe6a5b3a4616de9d13dc68d8a8e05f29f  circle-provisi
 b81524994f6535cb202adf95aaa18339f19bdfb6b4d1bc28e123ba0200e77d65  log-head-closed.json
 1b9c47d61d4bda33a091352bd149b9aa0ea6d780245b25ce2583843f2dbbf431  message-page-closed.json
 f978189fd5387fe5daed5b989641ad7bf47e4d3a72a6c718ab99b52e12644e3a  message-page.json
+326787d11f385e66b39c11a78cf66f5f418f9a42456a914dd95b3a253afe3504  wire-boundaries.json
 ed5fa647e95739d7aab523a49805f464be9bea68eeb63a182ed026440e6f6a45  wire-contract.json
 ```
 
 Shared by the Swift `CirclePostClientTests` (rust/circlepost-ffi/swift-smoke) and the Kotlin `circlepost` tests. Neither client has a wire table of its own (SDK-D21 §3.7, SDK-D22 §3.2): the Rust core embeds its own copy (`rust/circlepost-core/contract/wire-contract.json`).
+
+`wire-boundaries.json` (CP-E09) is newer than F2: source commit `229942ed5d2042d47dc80352eaed74abed01a74c` of CirclePost-Spec, edition still 0.1.0-draft.23.

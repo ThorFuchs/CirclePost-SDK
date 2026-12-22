@@ -106,6 +106,16 @@ impl<'a> Reader<'a> {
         Ok(v)
     }
 
+    /// A head: a decimal no larger than the last assignable sequence.
+    pub fn head(&self, key: &str) -> Result<u64, EncodingError> {
+        self.decimal(key, false).and_then(|v| if v <= decimal::MAX_SEQUENCE { Ok(v) } else { Err(self.fail(key)) })
+    }
+
+    /// The sequence of a record.
+    pub fn sequence(&self, key: &str) -> Result<u64, EncodingError> {
+        self.head(key).and_then(|v| if v > 0 { Ok(v) } else { Err(self.fail(key)) })
+    }
+
     pub fn optional_decimal(&self, key: &str, positive: bool) -> Result<Option<u64>, EncodingError> {
         if self.has(key) {
             self.decimal(key, positive).map(Some)
@@ -174,7 +184,7 @@ impl WireObject for LogHead {
         }
         Ok(LogHead {
             state,
-            head: r.decimal("head", false)?,
+            head: r.head("head")?,
             retention_floor: r.decimal("retentionFloor", true)?,
             minimum_retention_seconds,
             closed_at,
@@ -201,7 +211,7 @@ impl WireObject for AppendReceipt {
         let digest = base64url::decode_len(d.string("value")?, 32).ok_or_else(|| r.fail("payloadDigest"))?;
         Ok(AppendReceipt {
             message_id: MessageId::parse(r.string("messageID")?).map_err(|_| r.fail("messageID"))?,
-            sequence: r.decimal("sequence", true)?,
+            sequence: r.sequence("sequence")?,
             payload_sha256: digest.try_into().unwrap(),
             stored_at: r.timestamp("storedAt")?,
         })
@@ -228,7 +238,7 @@ impl WireObject for LogMessage {
         Ok(LogMessage {
             message_id: MessageId::parse(r.string("messageID")?).map_err(|_| r.fail("messageID"))?,
             sender_member_id: r.id("senderMemberID")?,
-            sequence: r.decimal("sequence", true)?,
+            sequence: r.sequence("sequence")?,
             stored_at: r.timestamp("storedAt")?,
             payload,
         })
@@ -274,7 +284,7 @@ impl WireObject for MessagePage {
         Ok(MessagePage {
             messages,
             next_cursor,
-            head_at_read: r.decimal("headAtRead", false)?,
+            head_at_read: r.head("headAtRead")?,
             retention_floor_at_read: r.decimal("retentionFloorAtRead", true)?,
             has_more: r.bool("hasMore")?,
             state_at_read,
@@ -313,7 +323,7 @@ impl WireObject for LeaveReceipt {
             circle_id: r.id("circleID")?,
             member_id: r.id("memberID")?,
             closed_at,
-            final_head: r.decimal("finalHead", false)?,
+            final_head: r.head("finalHead")?,
             departed_at,
             receipt_expires_at,
         })
@@ -395,7 +405,7 @@ impl WireObject for Problem {
         }
         let requested_cursor = r.optional_decimal("requestedCursor", false)?;
         let retention_floor = r.optional_decimal("retentionFloor", true)?;
-        let head = r.optional_decimal("head", false)?;
+        let head = if r.has("head") { Some(r.head("head")?) } else { None };
         // Only cursor_expired carries the cursor fields, and then all three.
         let cursor_fields = [requested_cursor, retention_floor, head].iter().filter(|f| f.is_some()).count();
         let expected = if code == "circlepost.cursor_expired" { 3 } else { 0 };

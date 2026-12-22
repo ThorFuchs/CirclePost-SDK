@@ -132,6 +132,10 @@ pub type SignatureNonce = Id16;
 pub mod decimal {
     use super::EncodingError;
 
+    /// The last sequence a log can assign, and so the largest head. The one
+    /// value above it is only ever the floor of an empty log (CP-0001 G.1).
+    pub const MAX_SEQUENCE: u64 = u64::MAX - 1;
+
     pub fn parse(text: &str) -> Result<u64, EncodingError> {
         let b = text.as_bytes();
         let ok = !b.is_empty() && b.len() <= 20 && b.iter().all(u8::is_ascii_digit) && (b.len() == 1 || b[0] != b'0');
@@ -155,7 +159,7 @@ pub struct MessageId {
 }
 
 impl MessageId {
-    pub const MAX_ISSUED_AT: u64 = 999_999_999_999;
+    pub const MAX_ISSUED_AT: u64 = MAX_UNIX_SECOND;
 
     pub fn new(issued_at: u64, random: Id16) -> Result<Self, EncodingError> {
         if issued_at > Self::MAX_ISSUED_AT {

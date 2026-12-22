@@ -16,4 +16,7 @@ aa66fa8e2e2374cf1d80d5044e111f1d8a2c52d0ddd6cbc019b9d4464267fe0c  leave-receipt-
 b81524994f6535cb202adf95aaa18339f19bdfb6b4d1bc28e123ba0200e77d65  log-head-closed.json
 1b9c47d61d4bda33a091352bd149b9aa0ea6d780245b25ce2583843f2dbbf431  message-page-closed.json
 f978189fd5387fe5daed5b989641ad7bf47e4d3a72a6c718ab99b52e12644e3a  message-page.json
+326787d11f385e66b39c11a78cf66f5f418f9a42456a914dd95b3a253afe3504  wire-boundaries.json
 ```
+
+`wire-boundaries.json` (CP-E09) is newer than F2: source commit `229942ed5d2042d47dc80352eaed74abed01a74c` of CirclePost-Spec, edition still 0.1.0-draft.23.

@@ -72,8 +72,9 @@ public struct MessageID: Hashable, Sendable, CustomStringConvertible {
     public var text: String { "m1.\(issuedAt).\(random.text)" }
     public var description: String { text }
 
+    /// `issuedAt` is a UTC second up to 9999-12-31T23:59:59Z (CP-0001 G.1).
     public init(issuedAt: UInt64, random: Identifier16 = .random()) throws {
-        guard issuedAt <= 999_999_999_999 else { throw CirclePostEncodingError.invalidMessageID("issuedAt \(issuedAt)") }
+        guard issuedAt <= 253_402_300_799 else { throw CirclePostEncodingError.invalidMessageID("issuedAt \(issuedAt)") }
         self.issuedAt = issuedAt
         self.random = random
     }
