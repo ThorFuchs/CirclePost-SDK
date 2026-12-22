@@ -1,6 +1,6 @@
 # SDK-D22 — S17: Kotlin onto the core, outcome rules of CP-E06, Android
 
-**Status:** ACCEPTED — owner decision 2026-12-22 ("Ja, Kotlin und Android", with all recommendations of §4). §1 is done. S17a (§3.4), S17b (§3.5) and the client states of CP-E08 (§3.6) are implemented.
+**Status:** ACCEPTED — owner decision 2026-12-22 ("Ja, Kotlin und Android", with all recommendations of §4). §1 is done. S17a (§3.4), S17b (§3.5), the client states of CP-E08 (§3.6) and S17c (§3.7) are implemented.
 **Date:** 2026-12-22
 **Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 and CP-E04. CP-E05 and CP-E06 were accepted by the owner on 2026-12-22 and are in [CirclePost-Spec PR 5](https://github.com/ThorFuchs/CirclePost-Spec/pull/5), not merged when this was written. This record changes no wire format.
 **Implements:** [SDK-D16](SDK-D16-rust-sdk-architecture.md) §10 step S17 after S16b-2 ([SDK-D21](SDK-D21-s16b-circlepost-ffi.md)). S16b-3 (iOS app) is independent of it.
@@ -129,6 +129,21 @@ A record that is still open when the Circle closes stays *unresolved*: CP-MLS-00
 | interop, Swift client, each server | all pass, 346 requests; the two tables are identical |
 | interop, Kotlin client, each server | 10/10, 306 requests; the two tables are identical |
 | macOS, iOS, Android | not run |
+
+### 3.7 S17c (implemented)
+
+1. `scripts/build-android-libs.sh` builds `libcirclepost_ffi.so` for `arm64-v8a` (6.6 MB) and `x86_64` (7.3 MB) at API 29 with NDK 29. It fails if a load segment is not aligned to 16 KB or if the library needs anything but the system libraries of Android. The bundled SQLite and the crypto crates cross-compile without changes.
+2. `circlepost-android` is part of the Gradle build only if an Android SDK is present. It takes JNA as its AAR.
+3. `AndroidKeystoreAuthorizationKeyStore`: one file per key under `noBackupFilesDir`, AES-256-GCM with a key that stays in the Android Keystore. The file name (FormationID and slot) is authenticated. A save is synced to storage before it returns. A file that cannot be decrypted is an error and never "no key". The Keystore key does not require an unlocked device, so that an app can receive in the background.
+4. The UniFFI bindings need no Android option: below API 33 they fall back to the cleaner of JNA by themselves.
+5. The in-memory provider and the offline formation of the JVM tests moved to `circlepost/src/testShared`; the Android tests run the same formation.
+
+| Check | Result |
+|---|---|
+| `circlepost-android` tests, emulator with Android 10 (API 29, x86_64, without hardware acceleration) in the Linux container | 7 pass: 5 of the key store; formation, sending, receiving, key rotation and erasure against the in-memory provider; storage location |
+| API 36 emulator, CI job `android` | not run yet |
+| `arm64-v8a` library | built and checked, never executed |
+| real device, network against a real provider from Android | not run |
 
 ## 4. Questions for the owner (decided 2026-12-22: all as recommended)
 

@@ -30,6 +30,9 @@ dependencies {
 
 // The specification fixtures are shared with the Swift SDK, byte for byte.
 sourceSets.test {
+    // Shared with the tests of circlepost-android: the in-memory provider and
+    // the offline formation.
+    kotlin.srcDir("src/testShared/kotlin")
     resources.srcDir("../../Tests/Fixtures")
 }
 
