@@ -33,7 +33,7 @@ pub const MAX_RECORDS_PER_LANE: u64 = 4_096;
 /// Forward generation steps from the last verified own echo (§9).
 pub const MAX_FORWARD_STEPS: u64 = 1_024;
 /// Assignable CirclePost sequences end one below the reserved floor value.
-pub const MAX_SEQUENCE: u64 = u64::MAX - 1;
+pub const MAX_SEQUENCE: u64 = circlepost_core::encoding::decimal::MAX_SEQUENCE;
 
 fn ratchet() -> SenderRatchetConfiguration {
     // Zero skipped-key cache (ordered lane), bounded forward distance.
@@ -82,16 +82,9 @@ pub fn identifier(text: &str) -> Result<[u8; 16]> {
 
 /// Validates an `m1.<UTC Unix second>.<22 base64url>` MessageID (CP-RT-001).
 pub fn check_message_id(text: &str) -> Result<()> {
-    let parts: Vec<&str> = text.split('.').collect();
-    let bad = || CircleMlsError::InvalidInput(format!("invalid MessageID: {text}"));
-    if parts.len() != 3 || parts[0] != "m1" || parts[1].is_empty() || parts[1].len() > 12 {
-        return Err(bad());
-    }
-    if !parts[1].bytes().all(|b| b.is_ascii_digit()) || (parts[1].len() > 1 && parts[1].starts_with('0')) {
-        return Err(bad());
-    }
-    identifier(parts[2]).map_err(|_| bad())?;
-    Ok(())
+    circlepost_core::encoding::MessageId::parse(text)
+        .map(|_| ())
+        .map_err(|_| CircleMlsError::InvalidInput(format!("invalid MessageID: {text}")))
 }
 
 /// Validates a pinned canonical provider origin (`https://host[:port]`).
