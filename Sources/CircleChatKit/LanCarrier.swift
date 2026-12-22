@@ -290,8 +290,14 @@ public final class LanCarrier: @unchecked Sendable {
 
     private func welcome(_ link: Link, _ peer: String, _ announced: String) throws {
         // Only the smaller name dials.
-        guard link.expected.map({ $0 == peer }) ?? (peer < name), Rendezvous.matches(announced, tags), peers[peer] == nil
+        guard link.expected.map({ $0 == peer }) ?? (peer < name), Rendezvous.matches(announced, tags)
         else { throw LanFrame.FormatError() }
+        // A peer that dials again has lost its old connection, perhaps before
+        // this device noticed: the new one replaces it, as on Android.
+        if let old = peers[peer] {
+            guard link.expected == nil else { throw LanFrame.FormatError() }
+            close(old)
+        }
         link.peer = peer
         peers[peer] = link
         if link.expected != nil { dialing[peer] = Self.retry }

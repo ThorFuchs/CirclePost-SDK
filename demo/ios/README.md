@@ -64,7 +64,7 @@ The format of the WLAN link, which both platforms must keep:
 | Part | Format |
 |---|---|
 | DNS-SD | type `_circle-lan._tcp`; instance `cc-` and 8 random lowercase hex digits, of which only these 11 characters count; TXT `t` holds the announced tags |
-| Connection | the device with the smaller name opens it |
+| Connection | the device with the smaller name opens it; a new connection from the same device replaces the old one |
 | Frame | 4 octets length (big-endian) of what follows, 1 octet type, content |
 | Type 0, hello | first frame in each direction, once: name, line feed, announced tags |
 | Type 1 | one envelope, at most 360448 octets |
