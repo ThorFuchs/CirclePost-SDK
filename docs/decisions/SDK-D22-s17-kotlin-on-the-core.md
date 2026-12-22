@@ -1,6 +1,6 @@
 # SDK-D22 — S17: Kotlin onto the core, outcome rules of CP-E06, Android
 
-**Status:** PROPOSED (2026-12-22). Nothing in §2–§4 is implemented. §1 is done and needs no decision.
+**Status:** ACCEPTED — owner decision 2026-12-22 ("Ja, Kotlin und Android", with all recommendations of §4). §1 is done. Nothing in §2–§3 is implemented yet.
 **Date:** 2026-12-22
 **Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 and CP-E04. CP-E05 and CP-E06 were accepted by the owner on 2026-12-22 and are in [CirclePost-Spec PR 5](https://github.com/ThorFuchs/CirclePost-Spec/pull/5), not merged when this was written. This record changes no wire format.
 **Implements:** [SDK-D16](SDK-D16-rust-sdk-architecture.md) §10 step S17 after S16b-2 ([SDK-D21](SDK-D21-s16b-circlepost-ffi.md)). S16b-3 (iOS app) is independent of it.
@@ -68,7 +68,7 @@ The database file name `circle-mls.sqlite` stays, so stored state keeps loading.
 - **Storage.** The engine database is in `noBackupFilesDir`: restored MLS state is not qualified.
 - **CI.** GitHub's `ubuntu-24.04` image lists NDK 27, 29 and 30 and the platform packages. The first task of S17c is a build that proves cross-compiling the bundled SQLite and the crypto crates; this has not been tried yet.
 
-## 4. Questions for the owner
+## 4. Questions for the owner (decided 2026-12-22: all as recommended)
 
 1. **Order.** S15c (Rust SDK and command line tool) and S15d are also open. Recommended: S17 first, following SDK-D16 owner decision 3 (Swift, then Kotlin), so that no second protocol implementation has to follow new errata.
 2. **S17a before the Kotlin move.** Recommended: yes. The rule is then written once, in the core.
