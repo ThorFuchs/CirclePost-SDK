@@ -1,6 +1,6 @@
 # Commit map from the SHA-256 repository
 
-On 2026-12-22 this repository moved from Git's SHA-256 object format to SHA-1, because Swift Package Manager cannot load a SHA-256 repository by URL. Files, authors, dates and messages are unchanged; commit IDs are new, and commit signatures were dropped. Records written before the move cite old IDs. The old repository, with its pull requests, is CirclePost-SDK-archiv.
+On 2026-12-22 this repository moved from Git's SHA-256 object format to SHA-1, because Swift Package Manager cannot load a SHA-256 repository by URL. Files, authors, dates and messages are unchanged; commit IDs are new, and commit signatures were dropped. Records written before the move cite old IDs. The old repository, with its pull requests, is CirclePost-SDK-Archive.
 
 | Date | Old (SHA-256) | New (SHA-1) | Subject |
 | --- | --- | --- | --- |
