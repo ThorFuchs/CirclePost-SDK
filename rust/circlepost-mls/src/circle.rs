@@ -10,6 +10,8 @@ use openmls_basic_credential::SignatureKeyPair;
 use rusqlite::{params, Connection, Transaction, TransactionBehavior};
 use sha2::{Digest, Sha256};
 
+use circlepost_core::engine::Settled;
+
 use crate::error::{engine, CircleMlsError, Result};
 use crate::profile::*;
 use crate::provider::CircleProvider;
@@ -645,6 +647,22 @@ impl CircleMls {
             Ok(true)
         })
     }
+
+    /// The durable disposition of a prepared record; `None` while unresolved.
+    pub fn settled(&self, circle_id: &str, message_id: &str) -> Result<Option<Settled>> {
+        self.with_tx(|tx| {
+            let fid = store::resolve(tx, circle_id)?;
+            settled(tx, &fid, message_id)
+        })
+    }
+}
+
+fn settled(tx: &Transaction, formation_id: &str, message_id: &str) -> Result<Option<Settled>> {
+    Ok(match store::load_attempt(tx, formation_id, message_id)? {
+        Some((d, sequence, _)) if d == "accepted" => Some(Settled::Accepted { sequence }),
+        Some(_) => Some(Settled::NotAccepted),
+        None => None,
+    })
 }
 
 #[uniffi::export]
@@ -911,15 +929,39 @@ impl CircleMls {
         self.with_tx(|tx| {
             let fid = store::resolve(tx, circle_id)?;
             let row = store::load(tx, &fid)?;
+            let leaving = store::leave_intended(tx, &fid)?;
+            // After the own Leave or an erasure nothing more can be read.
+            let unread = (leaving || row.phase == Phase::Erased) && row.final_head.is_some_and(|f| row.cursor < f);
             Ok(EngineStatus {
+                history_incomplete: row.blocked.is_some() || unread,
                 phase: row.phase,
                 cursor: row.cursor,
                 epoch: row.epoch,
                 final_head: row.final_head,
                 blocked: row.blocked,
                 pending: store::load_outbox(tx, &fid)?.map(|o| o.record),
-                leaving: store::leave_intended(tx, &fid)?,
+                leaving,
             })
+        })
+    }
+
+    /// What became of the application record sent with `intent_ref`, from
+    /// durable state, also after its events are acknowledged and after a
+    /// failed or interrupted send. An accepted attempt decides over a later
+    /// one, and an unresolved one over one not accepted.
+    pub fn intent_state(&self, circle_id: &str, intent_ref: &str) -> Result<IntentState> {
+        self.with_tx(|tx| {
+            let fid = store::resolve(tx, circle_id)?;
+            let mut state = IntentState::NotSent;
+            for message_id in store::intent_attempts(tx, &fid, intent_ref)? {
+                match settled(tx, &fid, &message_id)? {
+                    Some(Settled::Accepted { sequence }) => return Ok(IntentState::Accepted { message_id, sequence }),
+                    None => state = IntentState::Unresolved { message_id },
+                    Some(Settled::NotAccepted) if state == IntentState::NotSent => state = IntentState::NotAccepted { message_id },
+                    Some(Settled::NotAccepted) => {}
+                }
+            }
+            Ok(state)
         })
     }
 

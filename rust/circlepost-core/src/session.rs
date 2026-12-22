@@ -27,7 +27,7 @@
 use crate::client::{CirclePostClient, Credential, PreparedCall, Reply};
 use crate::effect::RequestId;
 use crate::encoding::{base64url, CircleId, Id16, KeyId, MessageId};
-use crate::engine::{EngineError, PreparedRecord, SessionEngine};
+use crate::engine::{EngineError, PreparedRecord, SessionEngine, Settled};
 use crate::http::{HttpRequest, HttpResponse, TransportFailure};
 use crate::model::{LeaveReceipt, RotationState};
 use crate::response::CirclePostError;
@@ -113,14 +113,17 @@ pub enum LeaveOutcome {
 pub enum Completion {
     Pulled(PullResult),
     Sent(SendOutcome),
-    /// [`Command::ResumePending`] found no record to send.
+    /// [`Command::ResumePending`] found no record to send: none is
+    /// unresolved, or the unresolved one is cancelled and may not be sent yet.
     NothingPending,
     Leave(LeaveOutcome),
     /// The rotation is confirmed: use the new key from now on.
     Rotated { new_key_id: KeyId },
 }
 
-/// Why a command failed.
+/// Why a command failed. An error does not say that nothing was sent: a
+/// record may have been prepared before it, and then stays unresolved. The
+/// engine's durable state tells the two apart.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum SessionError {
     /// A pending record exists; resolve it first (resume or Pull).
@@ -180,8 +183,8 @@ enum Then {
     HeadChanged(PreparedRecord),
     /// Pull after `message_id_expired`: its snapshot was requested later.
     Expired(PreparedRecord),
-    CircleClosed,
-    Stored { record: PreparedRecord, sequence: u64 },
+    CircleClosed(PreparedRecord),
+    Stored(PreparedRecord),
     /// Pull before Leave: its failure is ignored.
     Leave,
 }
@@ -191,8 +194,6 @@ struct Pulling {
     integrated: u64,
     head_at_read: u64,
     closed_at: Option<u64>,
-    /// The own record of [`Then::Expired`] was in the log after all.
-    own_echo: Option<u64>,
 }
 
 #[derive(Clone, Debug)]
@@ -307,7 +308,7 @@ impl Session {
         let status = engine.status()?;
         if let Some(blocked) = status.blocked {
             let result = PullResult { integrated: pull.integrated, cursor: status.cursor, head_at_read: pull.head_at_read, blocked: Some(blocked), closed_at: pull.closed_at };
-            return self.pulled(result, pull.own_echo, then, engine, keys, now, rng);
+            return self.pulled(result, then, engine, keys, now, rng);
         }
         // A drained closed Circle has nothing left to read; after the own
         // Leave the Delivery Service no longer serves this Member at all.
@@ -319,7 +320,7 @@ impl Session {
                 blocked: None,
                 closed_at: pull.closed_at,
             };
-            return self.pulled(result, pull.own_echo, then, engine, keys, now, rng);
+            return self.pulled(result, then, engine, keys, now, rng);
         }
         match self.client.fetch(self.circle_id, status.cursor, None, keys.current, now, rng) {
             Ok(call) => Ok(self.send(call, Waiting::Fetch { after: status.cursor, pull, then })),
@@ -375,12 +376,9 @@ impl Session {
                     blocked: Some(blocked),
                     closed_at: pull.closed_at,
                 };
-                return self.pulled(result, pull.own_echo, then, engine, keys, now, rng);
+                return self.pulled(result, then, engine, keys, now, rng);
             }
             pull.integrated += 1;
-            if matches!(&then, Then::Expired(record) if record.message_id == message.message_id.text()) {
-                pull.own_echo = Some(message.sequence);
-            }
         }
         if !page.has_more || page.messages.is_empty() {
             let result = PullResult {
@@ -390,7 +388,7 @@ impl Session {
                 blocked: None,
                 closed_at: pull.closed_at,
             };
-            return self.pulled(result, pull.own_echo, then, engine, keys, now, rng);
+            return self.pulled(result, then, engine, keys, now, rng);
         }
         self.pull(pull, then, engine, keys, now, rng)
     }
@@ -402,13 +400,22 @@ impl Session {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn pulled(&mut self, result: PullResult, own_echo: Option<u64>, then: Then, engine: &mut dyn SessionEngine, keys: Keys<'_>, now: u64, rng: &mut dyn Rng) -> Outcome {
+    fn pulled(&mut self, result: PullResult, then: Then, engine: &mut dyn SessionEngine, keys: Keys<'_>, now: u64, rng: &mut dyn Rng) -> Outcome {
         if let Then::Report = then {
             return Ok(Step::Done(Completion::Pulled(result)));
         }
         if let Then::Leave = then {
             return self.send_leave(keys, now, rng);
+        }
+        // Only the durable disposition says what became of the own record,
+        // whichever Pull integrated it. An accepted record is reported as
+        // such even if the Circle is blocked or closed behind it.
+        let settled = match then.record() {
+            Some(record) => engine.settled(&record.message_id)?,
+            None => None,
+        };
+        if let (Some(Settled::Accepted { sequence }), Some(record)) = (settled, then.record()) {
+            return Ok(Step::Done(Completion::Sent(SendOutcome::Accepted { message_id: record.message_id.clone(), sequence })));
         }
         if let Some(blocked) = result.blocked {
             return Err(SessionError::Blocked(blocked));
@@ -430,47 +437,23 @@ impl Session {
                 };
                 self.transmit(record, keys, now, rng)
             }
-            Then::HeadChanged(record) => {
-                if engine.pending_record()?.is_some_and(|p| p.message_id == record.message_id) {
-                    return Ok(Step::Done(Completion::Sent(SendOutcome::Pending {
-                        message_id: record.message_id,
-                        reason: "head changed; awaiting the log".into(),
-                        retry_after: None,
-                    })));
-                }
-                Ok(Step::Done(Completion::Sent(SendOutcome::NotAccepted { message_id: record.message_id })))
-            }
+            Then::HeadChanged(record) => Ok(sent(record, settled.is_some(), "head changed; awaiting the log")),
             Then::Expired(record) => {
                 let status = engine.status()?;
                 if status.closed {
                     return Err(SessionError::Closed { final_head: status.final_head });
                 }
-                let message_id = record.message_id;
-                if let Some(sequence) = own_echo {
-                    return Ok(Step::Done(Completion::Sent(SendOutcome::Accepted { message_id, sequence })));
-                }
-                let pending = status.pending.is_some_and(|p| p.message_id == message_id);
                 // Beyond atHead only a verified record in the slot decides,
                 // which the Pull has then already integrated.
-                let released = !pending
-                    || (result.head_at_read == record.at_head && status.cursor == record.at_head && engine.release_expired(&message_id)?);
-                Ok(Step::Done(Completion::Sent(if released {
-                    SendOutcome::NotAccepted { message_id }
-                } else {
-                    SendOutcome::Pending { message_id, reason: "circlepost.message_id_expired".into(), retry_after: None }
-                })))
+                let not_accepted = settled.is_some()
+                    || (status.pending.is_some_and(|p| p.message_id == record.message_id)
+                        && result.head_at_read == record.at_head
+                        && status.cursor == record.at_head
+                        && engine.release_expired(&record.message_id)?);
+                Ok(sent(record, not_accepted, "circlepost.message_id_expired"))
             }
-            Then::CircleClosed => Err(SessionError::Closed { final_head: engine.status()?.final_head }),
-            Then::Stored { record, sequence } => {
-                if engine.pending_record()?.is_some() {
-                    return Ok(Step::Done(Completion::Sent(SendOutcome::Pending {
-                        message_id: record.message_id,
-                        reason: "own echo not yet integrated".into(),
-                        retry_after: None,
-                    })));
-                }
-                Ok(Step::Done(Completion::Sent(SendOutcome::Accepted { message_id: record.message_id, sequence })))
-            }
+            Then::CircleClosed(_) => Err(SessionError::Closed { final_head: engine.status()?.final_head }),
+            Then::Stored(record) => Ok(sent(record, settled.is_some(), "own echo not yet integrated")),
         }
     }
 
@@ -506,8 +489,7 @@ impl Session {
             Ok(Reply::Appended { receipt, .. }) => {
                 engine.record_receipt(&record.message_id, receipt.sequence, &receipt.payload_sha256)?;
                 // Stored. Only the integrated own echo makes it final.
-                let sequence = receipt.sequence;
-                self.pull(Pulling::default(), Then::Stored { record, sequence }, engine, keys, now, rng)
+                self.pull(Pulling::default(), Then::Stored(record), engine, keys, now, rng)
             }
             Ok(other) => Err(unexpected(&other).into()),
             Err(CirclePostError::Problem { problem, retry_after_seconds }) => match (problem.status, problem.code.as_str()) {
@@ -523,8 +505,8 @@ impl Session {
                 // after this answer proves that it was not accepted before.
                 (410, "circlepost.message_id_expired") => self.pull(Pulling::default(), Then::Expired(record), engine, keys, now, rng),
                 // Closed before this record was stored: Pull drains to the
-                // final head; the record can never be accepted.
-                (410, "circlepost.circle_closed") => self.pull(Pulling::default(), Then::CircleClosed, engine, keys, now, rng),
+                // final head. A record accepted by an earlier try shows there.
+                (410, "circlepost.circle_closed") => self.pull(Pulling::default(), Then::CircleClosed(record), engine, keys, now, rng),
                 _ => Err(SessionError::Refused { http_status: problem.status, code: problem.code.clone() }),
             },
             Err(e) if e.outcome_unknown() => Ok(Step::Done(Completion::Sent(SendOutcome::Pending {
@@ -568,6 +550,26 @@ impl Session {
         let call = self.client.confirm_key_rotation(self.circle_id, next, now, rng)?;
         Ok(self.send(call, Waiting::Confirm))
     }
+}
+
+impl Then {
+    /// The own record whose send attempt the Pull is to settle.
+    fn record(&self) -> Option<&PreparedRecord> {
+        match self {
+            Then::HeadChanged(r) | Then::Expired(r) | Then::CircleClosed(r) | Then::Stored(r) => Some(r),
+            Then::Report | Then::Leave | Then::Prepare(_) => None,
+        }
+    }
+}
+
+/// The outcome of a record that is not accepted, or still unresolved.
+fn sent(record: PreparedRecord, not_accepted: bool, reason: &str) -> Step {
+    let message_id = record.message_id;
+    Step::Done(Completion::Sent(if not_accepted {
+        SendOutcome::NotAccepted { message_id }
+    } else {
+        SendOutcome::Pending { message_id, reason: reason.into(), retry_after: None }
+    }))
 }
 
 /// Whether a retry signed at `now` can no longer admit a cancelled record.

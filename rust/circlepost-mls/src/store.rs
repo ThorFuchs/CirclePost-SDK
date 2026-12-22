@@ -44,6 +44,14 @@ CREATE TABLE IF NOT EXISTS attempt (
     digest      BLOB NOT NULL,
     PRIMARY KEY (formation_id, message_id)
 ) STRICT;
+CREATE TABLE IF NOT EXISTS attempt_intent (
+    id           INTEGER PRIMARY KEY,
+    formation_id TEXT NOT NULL REFERENCES circle(formation_id) ON DELETE CASCADE,
+    intent_ref   TEXT NOT NULL,
+    message_id   TEXT NOT NULL,
+    UNIQUE (formation_id, message_id)
+) STRICT;
+CREATE INDEX IF NOT EXISTS attempt_intent_ref ON attempt_intent (formation_id, intent_ref);
 CREATE TABLE IF NOT EXISTS event (
     formation_id        TEXT NOT NULL REFERENCES circle(formation_id) ON DELETE CASCADE,
     sequence         TEXT NOT NULL,
@@ -77,6 +85,18 @@ CREATE TABLE IF NOT EXISTS formation_input (
 ) STRICT;
 "#;
 
+/// Attempts of a database written before `attempt_intent` existed: what its
+/// events and outbox still know. The table is an addition, so the schema
+/// version stays.
+const BACKFILL: &str = r#"
+INSERT OR IGNORE INTO attempt_intent (formation_id, intent_ref, message_id)
+    SELECT formation_id, intent_ref, message_id FROM event
+    WHERE kind IN ('own_echo', 'attempt_not_accepted') AND intent_ref IS NOT NULL AND message_id IS NOT NULL
+    ORDER BY formation_id, sequence, ordinal;
+INSERT OR IGNORE INTO attempt_intent (formation_id, intent_ref, message_id)
+    SELECT formation_id, intent_ref, message_id FROM outbox WHERE intent_ref IS NOT NULL;
+"#;
+
 /// Schema version (SQLite `user_version`). Version 2 was CDA edition
 /// 0.1.0-draft.22 (erratum CDA-E04): memberships are keyed by FormationID
 /// (the MLS group_id) and carry the service-assigned CircleID once pinned.
@@ -104,6 +124,7 @@ pub(crate) fn open(conn: &Connection) -> Result<()> {
         }
     }
     conn.execute_batch(SCHEMA)?;
+    conn.execute_batch(BACKFILL)?;
     conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
     Ok(())
 }
@@ -312,7 +333,20 @@ pub(crate) fn insert_outbox(tx: &Transaction, formation_id: &str, record: &Prepa
         "INSERT INTO outbox (formation_id, message_id, at_head, kind, bytes, intent_ref, epoch) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         params![formation_id, record.message_id, dec(record.at_head), record.kind.as_str(), record.bytes, record.intent_ref, dec(epoch)],
     )?;
+    if let Some(intent_ref) = &record.intent_ref {
+        tx.execute(
+            "INSERT INTO attempt_intent (formation_id, intent_ref, message_id) VALUES (?1, ?2, ?3)",
+            params![formation_id, intent_ref, record.message_id],
+        )?;
+    }
     Ok(())
+}
+
+/// The MessageIDs prepared for one intent, latest first.
+pub(crate) fn intent_attempts(tx: &Transaction, formation_id: &str, intent_ref: &str) -> Result<Vec<String>> {
+    let mut stmt = tx.prepare("SELECT message_id FROM attempt_intent WHERE formation_id = ?1 AND intent_ref = ?2 ORDER BY id DESC")?;
+    let rows = stmt.query_map(params![formation_id, intent_ref], |r| r.get(0))?;
+    Ok(rows.collect::<std::result::Result<_, _>>()?)
 }
 
 pub(crate) fn delete_outbox(tx: &Transaction, formation_id: &str) -> Result<()> {

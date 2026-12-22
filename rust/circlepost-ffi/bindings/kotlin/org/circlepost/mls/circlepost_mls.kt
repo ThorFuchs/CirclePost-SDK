@@ -769,6 +769,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_circlepost_mls_checksum_method_circlemls_events(
     ): Int
+    external fun uniffi_circlepost_mls_checksum_method_circlemls_intent_state(
+    ): Int
     external fun uniffi_circlepost_mls_checksum_method_circlemls_join_group(
     ): Int
     external fun uniffi_circlepost_mls_checksum_method_circlemls_mark_closed(
@@ -899,6 +901,8 @@ internal object UniffiLib {
     external fun uniffi_circlepost_mls_fn_method_circlemls_erase(`ptr`: Long,`circleId`: RustBuffer.ByValue,`abandon`: Byte,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_circlepost_mls_fn_method_circlemls_events(`ptr`: Long,`circleId`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_circlepost_mls_fn_method_circlemls_intent_state(`ptr`: Long,`circleId`: RustBuffer.ByValue,`intentRef`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_circlepost_mls_fn_method_circlemls_join_group(`ptr`: Long,`formationId`: RustBuffer.ByValue,`roster`: RustBuffer.ByValue,`welcome`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1181,6 +1185,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_events() and 0xFFFF) != 40254) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_intent_state() and 0xFFFF) != 61655) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_circlepost_mls_checksum_method_circlemls_join_group() and 0xFFFF) != 34692) {
@@ -1794,6 +1801,14 @@ public interface CircleMlsInterface {
     fun `events`(`circleId`: kotlin.String): List<CircleEvent>
     
     /**
+     * What became of the application record sent with `intent_ref`, from
+     * durable state, also after its events are acknowledged and after a
+     * failed or interrupted send. An accepted attempt decides over a later
+     * one, and an unresolved one over one not accepted.
+     */
+    fun `intentState`(`circleId`: kotlin.String, `intentRef`: kotlin.String): IntentState
+    
+    /**
      * Noncreator: consumes the Welcome with embedded ratchet_tree and verifies
      * epoch 1 against the locally pinned roster. One-use: the KeyPackage
      * private material is consumed by the engine.
@@ -2281,6 +2296,28 @@ open class CircleMls: Disposable, AutoCloseable, CircleMlsInterface
         it,
         
         FfiConverterString.lower(`circleId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * What became of the application record sent with `intent_ref`, from
+     * durable state, also after its events are acknowledged and after a
+     * failed or interrupted send. An accepted attempt decides over a later
+     * one, and an unresolved one over one not accepted.
+     */
+    @Throws(CircleMlsException::class)override fun `intentState`(`circleId`: kotlin.String, `intentRef`: kotlin.String): IntentState {
+            return FfiConverterTypeIntentState.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CircleMlsException) { _status ->
+    UniffiLib.uniffi_circlepost_mls_fn_method_circlemls_intent_state(
+        it,
+        
+        FfiConverterString.lower(`circleId`),
+        FfiConverterString.lower(`intentRef`),_status)
 }
     }
     )
@@ -4140,6 +4177,14 @@ data class EngineStatus (
      * A durable leave intent exists: no new record may be prepared.
      */
     var `leaving`: kotlin.Boolean
+    , 
+    /**
+     * Records of this Circle cannot be processed completely: `blocked` is
+     * set (a retention gap included), or this Member left, or erased the
+     * Circle, before it had read through `final_head`. Show it as an
+     * incomplete history, also when the Circle is closed (CP-MLS-001 §9).
+     */
+    var `historyIncomplete`: kotlin.Boolean
     
 ){
     
@@ -4163,6 +4208,7 @@ public object FfiConverterTypeEngineStatus: FfiConverterRustBuffer<EngineStatus>
             FfiConverterOptionalString.read(buf),
             FfiConverterOptionalTypePreparedRecord.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -4173,7 +4219,8 @@ public object FfiConverterTypeEngineStatus: FfiConverterRustBuffer<EngineStatus>
             FfiConverterOptionalULong.allocationSize(value.`finalHead`) +
             FfiConverterOptionalString.allocationSize(value.`blocked`) +
             FfiConverterOptionalTypePreparedRecord.allocationSize(value.`pending`) +
-            FfiConverterBoolean.allocationSize(value.`leaving`)
+            FfiConverterBoolean.allocationSize(value.`leaving`) +
+            FfiConverterBoolean.allocationSize(value.`historyIncomplete`)
     )
 
     override fun write(value: EngineStatus, buf: ByteBuffer) {
@@ -4184,6 +4231,7 @@ public object FfiConverterTypeEngineStatus: FfiConverterRustBuffer<EngineStatus>
             FfiConverterOptionalString.write(value.`blocked`, buf)
             FfiConverterOptionalTypePreparedRecord.write(value.`pending`, buf)
             FfiConverterBoolean.write(value.`leaving`, buf)
+            FfiConverterBoolean.write(value.`historyIncomplete`, buf)
     }
 }
 
@@ -5663,6 +5711,152 @@ public object FfiConverterTypeFormationStage: FfiConverterRustBuffer<FormationSt
 
     override fun write(value: FormationStage, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * What became of one send intent, from durable state (CP-MLS-001 §9). A
+ * client must not show one of these states as another. The fifth state, an
+ * incomplete history, belongs to the Circle:
+ * [`EngineStatus::history_incomplete`].
+ */
+sealed class IntentState {
+    
+    /**
+     * No attempt was prepared: the intent exists only in the app.
+     */
+    object NotSent : IntentState()
+    
+    
+    /**
+     * An attempt was prepared, and neither its acceptance nor its
+     * nonacceptance is proven. It may be in the log.
+     */
+    data class Unresolved(
+        val `messageId`: kotlin.String) : IntentState()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * The exact own echo is integrated at `sequence`. This says nothing
+     * about receipt or reading by others.
+     */
+    data class Accepted(
+        val `messageId`: kotlin.String, 
+        val `sequence`: kotlin.ULong) : IntentState()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Nonacceptance of the latest attempt is proven, and no attempt is
+     * unresolved or accepted.
+     */
+    data class NotAccepted(
+        val `messageId`: kotlin.String) : IntentState()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeIntentState : FfiConverterRustBuffer<IntentState>{
+    override fun read(buf: ByteBuffer): IntentState {
+        return when(buf.getInt()) {
+            1 -> IntentState.NotSent
+            2 -> IntentState.Unresolved(
+                FfiConverterString.read(buf),
+                )
+            3 -> IntentState.Accepted(
+                FfiConverterString.read(buf),
+                FfiConverterULong.read(buf),
+                )
+            4 -> IntentState.NotAccepted(
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: IntentState): ULong = when(value) {
+        is IntentState.NotSent -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is IntentState.Unresolved -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`messageId`)
+            )
+        }
+        is IntentState.Accepted -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`messageId`)
+                + FfiConverterULong.allocationSize(value.`sequence`)
+            )
+        }
+        is IntentState.NotAccepted -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`messageId`)
+            )
+        }
+    }
+
+    override fun write(value: IntentState, buf: ByteBuffer) {
+        when(value) {
+            is IntentState.NotSent -> {
+                buf.putInt(1)
+                Unit
+            }
+            is IntentState.Unresolved -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`messageId`, buf)
+                Unit
+            }
+            is IntentState.Accepted -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.`messageId`, buf)
+                FfiConverterULong.write(value.`sequence`, buf)
+                Unit
+            }
+            is IntentState.NotAccepted -> {
+                buf.putInt(4)
+                FfiConverterString.write(value.`messageId`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
     }
 }
 

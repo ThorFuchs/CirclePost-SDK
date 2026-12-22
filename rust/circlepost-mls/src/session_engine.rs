@@ -73,6 +73,10 @@ impl core::SessionEngine for SessionEngine<'_> {
         Ok(self.mls.pending_record(&self.circle_id)?.map(record))
     }
 
+    fn settled(&mut self, message_id: &str) -> core::Result<Option<core::Settled>> {
+        Ok(self.mls.settled(&self.circle_id, message_id)?)
+    }
+
     fn record_receipt(&mut self, message_id: &str, sequence: u64, payload_sha256: &[u8; 32]) -> core::Result<()> {
         Ok(self.mls.record_receipt(&self.circle_id, message_id, sequence, payload_sha256.to_vec())?)
     }

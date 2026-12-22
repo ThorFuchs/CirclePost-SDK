@@ -51,13 +51,29 @@ public struct ChatMessage: Codable, Equatable, Sendable, Identifiable {
         /// A record whose plaintext is not this demo's format.
         case unsupported
     }
+    /// The states of CP-MLS-001 §9 that belong to one message; an app must
+    /// not show one as another. An incomplete history belongs to the Circle:
+    /// `ChatState.historyIncomplete`.
     public enum Delivery: String, Codable, Sendable {
-        /// Prepared or sent, own echo not yet integrated from the log.
+        /// Only on this device: no record was ever prepared for it.
+        case notSent
+        /// Unresolved: a record was prepared, and whether the log has it is
+        /// not known yet.
         case sending
-        /// In the log at `sequence` (own echo integrated, or received).
+        /// Accepted: in the log at `sequence` (own echo integrated, or
+        /// received). Says nothing about receipt or reading by others.
         case stored
-        /// Not stored after repeated head changes; not sent again.
+        /// Proven not accepted; the text is still here, not sent again.
         case failed
+
+        init(_ state: IntentState) {
+            switch state {
+            case .notSent: self = .notSent
+            case .unresolved: self = .sending
+            case .accepted: self = .stored
+            case .notAccepted: self = .failed
+            }
+        }
     }
 
     /// The intent reference for own messages, else the MessageID.

@@ -1,6 +1,6 @@
 # SDK-D22 — S17: Kotlin onto the core, outcome rules of CP-E06, Android
 
-**Status:** ACCEPTED — owner decision 2026-12-22 ("Ja, Kotlin und Android", with all recommendations of §4). §1 is done. S17a (§3.4) and S17b (§3.5) are implemented.
+**Status:** ACCEPTED — owner decision 2026-12-22 ("Ja, Kotlin und Android", with all recommendations of §4). §1 is done. S17a (§3.4), S17b (§3.5) and the client states of CP-E08 (§3.6) are implemented.
 **Date:** 2026-12-22
 **Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 and CP-E04. CP-E05 and CP-E06 were accepted by the owner on 2026-12-22 and are in [CirclePost-Spec PR 5](https://github.com/ThorFuchs/CirclePost-Spec/pull/5), not merged when this was written. This record changes no wire format.
 **Implements:** [SDK-D16](SDK-D16-rust-sdk-architecture.md) §10 step S17 after S16b-2 ([SDK-D21](SDK-D21-s16b-circlepost-ffi.md)). S16b-3 (iOS app) is independent of it.
@@ -97,6 +97,37 @@ The database file name `circle-mls.sqlite` stays, so stored state keeps loading.
 | interop, the seven new tests, each server | 7/7, 242 requests; the two tables are identical |
 | interop, admission (`provision` and `provision,activation`), Swift server | 1/1 each |
 | `scripts/circlepost-ffi-bindings.sh --check` | up to date |
+| macOS, iOS, Android | not run |
+
+### 3.6 States a client must keep apart (CP-E08, implemented)
+
+CP-E08 adds a client rule to CP-MLS-001 §9: *not sent*, *unresolved*, *accepted*, *not accepted* and *history incomplete* must not be shown as one another. It was accepted by the owner on 2026-12-22 and is in [CirclePost-Spec PR 8](https://github.com/ThorFuchs/CirclePost-Spec/pull/8), not merged when this was written.
+
+Found by the check:
+
+- `SendOutcome` already separates accepted, not accepted and pending. An error thrown by `send`, however, can come before or after the record was prepared, and nothing told the application which.
+- `Session` took an attempt that was no longer pending for a lost one. If another session of the same Member had integrated the own echo meanwhile, an accepted record was reported as not accepted.
+- `CircleChat` showed a message written offline as being sent, for ever, and did the same with one that a later Pull proved not accepted.
+- After an own Leave with records still unread, nothing marked the history as incomplete.
+
+Changes:
+
+- `CircleMls.intentState` (Rust, Swift, Kotlin; also on `CircleSession`) returns `NotSent`, `Unresolved`, `Accepted` or `NotAccepted` for an intent reference, from durable state, also after acknowledgement, an error, a crash or an erasure. It needs one additional table, `attempt_intent`. The schema version stays, and an existing database is completed when it is opened. Only attempts that were settled and acknowledged before that are unknown and read as `NotSent`.
+- `EngineStatus.historyIncomplete` is the fifth state, one per Circle.
+- `Session` reads the durable disposition of the record instead of inferring it.
+- `ChatMessage.Delivery` has the new case `notSent`; `sending`, `stored` and `failed` mean unresolved, accepted and not accepted. `CircleChat` takes them from `intentState` after every operation. `ChatState` has `historyIncomplete`.
+- The iOS app shows the new case as „noch nicht gesendet“ and `failed` as „nicht angenommen“. A notice for an incomplete history, also in a closed Circle, follows separately. The app was not built for this change (no Mac).
+
+A record that is still open when the Circle closes stays *unresolved*: CP-MLS-001 names no evidence for that case.
+
+| Check (Linux, 2026-12-22) | Result |
+|---|---|
+| `cargo clippy … -D warnings`, `cargo test --locked --workspace` | clean, 194 pass |
+| `scripts/circlepost-ffi-bindings.sh --check` | up to date |
+| `scripts/circlepost-ffi-swift-smoke.sh` | all pass, four new state tests |
+| `kotlin/gradlew test` | 62 pass, one new |
+| interop, Swift client, each server | all pass, 346 requests; the two tables are identical |
+| interop, Kotlin client, each server | 10/10, 306 requests; the two tables are identical |
 | macOS, iOS, Android | not run |
 
 ## 4. Questions for the owner (decided 2026-12-22: all as recommended)

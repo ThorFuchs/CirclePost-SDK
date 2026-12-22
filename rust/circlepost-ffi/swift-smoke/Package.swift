@@ -41,7 +41,10 @@ let package = Package(
         .testTarget(name: "CircleMLSSmokeTests", dependencies: ["CirclePost"]),
         .testTarget(
             name: "CircleFormationTests",
-            dependencies: ["CirclePost", .product(name: "Crypto", package: "swift-crypto"), .product(name: "_CryptoExtras", package: "swift-crypto")]
+            dependencies: [
+                "CirclePost", "CircleChatKit",
+                .product(name: "Crypto", package: "swift-crypto"), .product(name: "_CryptoExtras", package: "swift-crypto"),
+            ]
         ),
         .testTarget(name: "CircleChatKitTests", dependencies: ["CircleChatKit", "CircleChatSQLite", "CirclePost"]),
         // Runs only when scripts/circle-s04-interop.sh provides a local provider.

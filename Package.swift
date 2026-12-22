@@ -49,7 +49,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcfra
         .testTarget(
             name: "CircleFormationTests",
             dependencies: [
-                "CirclePost",
+                "CirclePost", "CircleChatKit",
                 .product(name: "Crypto", package: "swift-crypto"), .product(name: "_CryptoExtras", package: "swift-crypto"),
             ],
             path: smoke + "CircleFormationTests"

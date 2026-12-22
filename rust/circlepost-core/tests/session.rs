@@ -6,7 +6,7 @@
 mod common;
 
 use circlepost_core::encoding::{base64url, DeliveryOrigin, Id16};
-use circlepost_core::engine::{EngineStatus, LogEntry, PreparedRecord, Result as EngineResult, SessionEngine};
+use circlepost_core::engine::{EngineStatus, LogEntry, PreparedRecord, Result as EngineResult, SessionEngine, Settled};
 use circlepost_core::http::{HttpRequest, HttpResponse, TransportFailure};
 use circlepost_core::rng::CountingRng;
 use circlepost_core::session::{Command, Completion, Keys, LeaveOutcome, SendOutcome, Session, SessionError, Step};
@@ -29,6 +29,7 @@ struct Fake {
     leaving: bool,
     integrated: Vec<LogEntry>,
     receipts: Vec<(String, u64)>,
+    settled: Vec<(String, Settled)>,
 }
 
 impl SessionEngine for Fake {
@@ -53,6 +54,8 @@ impl SessionEngine for Fake {
         if let Some(p) = &self.pending {
             // The own echo, or the peer record that took the slot.
             if p.message_id == entry.message_id || p.at_head + 1 == entry.sequence {
+                let own = p.message_id == entry.message_id;
+                self.settled.push((p.message_id.clone(), if own { Settled::Accepted { sequence: entry.sequence } } else { Settled::NotAccepted }));
                 self.pending = None;
             }
         }
@@ -80,6 +83,9 @@ impl SessionEngine for Fake {
     fn pending_record(&mut self) -> EngineResult<Option<PreparedRecord>> {
         Ok(self.pending.clone())
     }
+    fn settled(&mut self, message_id: &str) -> EngineResult<Option<Settled>> {
+        Ok(self.settled.iter().find(|(id, _)| id == message_id).map(|(_, s)| *s))
+    }
     fn record_receipt(&mut self, message_id: &str, sequence: u64, _: &[u8; 32]) -> EngineResult<()> {
         self.receipts.push((message_id.into(), sequence));
         Ok(())
@@ -90,6 +96,7 @@ impl SessionEngine for Fake {
             return Ok(false);
         }
         self.pending = None;
+        self.settled.push((message_id.into(), Settled::NotAccepted));
         Ok(true)
     }
     fn begin_leave(&mut self) -> EngineResult<()> {
@@ -521,4 +528,48 @@ fn a_cancelled_record_is_retried_only_once_it_cannot_be_admitted() {
     h.engine.pending = Some(pending(86_460, true));
     let done = h.run(Command::ResumePending, |r, _| Ok(if is_fetch(r) { page_after(0, &[], 0, false, false) } else { expired() })).unwrap();
     assert!(matches!(done, Completion::Sent(SendOutcome::NotAccepted { .. })));
+}
+
+/// CP-MLS-001 §9: an accepted record is never reported as anything else,
+/// whatever answer led to the Pull and whatever follows its echo.
+#[test]
+fn an_integrated_own_echo_is_always_reported_as_accepted() {
+    for refusal in ["circlepost.head_changed", "circlepost.circle_closed"] {
+        for then_bad in [false, true] {
+            let mut h = Harness::new();
+            h.engine.pending = Some(pending(10, false));
+            let id = h.engine.pending.as_ref().unwrap().message_id.clone();
+            let mut log = vec![message(1, ME, &id, b"hello")];
+            if then_bad {
+                log.push(message(2, PEER, &mid(9), b"BAD"));
+            }
+            let closed = refusal == "circlepost.circle_closed";
+            let status = if closed { 410 } else { 409 };
+            let done = h
+                .run(Command::ResumePending, |r, _| {
+                    Ok(if is_fetch(r) { page_after(0, &log, log.len() as u64, false, closed) } else { problem(status, refusal, "", &[]) })
+                })
+                .unwrap();
+            assert_eq!(done, Completion::Sent(SendOutcome::Accepted { message_id: id, sequence: 1 }), "{refusal} {then_bad}");
+            assert_eq!(h.engine.blocked.is_some(), then_bad);
+        }
+    }
+}
+
+/// Another session of this Member integrated the echo while the answer was
+/// on its way: this session's own Pull finds nothing new.
+#[test]
+fn an_echo_integrated_elsewhere_is_not_taken_for_a_lost_record() {
+    let mut h = Harness::new();
+    let id = pending(90_000, false).message_id;
+    h.engine.pending = Some(pending(90_000, false));
+    let member = Id16::parse(ME).unwrap();
+    let keys = Keys { current: Credential { member_id: member, signer: &h.key }, next: None };
+    let Step::Send { id: request, .. } = h.session.start(Command::ResumePending, &mut h.engine, keys, NOW, &mut h.rng).unwrap() else { panic!() };
+    h.engine.pending = None;
+    h.engine.cursor = 1;
+    h.engine.settled.push((id.clone(), Settled::Accepted { sequence: 1 }));
+    let Step::Send { id: request, .. } = h.session.on_response(request, Ok(expired()), &mut h.engine, keys, NOW, &mut h.rng).unwrap() else { panic!() };
+    let done = h.session.on_response(request, Ok(page_after(1, &[], 1, false, false)), &mut h.engine, keys, NOW, &mut h.rng).unwrap();
+    assert_eq!(done, Step::Done(Completion::Sent(SendOutcome::Accepted { message_id: id, sequence: 1 })));
 }
