@@ -6,15 +6,35 @@ license = "Apache-2.0"
 publish = false
 description = "The CirclePost SDK for Rust applications (SDK-D16, SDK-D24)"
 
+[features]
+default = ["system-keys"]
+# `SystemKeyStore`: keys in the key store of the operating system.
+system-keys = [
+    "dep:keyring-core",
+    "dep:apple-native-keyring-store",
+    "dep:windows-native-keyring-store",
+    "dep:zbus-secret-service-keyring-store",
+]
+
 [dependencies]
 circlepost-core = { path = "../circlepost-core" }
 circlepost-mls = { path = "../circlepost-mls" }
 # TLS is rustls with the certificate store of the operating system. No
 # default features: no system proxy, no content decoding, no cookies.
 reqwest = { version = "0.13.5", default-features = false, features = ["http2", "rustls"] }
+keyring-core = { version = "1.1", optional = true }
 thiserror = "2"
-tokio = { version = "1.55", features = ["rt", "sync", "time"] }
+tokio = { version = "1.55", features = ["macros", "rt", "sync", "time"] }
 zeroize = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1.0", features = ["keychain"], optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-native-keyring-store = { version = "1.1", default-features = false, optional = true }
+
+[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
+zbus-secret-service-keyring-store = { version = "2.0", features = ["crypto-rust"], optional = true }
 
 [dev-dependencies]
 blind-rsa-signatures = { version = "=0.19.0", default-features = false }

@@ -1,7 +1,7 @@
 name: Apple
 
 # The parts only a Mac can check (SDK-D23): the XCFramework, the Swift tests
-# against it, and which SQLite they use. macOS 15 is the oldest supported
+# against it, which SQLite they use, and the Rust SDK with the keychain. macOS 15 is the oldest supported
 # macOS, and its runner has iOS 18 simulators.
 on:
   workflow_dispatch:
@@ -14,6 +14,7 @@ on:
       - rust/**
       - scripts/build-xcframework.sh
       - scripts/apple-sqlite-check.sh
+      - scripts/system-keys-test.sh
 
 permissions:
   contents: read
@@ -33,3 +34,6 @@ jobs:
       - run: scripts/build-xcframework.sh
       - run: scripts/apple-sqlite-check.sh
       - run: swift test
+      # The Rust SDK on macOS (SDK-D24), then keys in the login keychain.
+      - run: cargo test --locked -p circlepost --manifest-path rust/Cargo.toml
+      - run: scripts/system-keys-test.sh
