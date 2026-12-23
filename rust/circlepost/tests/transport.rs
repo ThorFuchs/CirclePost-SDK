@@ -63,7 +63,7 @@ impl Server {
         let seen = Arc::new(Mutex::new(Vec::new()));
         let (log, handler): (_, Handler) = (seen.clone(), Arc::new(handler));
         tokio::spawn(async move {
-            for connection in 0.. {
+            for connection in 0..usize::MAX {
                 let (stream, _) = listener.accept().await.unwrap();
                 let (tls, log, handler) = (tls.clone(), log.clone(), handler.clone());
                 tokio::spawn(async move {
