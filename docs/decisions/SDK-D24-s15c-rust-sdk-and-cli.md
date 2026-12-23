@@ -1,6 +1,6 @@
 # SDK-D24 — S15c: Rust SDK `circlepost` and `circlepost-cli`
 
-**Status:** PROPOSED. Nothing is implemented. §5 needs the owner's decision.
+**Status:** PROPOSED. The owner chose S15c as the next work on 2026-12-23; §5 still needs a decision. S15c-1 is implemented along the recommendations of §5 (§6).
 **Date:** 2026-12-22
 **Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 to CP-E12. This record changes no wire format.
 **Implements:** [SDK-D16](SDK-D16-rust-sdk-architecture.md) §4 and step S15c of its §10.
@@ -64,3 +64,21 @@ A developer tool, not an end-user product: `profile`, `circle new|join|list`, `s
 1. **Steps and scope of §2.** Recommended: yes.
 2. **File store without encryption, only by explicit choice (§3.2).** Alternative: a password for the file, which a server or a test would then have to store next to it. Recommended: without encryption, with the plain name.
 3. **CLI scope (§3.4): developer tool.** Alternative: polish it as a chat for end users now, which S18 plans anyway. Recommended: developer tool.
+
+## 6. S15c-1: result
+
+The crate [`rust/circlepost`](../../rust/circlepost/README.md) has the parts of §3.1 and the file store of §3.2. The core gained one method, `Ed25519AuthorizationKey::seed`, so that a store can save a key.
+
+**Findings**
+
+- **Sent once.** `reqwest` sends a request again after some HTTP/2 refusals; that is switched off. `hyper` moves a request to another connection only if the first one took nothing of it. A test with a server that closes the connection after reading a POST sees the request once and reports an unknown outcome.
+- **`Content-Length: 0`.** `hyper` sends no length for a POST or PUT without a body, and some proxies answer that with 411. The transport sets the header.
+- **Dropped futures.** The turn of a Circle is held by the blocking work, not only by the future. Without that, a dropped send whose engine call still runs collides with the next command. Taking the guard out makes the test `sends_dropped_at_any_moment_are_settled` fail.
+
+**Checks on Linux (2026-12-23)**
+
+- `circlepost`: 41 tests pass, among them a send, pull, self-update, leave, key rotation and formation delivery that are dropped at every request, before and after the server got it. The whole workspace passes; clippy has no findings.
+- Interop with the Rust client: 10/10 against CirclePost-Cloudflare `60bd09c` (Node) and CirclePost-Server `290c2d9`. The request table has 306 requests and is identical to that of the Kotlin client on the same day. One of two runs against CirclePost-Server had 307: one more `202` on activation, which depends on when the members poll.
+- Client admission (CP-CA-001): passes for `provision` against both servers and for `provision,activation` against CirclePost-Server. The Node server supports tokens on provision only and refuses to start with the second setting.
+
+**Not tested:** macOS and Windows, a server over HTTP/2, a public server with a certificate from the system's roots.

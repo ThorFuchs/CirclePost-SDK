@@ -9,7 +9,8 @@
 # CIRCLE_INTEROP_PROVIDER=swift (server/, circle-provider) and
 # CIRCLE_INTEROP_PROVIDER=monitor (macOS only, monitor/: a fresh Circle Monitor
 # app process per test, whose in-app server prints the same start and request
-# lines, --log-requests). cargo and Swift are always needed.
+# lines, --log-requests). cargo is always needed, Swift for the Swift
+# client.
 # A filter selects tests by substring of "Class/testMethod" (default: all).
 # With CIRCLE_INTEROP_DESTINATION set to an xcodebuild destination (macOS
 # only, e.g. 'platform=iOS Simulator,id=<UDID>'), the root package's tests run
@@ -19,6 +20,8 @@
 # With CIRCLE_INTEROP_CLIENT=kotlin the Kotlin interop tests (kotlin/,
 # circlepost, tag "interop") run instead of the Swift ones, against the same
 # service choice; they need a JDK 17+ and load libcirclepost_ffi through JNA.
+# With CIRCLE_INTEROP_CLIENT=rust the tests of rust/circlepost/tests/interop.rs
+# run ("interop/test_function"); they need only cargo.
 # With CIRCLE_INTEROP_ADMISSION=provision (or provision,activation; Swift
 # provider only) the provider runs the candidate CP-CA-001 client admission
 # profile with a fresh RSA 2048 issuer key (openssl) and one enrollment token,
@@ -99,7 +102,8 @@ list_tests() {
       "$root"/rust/circlepost-ffi/swift-smoke/Tests/CircleInteropTests/*.swift ;;
     kotlin) awk '/^class [A-Za-z]+InteropTest/ {c=$2; sub(/[ {].*/,"",c)} /@Test/ {t=1; next} t && /fun [A-Za-z0-9]+\(/ {m=$0; sub(/.*fun /,"",m); sub(/\(.*/,"",m); print c "/" m; t=0}' \
       "$root"/kotlin/circlepost/src/test/kotlin/org/circlepost/interop/*.kt ;;
-    *) echo "CIRCLE_INTEROP_CLIENT must be swift or kotlin" >&2; exit 1 ;;
+    rust) sed -n 's|^async fn \([a-z0-9_]*\)() {$|interop/\1|p' "$root/rust/circlepost/tests/interop.rs" ;;
+    *) echo "CIRCLE_INTEROP_CLIENT must be swift, kotlin or rust" >&2; exit 1 ;;
   esac
 }
 
@@ -108,7 +112,7 @@ tests=()
 while IFS= read -r t; do
   [ -n "$t" ] || continue
   # The admission tests need an admission provider, and the others need one without.
-  case "$t" in AdmissionInteropTest*/*) [ -n "$admission" ] || continue ;; *) [ -z "$admission" ] || continue ;; esac
+  case "$t" in AdmissionInteropTest*/* | interop/admission_*) [ -n "$admission" ] || continue ;; *) [ -z "$admission" ] || continue ;; esac
   if [ ${#filters[@]} -eq 0 ]; then tests+=("$t"); continue; fi
   for f in "${filters[@]}"; do case "$t" in *"$f"*) tests+=("$t"); break ;; esac; done
 done < <(list_tests | sort)
@@ -130,6 +134,16 @@ if [ "$client" = "kotlin" ]; then
     results="$(grep -E "^[A-Za-z]+InteropTest > .* (PASSED|SKIPPED|FAILED)$" <<<"$out" || true)"
     echo "$results"
     grep -q " PASSED$" <<<"$results" && ! grep -qE " (SKIPPED|FAILED)$" <<<"$results"
+  }
+elif [ "$client" = "rust" ]; then
+  [ -z "$destination" ] || { echo "CIRCLE_INTEROP_DESTINATION is for the Swift client" >&2; exit 1; }
+  rust=(cargo test --locked --manifest-path "$root/rust/Cargo.toml" -p circlepost --test interop)
+  "${rust[@]}" --no-run
+  # --exact with a name that does not exist passes with 0 tests.
+  run_test() {
+    local out
+    out="$("${rust[@]}" -- --ignored --exact "${1#interop/}" 2>&1)" || { echo "$out"; return 1; }
+    grep -E "^test .* ok$" <<<"$out"
   }
 elif [ -n "$destination" ]; then
   [ "$(uname -s)" = "Darwin" ] || { echo "CIRCLE_INTEROP_DESTINATION needs macOS" >&2; exit 1; }
