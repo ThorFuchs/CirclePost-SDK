@@ -30,6 +30,11 @@ jobs:
       - run: cargo build --locked --workspace --manifest-path rust/Cargo.toml
       - name: Rust core against an external SQLite, as on Apple platforms
         run: scripts/system-sqlite-test.sh
+      - name: Keys in the Secret Service (GNOME Keyring)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends gnome-keyring dbus-daemon
+          scripts/system-keys-test.sh
       - name: UniFFI Swift and Kotlin bindings are current
         run: scripts/circlepost-ffi-bindings.sh --check
       # Kotlin SDK (kotlin/): CirclePost client, the circlepost-ffi bindings over JNA
@@ -42,6 +47,18 @@ jobs:
         run: |
           swift --version
           scripts/circlepost-ffi-swift-smoke.sh
+
+  # The Rust SDK on Windows (SDK-D24); macOS is in apple.yml.
+  rust-windows:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo --version
+      - run: cargo test --locked -p circlepost --manifest-path rust/Cargo.toml
+      - name: Keys in the Credential Manager
+        shell: bash
+        run: scripts/system-keys-test.sh
 
   # The Android library (SDK-D22 §3.3): native libraries with the runner's NDK,
   # then its tests on emulators with the oldest supported and a current Android.

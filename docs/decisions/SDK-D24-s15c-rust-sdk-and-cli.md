@@ -1,6 +1,6 @@
 # SDK-D24 — S15c: Rust SDK `circlepost` and `circlepost-cli`
 
-**Status:** PROPOSED. The owner chose S15c as the next work on 2026-12-23; §5 still needs a decision. S15c-1 is implemented along the recommendations of §5 (§6).
+**Status:** PROPOSED. The owner chose S15c as the next work on 2026-12-23; §5 still needs a decision. S15c-1 (§6) and S15c-2 (§7) are implemented along the recommendations of §5.
 **Date:** 2026-12-22
 **Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 to CP-E12. This record changes no wire format.
 **Implements:** [SDK-D16](SDK-D16-rust-sdk-architecture.md) §4 and step S15c of its §10.
@@ -82,3 +82,21 @@ The crate [`rust/circlepost`](../../rust/circlepost/README.md) has the parts of 
 - Client admission (CP-CA-001): passes for `provision` against both servers and for `provision,activation` against CirclePost-Server. The Node server supports tokens on provision only and refuses to start with the second setting.
 
 **Not tested:** macOS and Windows, a server over HTTP/2, a public server with a certificate from the system's roots.
+
+## 7. S15c-2: result
+
+**`SystemKeyStore`** uses `keyring-core` 1.1 with `apple-native-keyring-store` (login keychain), `windows-native-keyring-store` and `zbus-secret-service-keyring-store` 2.0. It is behind the feature `system-keys`, on by default, because a server needs neither it nor the D-Bus client.
+
+- The key is stored as base64url text; KDE Wallet takes no binary data.
+- On Windows the entry is local to the computer. The default of the store crate would let it roam with the profile, but a member exists on one device.
+- Each call opens a new connection to the Secret Service, so a restarted service does no harm.
+- A locked or missing store is an error, never "no key". Both are tested with GNOME Keyring on a private D-Bus (`scripts/system-keys-test.sh`).
+
+**`CircleWatch`** is the pull loop of §3.3. `next` returns an event, an outage (once), its end, or the closed Circle.
+
+- The intervals are 2 s doubling to 60 s, each up to a quarter longer at random. A wake pulls at once, at most once per second, and never before `Retry-After`.
+- A Pull runs as a task of its own, so `next` can stand in a `select!`: dropping it neither loses an event nor repeats a request.
+- An outage is a transport failure, an answer outside the contract (captive portal, proxy), 429, 503 or a wrong device clock. Every other refusal and a blocked Circle go to the application as an error.
+- The engine acknowledges by sequence, and several events can share one. An application takes the fate of its own sends from the outcome of the send or from `intent_state`.
+
+Not tested: KDE Wallet, KeePassXC, the unlock dialogs, a signed macOS application.
