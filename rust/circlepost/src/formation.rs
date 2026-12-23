@@ -69,7 +69,7 @@ impl FormationDeliveryDriver {
     pub async fn run(&self, formation_id: &str) -> Result<FormationDeliveryRun, Error> {
         loop {
             // One request at a time, its answer included; waits are outside.
-            let turn = self.engine.turn(format!("formation/{formation_id}")).await;
+            let turn = self.engine.turn(format!("formation/{formation_id}")).await?;
             let (id, now, held) = (formation_id.to_string(), self.client.clock.now(), turn.clone());
             let step = self
                 .engine

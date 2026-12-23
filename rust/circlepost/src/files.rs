@@ -31,6 +31,11 @@ pub(crate) fn create_private_file(path: &Path) -> io::Result<()> {
     }
 }
 
+/// Opens a file that only serves as a lock, and creates it if it is missing.
+pub(crate) fn open_lock_file(path: &Path) -> io::Result<File> {
+    private(OpenOptions::new().write(true).create(true).truncate(false)).open(path)
+}
+
 /// Replaces `path` as a whole: after a crash it holds the old or the new
 /// content. The new file is on disk before it takes the name.
 pub(crate) fn replace_private_file(path: &Path, content: &[u8]) -> io::Result<()> {

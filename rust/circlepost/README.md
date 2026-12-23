@@ -46,7 +46,7 @@ loop {
 - **`PlainFileKeyStore` does not encrypt.** Each key is a file that only the user can read (mode 0600 on Unix). It is meant for servers and tests; an application on a person's computer uses `SystemKeyStore`. Neither replaces the other by itself: without a system store, `SystemKeyStore::open` fails.
 - **Feature `system-keys`**, on by default, adds `SystemKeyStore` and its dependencies. A server can turn it off.
 - **Dropped futures.** A dropped call stops as after a crash. `resume_pending`, `leave` or `CircleMember::recover` settles what was open.
-- **One command at a time.** Commands on one Circle wait for each other within a process. Do not open one database from two processes.
+- **One command at a time.** Commands on one Circle wait for each other, also between processes that open the same directory with `CircleStorage` (on a local disk).
 - **Transport.** No redirects, retries, cookies or system proxy. The roots are those of the operating system; `HttpTransport::builder()` adds others and sets a proxy. A private CA and the certificates it signs need different names, or Windows refuses them.
 - **`rusqlite` 0.40.** An application that links another `rusqlite` version cannot be built together with this crate (SDK-D23).
 

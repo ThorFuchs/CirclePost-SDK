@@ -5,7 +5,7 @@ mod common;
 
 use circlepost::core::rng::OsRng;
 use circlepost::core::encoding::Id16;
-use circlepost::{CircleId, CirclePostError, CircleSession, Clock, Error, IntentState, LeaveOutcome, MessageId, Phase, PullResult, SendOutcome, SystemClock};
+use circlepost::{CircleId, CirclePostError, CircleSession, CircleStorage, Clock, Error, IntentState, LeaveOutcome, MessageId, Phase, PullResult, SendOutcome, SystemClock};
 use common::*;
 use serde_json::json;
 
@@ -166,4 +166,38 @@ async fn parallel_sends_do_not_disturb_each_other() {
     let mut received = texts(sb).await;
     received.sort();
     assert_eq!(received, (0..10).map(|i| format!("Nachricht {i}")).collect::<Vec<_>>());
+}
+
+/// Two engines on one directory stand for two processes: file locks belong to
+/// the open file.
+#[tokio::test(flavor = "multi_thread")]
+async fn processes_take_turns_on_one_database() {
+    let pair = ActivatedPair::new().await;
+    // The pair's databases are elsewhere; copy A's into a storage directory.
+    let dir = pair.dir.path().join("shared");
+    let first = CircleStorage::open_engine(&dir).await.unwrap();
+    drop(first);
+    let source = pair.dir.path().join("m0.sqlite");
+    let target = dir.join(CircleStorage::DATABASE_NAME);
+    std::fs::remove_file(&target).unwrap();
+    let copy = format!("VACUUM INTO '{}'", target.display());
+    rusqlite::Connection::open(&source).unwrap().execute_batch(&copy).unwrap();
+
+    let [sa, sb] = &pair.sessions[..] else { unreachable!() };
+    let mut sessions = Vec::new();
+    for _ in 0..2 {
+        let engine = CircleStorage::open_engine(&dir).await.unwrap();
+        assert_eq!(engine.formation_ids().await.unwrap(), [pair.members[0].formation_id.clone()]);
+        sessions.push(CircleSession::new(engine, pair.client.clone(), sa.credential().clone(), sa.circle_id()));
+    }
+    let mut sends = tokio::task::JoinSet::new();
+    for i in 0..20 {
+        let session = sessions[i % 2].clone();
+        sends.spawn(async move { session.send(format!("{i}"), None).await });
+    }
+    while let Some(sent) = sends.join_next().await {
+        assert!(matches!(sent.unwrap(), Ok(SendOutcome::Accepted { .. })));
+    }
+    sb.pull().await.unwrap();
+    assert_eq!(texts(sb).await.len(), 20);
 }
