@@ -47,7 +47,7 @@ loop {
 - **Feature `system-keys`**, on by default, adds `SystemKeyStore` and its dependencies. A server can turn it off.
 - **Dropped futures.** A dropped call stops as after a crash. `resume_pending`, `leave` or `CircleMember::recover` settles what was open.
 - **One command at a time.** Commands on one Circle wait for each other within a process. Do not open one database from two processes.
-- **Transport.** No redirects, retries, cookies or system proxy. The roots are those of the operating system; `HttpTransport::builder()` adds others and sets a proxy.
+- **Transport.** No redirects, retries, cookies or system proxy. The roots are those of the operating system; `HttpTransport::builder()` adds others and sets a proxy. A private CA and the certificates it signs need different names, or Windows refuses them.
 - **`rusqlite` 0.40.** An application that links another `rusqlite` version cannot be built together with this crate (SDK-D23).
 
 ## Tests

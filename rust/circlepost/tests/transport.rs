@@ -303,16 +303,32 @@ async fn targets_that_cannot_be_sent_exactly_are_refused() {
 /// only for the names it certified.
 #[tokio::test]
 async fn a_private_ca_must_be_added() {
-    use rcgen::{BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair};
+    use rcgen::{BasicConstraints, CertificateParams, DnType, ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair, KeyUsagePurpose};
+    use std::time::SystemTime;
     use tokio_rustls::rustls::pki_types::PrivateKeyDer;
     use tokio_rustls::rustls::{crypto::aws_lc_rs, ServerConfig};
 
+    // Names, purposes and lifetimes as in real certificates: Windows takes a
+    // certificate for self-signed if its issuer has the same name, and Apple
+    // limits purpose and lifetime.
+    let params = |name: &str, hosts: Vec<String>| {
+        let mut params = CertificateParams::new(hosts).unwrap();
+        params.distinguished_name.push(DnType::CommonName, name);
+        params.not_before = (SystemTime::now() - Duration::from_secs(86_400)).into();
+        params.not_after = (SystemTime::now() + Duration::from_secs(90 * 86_400)).into();
+        params
+    };
     let ca_key = KeyPair::generate().unwrap();
-    let mut ca = CertificateParams::new(Vec::new()).unwrap();
+    let mut ca = params("CirclePost test CA", Vec::new());
     ca.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+    ca.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
     let root = ca.self_signed(&ca_key).unwrap().pem();
     let key = KeyPair::generate().unwrap();
-    let certificate = CertificateParams::new(vec!["localhost".to_string()]).unwrap().signed_by(&key, &Issuer::new(ca, ca_key)).unwrap();
+    let mut leaf = params("CirclePost test server", vec!["localhost".to_string()]);
+    leaf.key_usages = vec![KeyUsagePurpose::DigitalSignature];
+    leaf.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
+    leaf.use_authority_key_identifier_extension = true;
+    let certificate = leaf.signed_by(&key, &Issuer::new(ca, ca_key)).unwrap();
     let config = ServerConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
         .with_safe_default_protocol_versions()
         .unwrap()
