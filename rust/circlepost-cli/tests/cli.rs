@@ -174,6 +174,11 @@ impl World {
     fn circle(&self, profile: &str, command: &str, more: &[&str]) -> Terminal {
         self.run(profile, &[&["circle", command, "--via", &self.via()], more].concat())
     }
+
+    /// Over the real network of this computer.
+    fn lan(&self, profile: &str, command: &str, more: &[&str]) -> Terminal {
+        self.run(profile, &[&["circle", command, "--lan"], more].concat())
+    }
 }
 
 /// Whom the creator's terminal shows a code or an invitation, and that text.
@@ -345,16 +350,115 @@ fn a_circle_for_another_server_is_refused() {
     assert!(eva.fails().contains("this Circle is for the server https://delivery.example:8443"));
 }
 
+// MARK: In the local network
+
+#[test]
+fn a_formation_over_the_network_survives_closed_terminals() {
+    let w = World::offline();
+    w.profiles(&[("anna", "Anna"), ("eva", "Eva")]);
+    let mut anna = w.lan("anna", "new", &["Eva"]);
+    let first = anna.out.after("Code for Eva: ");
+    anna.err.after("types it after 'circle join --lan'");
+    let mut eva = w.lan("eva", "join", &[]);
+    eva.type_line(&wrong(&first));
+    eva.err.after("The code was wrong");
+    drop(anna);
+
+    // A code typed before anybody offers it: the terminals find each other later.
+    let mut anna = w.lan("anna", "resume", &[]);
+    anna.err.after("[y/n]");
+    anna.type_line("y");
+    eva.type_line(&anna.out.after("Code for Eva: "));
+    compare_digits(&mut anna, &mut eva);
+    for terminal in [&mut anna, &mut eva] {
+        terminal.err.after("Registering the Circle with the server");
+    }
+    drop((anna, eva));
+    for profile in ["anna", "eva"] {
+        w.lan(profile, "resume", &[]).err.after("Registering the Circle with the server");
+    }
+}
+
+/// Eva joins while Anna's terminal is closed, so her consent reaches Anna
+/// only after both have found each other again.
+#[test]
+fn what_was_missed_is_sent_again() {
+    let w = World::offline();
+    w.profiles(&[("anna", "Anna"), ("eva", "Eva")]);
+    let mut anna = w.lan("anna", "new", &["Eva"]);
+    let mut eva = w.lan("eva", "join", &[]);
+    eva.type_line(&anna.out.after("Code for Eva: "));
+    anna.err.after("Does the other terminal show the digits ");
+    anna.type_line("y");
+    eva.err.after("Do both terminals show the same digits");
+    drop(anna);
+    eva.type_line("y");
+    // No new code: the resumed terminal waits for Eva's answer first.
+    let mut anna = w.lan("anna", "resume", &[]);
+    for terminal in [&mut anna, &mut eva] {
+        terminal.err.after("Registering the Circle with the server");
+    }
+    assert!(!anna.err.all().contains("Start it again"), "{}", anna.err.all());
+}
+
+#[test]
+fn three_people_pair_over_the_network() {
+    let w = World::offline();
+    w.profiles(&[("anna", "Anna"), ("eva", "Eva"), ("tom", "Tom")]);
+    let mut anna = w.lan("anna", "new", &["Eva", "Tom"]);
+    let mut others = Vec::new();
+    for _ in 0..2 {
+        let (name, code) = offer(&mut anna, "Code");
+        let mut other = w.lan(&name.to_lowercase(), "join", &[]);
+        other.type_line(&code);
+        compare_digits(&mut anna, &mut other);
+        others.push(other);
+    }
+    for terminal in others.iter_mut().chain([&mut anna]) {
+        terminal.err.after("Registering the Circle with the server");
+    }
+}
+
+#[test]
+fn a_stop_reaches_the_others_over_the_network() {
+    let w = World::offline();
+    w.profiles(&[("anna", "Anna"), ("eva", "Eva"), ("tom", "Tom")]);
+    let mut anna = w.lan("anna", "new", &["Eva", "Tom"]);
+    let (name, code) = offer(&mut anna, "Code");
+    let mut other = w.lan(&name.to_lowercase(), "join", &[]);
+    other.type_line(&code);
+    compare_digits(&mut anna, &mut other);
+    // The next code: the first person is bound.
+    offer(&mut anna, "Code");
+    drop(anna);
+    let stopped = w.lan("anna", "stop", &[]);
+    assert!(other.fails().contains("the formation has ended"));
+    let (ok, _, err) = stopped.end();
+    assert!(ok && !err.contains("Not everybody was found"), "{err}");
+}
+
+#[test]
+fn one_way_to_the_others_is_needed() {
+    let w = World::offline();
+    w.profiles(&[("anna", "Anna")]);
+    w.run("anna", &["circle", "join"]).fails();
+    w.circle("anna", "join", &["--lan"]).fails();
+}
+
 // MARK: Against a provider
+
+fn form(w: &World, creator: &str, names: &[&str]) {
+    form_over(World::circle, w, creator, names);
+}
 
 /// Forms a Circle by code. A profile is named like its person, in small
 /// letters.
-fn form(w: &World, creator: &str, names: &[&str]) {
-    let mut creator = w.circle(creator, "new", names);
+fn form_over(way: impl Fn(&World, &str, &str, &[&str]) -> Terminal, w: &World, creator: &str, names: &[&str]) {
+    let mut creator = way(w, creator, "new", names);
     let mut others = Vec::new();
     for _ in names {
         let (name, code) = offer(&mut creator, "Code");
-        let mut other = w.circle(&name.to_lowercase(), "join", &[]);
+        let mut other = way(w, &name.to_lowercase(), "join", &[]);
         other.type_line(&code);
         compare_digits(&mut creator, &mut other);
         others.push(other);
@@ -424,6 +528,17 @@ fn three_profiles_and_two_circles() {
     assert_eq!(pull(&w, "tom"), "Anna: to all\n");
     assert_eq!(w.run("eva", &["pull", "--circle", &first]).succeeds(), "Anna: to all\n");
     assert_eq!(w.run("eva", &["pull", "--circle", &second]).succeeds(), "Anna: to Eva\n");
+}
+
+#[test]
+#[ignore = "needs a provider"]
+fn a_circle_formed_over_the_network() {
+    let w = World::provider();
+    w.profiles(&[("anna", "Anna"), ("eva", "Eva"), ("tom", "Tom")]);
+    form_over(World::lan, &w, "anna", &["Eva", "Tom"]);
+    w.run("tom", &["send", "hello"]).succeeds();
+    assert_eq!(pull(&w, "anna"), "Tom: hello\n");
+    assert_eq!(pull(&w, "eva"), "Tom: hello\n");
 }
 
 #[test]

@@ -1,6 +1,6 @@
 # SDK-D25 — S19: local network carrier for computers
 
-**Status:** ACCEPTED. The owner accepted every recommendation of §5 on 2026-12-23. S19-1 is implemented (§6).
+**Status:** ACCEPTED. The owner accepted every recommendation of §5 on 2026-12-23. S19-1 (§6) and S19-2 (§7) are implemented.
 **Date:** 2026-12-23
 **Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 to CP-E12. This record changes no wire format.
 **Implements:** step S19 of [SDK-D16](SDK-D16-rust-sdk-architecture.md) §10 for macOS, Windows and Linux. Android and iOS have their side since S17 ([SDK-D22](SDK-D22-s17-kotlin-on-the-core.md) §3.8).
@@ -89,3 +89,20 @@ The crate [`rust/circlepost-lan`](../../rust/circlepost-lan/README.md) has the i
 - By hand: a service announced by Avahi is found and connected.
 
 Not tested: a phone or the Kotlin and Swift carriers on the other side, two computers.
+
+## 7. S19-2: result
+
+`circle new`, `join`, `resume` and `stop` take `--lan` or `--via DIR`; one of them is required. Details that §3.3 leaves open:
+
+- Before a code run the program looks for devices with the code's nameplate, afterwards for those of the formation.
+- The invitee's last message of a code run is sent again after a lost connection too. The apps do not do that. No test covers it.
+- `resume` looks for the others for 10 seconds before it asks whether to start a pairing again: their answer may still be on its way.
+- `stop` waits up to 10 seconds to tell everybody who has joined, and says when somebody was not found.
+- `LanCarrier::close` now sends what is still queued.
+
+**Checks on Linux (2026-12-23)**
+
+- Terminals over real multicast DNS on one computer: two and three people, closed terminals, a missed answer, a stop. With a local server also a chat of three.
+- The command line with the Kotlin carrier and the logic of the Android app (JVM), once as creator and once as invitee, up to the registration with the server.
+
+Not tested: a phone, the Swift carrier, two computers.

@@ -17,6 +17,7 @@ use circlepost::mls::{FormationStage, FormationStatus};
 use circlepost::Phase;
 use clap::{Args, Parser, Subcommand};
 
+use carrier::Way;
 use console::{print, visible, Console};
 use forming::Forming;
 use profile::{Keys, Profile, Settings};
@@ -113,11 +114,22 @@ struct Which {
     circle: Option<String>,
 }
 
+/// How the messages of the formation reach the others.
 #[derive(Args)]
+#[group(required = true, multiple = false)]
 struct Via {
-    /// Directory that all members can reach, for the messages of the formation
+    /// Find the others in the local network, also phones
+    #[arg(long)]
+    lan: bool,
+    /// Use a directory that all members can reach
     #[arg(long, value_name = "DIRECTORY")]
-    via: PathBuf,
+    via: Option<PathBuf>,
+}
+
+impl Via {
+    fn way(&self) -> Way<'_> {
+        self.via.as_deref().map_or(Way::Lan, Way::Directory)
+    }
 }
 
 #[derive(Subcommand)]
@@ -247,15 +259,31 @@ async fn member(
 async fn circle(profile: &Profile, command: CircleCommand) -> Result<(), Failure> {
     let mut console = Console::new();
     let status = match command {
-        CircleCommand::New { via, text, others } => Forming::new(profile, &mut console, &via.via, text)?.create(others).await?,
-        CircleCommand::Join(via) => Forming::new(profile, &mut console, &via.via, false)?.join().await?,
+        CircleCommand::New { via, text, others } => {
+            let mut forming = Forming::new(profile, &mut console, via.way(), text)?;
+            let result = forming.create(others).await;
+            forming.close().await;
+            result?
+        }
+        CircleCommand::Join(via) => {
+            let mut forming = Forming::new(profile, &mut console, via.way(), false)?;
+            let result = forming.join().await;
+            forming.close().await;
+            result?
+        }
         CircleCommand::Resume { via, circle } => {
             let status = profile.select(circle.circle.as_deref(), "interrupted formation", unfinished).await?;
-            Forming::new(profile, &mut console, &via.via, false)?.resume(status).await?
+            let mut forming = Forming::new(profile, &mut console, via.way(), false)?;
+            let result = forming.resume(status).await;
+            forming.close().await;
+            result?
         }
         CircleCommand::Stop { via, circle } => {
             let status = profile.select(circle.circle.as_deref(), "unfinished formation", unfinished).await?;
-            Forming::new(profile, &mut console, &via.via, false)?.stop(status).await?;
+            let mut forming = Forming::new(profile, &mut console, via.way(), false)?;
+            let result = forming.stop(status).await;
+            forming.close().await;
+            result?;
             eprintln!("The formation has ended.");
             return Ok(());
         }

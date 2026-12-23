@@ -3,7 +3,7 @@
 
 use std::time::Instant;
 
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::AsyncReadExt;
 
 use super::*;
 
@@ -345,6 +345,28 @@ async fn an_envelope_nobody_would_take_is_refused() {
 }
 
 /// Nothing stays behind that could announce or accept.
+#[tokio::test]
+async fn a_closed_carrier_sends_what_is_queued() {
+    let network = Network::default();
+    let (a, mut b) = (Node::new(&network, A), Node::new(&network, B));
+    a.tags(&["t"]);
+    b.tags(&["t"]);
+    assert_eq!(b.next().await, connected(A));
+    a.peers(&[B]).await;
+    // More than the buffers of a connection hold, and something on its way back.
+    let large = vec![7; frame::MAX_ENVELOPE];
+    for _ in 0..40 {
+        a.carrier.send(&large).unwrap();
+    }
+    b.carrier.send(b"back").unwrap();
+    let closed = tokio::spawn(a.carrier.close());
+    for _ in 0..40 {
+        assert_eq!(b.next().await, LanEvent::Envelope { envelope: large.clone(), peer: A.into() });
+    }
+    assert_eq!(b.next().await, disconnected(A));
+    closed.await.unwrap();
+}
+
 #[tokio::test]
 async fn a_dropped_carrier_ends_everything() {
     let network = Network::default();

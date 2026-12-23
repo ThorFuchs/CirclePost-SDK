@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 use socket2::{Domain, SockRef, Socket, TcpKeepalive, Type};
+use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot, watch, Notify, Semaphore};
@@ -86,7 +87,8 @@ struct Session {
 
 struct Peer {
     id: u64,
-    queue: mpsc::Sender<Arc<[u8]>>,
+    /// None once this device says goodbye: what is queued still goes out.
+    queue: Option<mpsc::Sender<Arc<[u8]>>>,
     /// Dropped or taken, it closes the connection.
     open: Option<oneshot::Sender<()>>,
 }
@@ -95,7 +97,7 @@ impl Peer {
     /// A peer that stopped reading is disconnected; it gets everything again
     /// after it reconnects.
     fn offer(&mut self, envelope: &Arc<[u8]>) {
-        if self.queue.try_send(envelope.clone()).is_err() {
+        if self.queue.as_ref().is_some_and(|q| q.try_send(envelope.clone()).is_err()) {
             self.open = None;
         }
     }
@@ -233,9 +235,16 @@ impl LanCarrier {
         Ok(())
     }
 
-    /// Ends everything and waits until the others have been told, which a
-    /// program should do before it exits. Envelopes still queued are lost.
+    /// Ends everything, which a program should do before it exits: sends what
+    /// is still queued and tells the others. Waits 2 seconds at most for each.
     pub async fn close(self) {
+        self.shared.state().peers.values_mut().for_each(|peer| peer.queue = None);
+        let _ = timeout(Duration::from_secs(2), async {
+            while self.shared.state().peers.values().any(|peer| peer.queue.is_none()) {
+                sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
         drop(self.shared.state().session.take());
         let told = self.discovery.lock().unwrap().stop();
         let _ = timeout(Duration::from_secs(2), told).await;
@@ -421,7 +430,7 @@ impl Shared {
             let id = state.next_id();
             // A peer connects again only after it lost its connection, which
             // this side may not have noticed: the newer one counts.
-            state.peers.insert(peer.clone(), Peer { id, queue, open: Some(open) });
+            state.peers.insert(peer.clone(), Peer { id, queue: Some(queue), open: Some(open) });
             id
         };
         // Also when the session ends and drops this future.
@@ -443,6 +452,11 @@ impl Shared {
                 if frame::write_envelope(&mut output, &envelope).await.is_err() {
                     return;
                 }
+            }
+            // Goodbye. The peer reads to the end and closes, which ends
+            // `receive`; closing first could destroy what is on its way.
+            if output.shutdown().await.is_ok() {
+                std::future::pending::<()>().await;
             }
         };
         tokio::select! {

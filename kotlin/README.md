@@ -19,6 +19,7 @@ Toolchain: Gradle 9.9.4 (pinned wrapper with checksum), Kotlin 2.5.0, bytecode f
 
 ```bash
 cargo build --lib --manifest-path rust/Cargo.toml -p circlepost-ffi
+cargo build --bins --examples --manifest-path rust/Cargo.toml -p circlepost-cli -p circlepost-lan  # for circlepost-chat
 ```
 
 ```bash

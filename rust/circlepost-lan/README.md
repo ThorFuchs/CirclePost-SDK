@@ -16,7 +16,7 @@ while let Some(event) = events.recv().await {
 }
 ```
 
-`set_tags` with an empty set ends the announcement and every connection. Call `close` before the program exits, so that the others notice at once.
+`set_tags` with an empty set ends the announcement and every connection. Call `close` before the program exits: it sends what is still queued, and the others notice at once.
 
 ## Good to know
 
@@ -26,4 +26,4 @@ while let Some(event) = events.recv().await {
 
 ## Tests
 
-`cargo test -p circlepost-lan`. `tests/network.rs` uses the real network interfaces of the computer; the other tests simulate the discovery and connect over loopback.
+`cargo test -p circlepost-lan`. `tests/network.rs` uses the real network interfaces of the computer; the other tests simulate the discovery and connect over loopback. `examples/dns-sd.rs` lends the discovery to tests of the Kotlin carrier.

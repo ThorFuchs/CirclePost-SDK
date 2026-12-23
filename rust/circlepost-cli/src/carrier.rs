@@ -1,43 +1,180 @@
-//! A shared directory that carries the messages of a formation.
+//! What carries the messages of a formation: a shared directory or the local
+//! network.
 //!
-//! Every message is a file named after its SHA-256. A message that is sent
+//! In the directory every message is a file named after its SHA-256. A message that is sent
 //! again is the same file, and a terminal that starts later still finds it.
 //! The messages are encrypted or public; the directory needs no protection
 //! beyond that nobody may delete from it.
+//!
+//! In the network nothing is kept: whoever connects gets the current messages
+//! again, and a message for somebody else is passed on.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Duration, Instant, SystemTime};
 
 use circlepost::core::encoding::base64url;
 use circlepost::core::formation::envelope::MAX_ENVELOPE_BYTES;
+use circlepost_lan::{LanCarrier, LanEvent};
 use sha2::{Digest, Sha256};
+use tokio::sync::mpsc;
 
 const SUFFIX: &str = "oob";
 
-pub struct Carrier {
+/// Without a peer for this long, the person is told what may be wrong.
+const LONELY: Duration = Duration::from_secs(20);
+/// Most events taken from the network at a time.
+const BATCH: usize = 64;
+
+/// Whether to use the local network, or else this directory.
+pub enum Way<'a> {
+    Directory(&'a Path),
+    Lan,
+}
+
+pub enum Carrier {
+    Directory(Directory),
+    Lan(Lan),
+}
+
+/// A message, and in the network the peer it came from.
+pub struct Received {
+    pub message: Vec<u8>,
+    pub from: Option<String>,
+}
+
+impl Carrier {
+    pub fn open(way: Way<'_>) -> io::Result<Self> {
+        match way {
+            Way::Directory(path) => Directory::open(path).map(Carrier::Directory),
+            Way::Lan => Lan::open().map(Carrier::Lan),
+        }
+    }
+
+    pub fn send(&mut self, message: &[u8]) -> io::Result<()> {
+        match self {
+            Carrier::Directory(directory) => directory.send(message),
+            Carrier::Lan(lan) => lan.carrier.send(message),
+        }
+    }
+
+    /// Takes back a message that has become useless.
+    pub fn withdraw(&mut self, message: &[u8]) {
+        if let Carrier::Directory(directory) = self {
+            directory.withdraw(message);
+        }
+    }
+
+    /// Passes on a message for somebody else. A directory shows it to all.
+    pub fn forward(&mut self, received: &Received) -> io::Result<()> {
+        match (self, &received.from) {
+            (Carrier::Lan(lan), Some(from)) => lan.carrier.forward(&received.message, from),
+            _ => Ok(()),
+        }
+    }
+
+    /// The messages that are new for this process, and who has connected and
+    /// may have missed what was sent before.
+    pub fn receive(&mut self) -> io::Result<(Vec<Received>, Vec<String>)> {
+        match self {
+            Carrier::Directory(directory) => {
+                Ok((directory.receive()?.into_iter().map(|message| Received { message, from: None }).collect(), Vec::new()))
+            }
+            Carrier::Lan(lan) => Ok(lan.receive()),
+        }
+    }
+
+    /// Looks for the devices of these attempts, by their rendezvous tags.
+    pub fn look_for(&mut self, tags: BTreeSet<String>) -> io::Result<()> {
+        match self {
+            Carrier::Directory(_) => Ok(()),
+            Carrier::Lan(lan) => lan.look_for(tags),
+        }
+    }
+
+    /// Whether it reaches only those who are there now.
+    pub fn is_live(&self) -> bool {
+        matches!(self, Carrier::Lan(_))
+    }
+
+    /// Whether nobody has been found for a while. True once.
+    pub fn is_lonely(&mut self) -> bool {
+        match self {
+            Carrier::Lan(lan) if lan.alone_since.is_some_and(|since| since.elapsed() >= LONELY) => {
+                lan.alone_since = None;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Before the program ends: sends what is still queued.
+    pub async fn close(self) {
+        if let Carrier::Lan(lan) = self {
+            lan.carrier.close().await;
+        }
+    }
+}
+
+pub struct Lan {
+    carrier: LanCarrier,
+    events: mpsc::Receiver<LanEvent>,
+    /// While it looks for others; None once somebody was there.
+    alone_since: Option<Instant>,
+    looking: bool,
+}
+
+impl Lan {
+    fn open() -> io::Result<Self> {
+        let (carrier, events) = LanCarrier::new()?;
+        Ok(Lan { carrier, events, alone_since: None, looking: false })
+    }
+
+    fn look_for(&mut self, tags: BTreeSet<String>) -> io::Result<()> {
+        let looking = !tags.is_empty();
+        if looking != self.looking {
+            self.alone_since = looking.then(Instant::now);
+            self.looking = looking;
+        }
+        self.carrier.set_tags(tags)
+    }
+
+    fn receive(&mut self) -> (Vec<Received>, Vec<String>) {
+        let (mut messages, mut connected) = (Vec::new(), Vec::new());
+        for _ in 0..BATCH {
+            match self.events.try_recv() {
+                Ok(LanEvent::Connected { peer }) => {
+                    connected.push(peer);
+                    self.alone_since = None;
+                }
+                Ok(LanEvent::Envelope { envelope, peer }) => messages.push(Received { message: envelope, from: Some(peer) }),
+                Ok(LanEvent::Disconnected { .. }) => {}
+                Err(_) => break,
+            }
+        }
+        (messages, connected)
+    }
+}
+
+pub struct Directory {
     directory: PathBuf,
     /// Files that this process wrote or handed out.
     seen: HashSet<PathBuf>,
 }
 
-impl Carrier {
-    pub fn open(directory: &Path) -> io::Result<Self> {
+impl Directory {
+    fn open(directory: &Path) -> io::Result<Self> {
         fs::create_dir_all(directory)?;
-        Ok(Carrier { directory: directory.to_path_buf(), seen: HashSet::new() })
-    }
-
-    pub fn directory(&self) -> &Path {
-        &self.directory
+        Ok(Directory { directory: directory.to_path_buf(), seen: HashSet::new() })
     }
 
     fn path(&self, message: &[u8]) -> PathBuf {
         self.directory.join(format!("{}.{SUFFIX}", base64url::encode(&Sha256::digest(message))))
     }
 
-    pub fn send(&mut self, message: &[u8]) -> io::Result<()> {
+    fn send(&mut self, message: &[u8]) -> io::Result<()> {
         let path = self.path(message);
         if !path.exists() {
             // Readers skip the temporary name, so they never see half a file.
@@ -49,13 +186,12 @@ impl Carrier {
         Ok(())
     }
 
-    /// Takes back a message that has become useless.
-    pub fn withdraw(&mut self, message: &[u8]) {
+    fn withdraw(&mut self, message: &[u8]) {
         let _ = fs::remove_file(self.path(message));
     }
 
     /// The messages that are new for this process, the oldest first.
-    pub fn receive(&mut self) -> io::Result<Vec<Vec<u8>>> {
+    fn receive(&mut self) -> io::Result<Vec<Vec<u8>>> {
         let mut found: Vec<(SystemTime, PathBuf)> = Vec::new();
         for entry in fs::read_dir(&self.directory)? {
             let path = entry?.path();
@@ -90,7 +226,7 @@ mod tests {
     #[test]
     fn a_message_arrives_once_and_not_at_its_sender() {
         let dir = tempfile::tempdir().unwrap();
-        let (mut a, mut b) = (Carrier::open(dir.path()).unwrap(), Carrier::open(dir.path()).unwrap());
+        let (mut a, mut b) = (Directory::open(dir.path()).unwrap(), Directory::open(dir.path()).unwrap());
         a.send(b"one").unwrap();
         a.send(b"one").unwrap();
         fs::write(dir.path().join("notes.txt"), "no message").unwrap();
@@ -99,8 +235,8 @@ mod tests {
         assert!(b.receive().unwrap().is_empty());
         assert!(a.receive().unwrap().is_empty());
         // A terminal that starts later still gets it, until it is withdrawn.
-        assert_eq!(Carrier::open(dir.path()).unwrap().receive().unwrap(), [b"one"]);
+        assert_eq!(Directory::open(dir.path()).unwrap().receive().unwrap(), [b"one"]);
         a.withdraw(b"one");
-        assert!(Carrier::open(dir.path()).unwrap().receive().unwrap().is_empty());
+        assert!(Directory::open(dir.path()).unwrap().receive().unwrap().is_empty());
     }
 }

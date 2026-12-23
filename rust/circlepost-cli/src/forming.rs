@@ -1,14 +1,14 @@
-//! Forms a Circle over a shared directory: pairing by code or by invitation
-//! text, consent, finalization and activation.
+//! Forms a Circle over a [`Carrier`]: pairing by code or by invitation text,
+//! consent, finalization and activation.
 //!
 //! The engine decides every step and keeps it durably; this module shows the
 //! questions, moves the messages and asks the engine again. So `circle
 //! resume` can go on after an interruption. Only a code run lives in memory:
 //! an interrupted one uses up its code (CP-PC-001).
 
-use std::path::Path;
+use std::collections::BTreeSet;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use circlepost::core::formation::code::{Code, Message};
 use circlepost::core::formation::records::PAIR_WINDOW;
@@ -18,15 +18,21 @@ use circlepost::mls::{
 };
 use circlepost::{AuthorizationKey, AuthorizationKeySlot, Clock, FormationDeliveryDriver, FormationDeliveryRun, SystemClock};
 
-use crate::carrier::Carrier;
+use circlepost_lan::rendezvous::{tag_of_formation, tag_of_nameplate};
+
+use crate::carrier::{Carrier, Received, Way};
 use crate::console::{print, visible, Console};
 use crate::profile::{formation_id, Profile};
 use crate::Failure;
 
-/// Time between two looks into the directory.
+/// Time between two looks for messages.
 const TICK: Duration = Duration::from_millis(200);
 /// Most messages held because they came before their turn.
 const MAX_DEFERRED: usize = 64;
+/// Most announcements remembered for a code that is not typed yet.
+const MAX_ANNOUNCED: usize = 16;
+/// Longest time to look for the others when a formation goes on or ends.
+const LOOK: Duration = Duration::from_secs(10);
 /// How texts for pairing by hand begin.
 const INVITATION: &str = "CP1:";
 
@@ -50,13 +56,19 @@ pub struct Forming<'a> {
     profile: &'a Profile,
     console: &'a mut Console,
     carrier: Carrier,
-    deferred: Vec<Vec<u8>>,
+    /// The formation, once there is one.
+    id: Option<String>,
+    deferred: Vec<Received>,
     /// Creator: show an invitation text instead of a code.
     by_text: bool,
     pairing: Option<Pairing>,
     /// Invitee: the code that was typed, until its announcement is there.
     typed: Option<Code>,
+    /// Invitee: the nameplate of the last code that was typed.
+    nameplate: Option<String>,
     entry: Option<(Arc<FormationCodeEntry>, AuthorizationKey)>,
+    /// Invitee: the last message of the code run, which the engine does not keep.
+    proof: Option<Vec<u8>>,
     /// Invitee: the four digits to compare before consent.
     digits: Option<String>,
     /// Announcements of codes, the latest last.
@@ -68,22 +80,33 @@ fn now() -> u64 {
     SystemClock.now()
 }
 
+fn nameplate(code: &str) -> Result<String, Failure> {
+    Ok(Code::parse(code).map_err(|e| Failure::new(e.to_string()))?.nameplate_text())
+}
+
 fn names<'s>(slots: impl Iterator<Item = &'s FormationSlot>) -> String {
     slots.map(|s| visible(&s.display_label)).collect::<Vec<_>>().join(", ")
 }
 
 impl<'a> Forming<'a> {
-    pub fn new(profile: &'a Profile, console: &'a mut Console, directory: &Path, by_text: bool) -> Result<Self, Failure> {
-        let carrier = Carrier::open(directory).map_err(|e| Failure::new(format!("{}: {e}", directory.display())))?;
+    pub fn new(profile: &'a Profile, console: &'a mut Console, way: Way<'_>, by_text: bool) -> Result<Self, Failure> {
+        let place = match &way {
+            Way::Directory(path) => path.display().to_string(),
+            Way::Lan => "the local network".into(),
+        };
+        let carrier = Carrier::open(way).map_err(|e| Failure::new(format!("{place}: {e}")))?;
         Ok(Forming {
             profile,
             console,
             carrier,
+            id: None,
             deferred: Vec::new(),
             by_text,
             pairing: None,
             typed: None,
+            nameplate: None,
             entry: None,
+            proof: None,
             digits: None,
             announced: Vec::new(),
             said: String::new(),
@@ -91,7 +114,7 @@ impl<'a> Forming<'a> {
     }
 
     /// Creates a formation with these people and runs it to its end.
-    pub async fn create(mut self, others: Vec<String>) -> Result<FormationStatus, Failure> {
+    pub async fn create(&mut self, others: Vec<String>) -> Result<FormationStatus, Failure> {
         let key = AuthorizationKey::generate();
         let (server, label, public) = (self.profile.settings.server.clone(), self.profile.settings.label.clone(), key.formation_key());
         let status = self.profile.engine.call(move |mls| mls.formation_create(server, label, others, public, now())).await?;
@@ -100,7 +123,7 @@ impl<'a> Forming<'a> {
     }
 
     /// Joins with a code or an invitation text that the person types.
-    pub async fn join(mut self) -> Result<FormationStatus, Failure> {
+    pub async fn join(&mut self) -> Result<FormationStatus, Failure> {
         let status = loop {
             let text = self.console.ask("Code or invitation text from the other terminal:").await?;
             if text.starts_with(INVITATION) {
@@ -120,7 +143,7 @@ impl<'a> Forming<'a> {
     }
 
     /// Goes on with an interrupted formation.
-    pub async fn resume(mut self, status: FormationStatus) -> Result<FormationStatus, Failure> {
+    pub async fn resume(&mut self, status: FormationStatus) -> Result<FormationStatus, Failure> {
         let id = status.formation_id.clone();
         if status.stage == FormationStage::ReadinessComplete {
             // Only a paused delivery needs this; the engine refuses it otherwise.
@@ -133,10 +156,21 @@ impl<'a> Forming<'a> {
                 Err(e) => return Err(e.into()),
             }
         }
-        self.send_again(&id).await?;
-        self.read_directory().await?;
+        self.id = Some(id.clone());
+        self.send_again().await?;
+        self.read_messages().await?;
         // The person of a slot may have proved the code before the interruption.
-        let status = self.profile.engine.formation_status(&id).await?;
+        let mut status = self.profile.engine.formation_status(&id).await?;
+        let pairing = |s: &FormationStatus| s.role == FormationRole::Creator && s.slots.iter().any(|s| s.state == SlotState::Pairing);
+        if self.carrier.is_live() && pairing(&status) {
+            self.say("Looking for the others in the local network …");
+            let end = Instant::now() + LOOK;
+            while pairing(&status) && Instant::now() < end {
+                tokio::time::sleep(TICK).await;
+                self.read_messages().await?;
+                status = self.profile.engine.formation_status(&id).await?;
+            }
+        }
         if status.role == FormationRole::Creator {
             if let Some(slot) = status.slots.iter().find(|s| s.state == SlotState::Pairing) {
                 let question = format!("The pairing with {} was interrupted. Start it again with a new code?", visible(&slot.display_label));
@@ -148,8 +182,14 @@ impl<'a> Forming<'a> {
         self.run(&id).await
     }
 
+    /// Before the program ends, also after a failure: the others may still
+    /// need what was sent last.
+    pub async fn close(self) {
+        self.carrier.close().await;
+    }
+
     /// Ends a formation that is not active yet and tells the others.
-    pub async fn stop(mut self, status: FormationStatus) -> Result<(), Failure> {
+    pub async fn stop(&mut self, status: FormationStatus) -> Result<(), Failure> {
         let id = status.formation_id.clone();
         let outbound = self
             .profile
@@ -164,17 +204,44 @@ impl<'a> Forming<'a> {
                 }
             })
             .await?;
-        self.send(outbound)?;
+        self.send(outbound.clone())?;
         let id = status.formation_id.clone();
         self.profile.engine.call(move |mls| mls.formation_discard(id)).await?;
         let id = formation_id(&status)?;
-        self.profile.with_keys(move |keys| keys.delete(id, AuthorizationKeySlot::Active)).await
+        self.profile.with_keys(move |keys| keys.delete(id, AuthorizationKeySlot::Active)).await?;
+        self.tell(&status.formation_id, outbound).await
+    }
+
+    /// In the network: waits for the others to give them the last messages,
+    /// one for each of them. The engine does not keep these any more.
+    async fn tell(&mut self, id: &str, messages: Vec<Vec<u8>>) -> Result<(), Failure> {
+        if !self.carrier.is_live() || messages.is_empty() {
+            return Ok(());
+        }
+        self.say("Telling the others in the local network …");
+        self.carrier.look_for([tag_of_formation(id)].into())?;
+        let end = Instant::now() + LOOK;
+        // Whoever has read it ends and is not connected any more.
+        let mut told = BTreeSet::new();
+        while told.len() < messages.len() && Instant::now() < end {
+            let connected = self.carrier.receive()?.1;
+            if !connected.is_empty() {
+                self.send(messages.clone())?;
+                told.extend(connected);
+            }
+            tokio::time::sleep(TICK).await;
+        }
+        if told.len() < messages.len() {
+            eprintln!("Not everybody was found. Whoever does not know yet waits until the formation expires.");
+        }
+        Ok(())
     }
 
     // MARK: Steps of both sides
 
     /// Goes on until the Circle is active.
     async fn run(&mut self, id: &str) -> Result<FormationStatus, Failure> {
+        self.id = Some(id.to_string());
         loop {
             let status = self.profile.engine.formation_status(id).await?;
             if let Some(reason) = &status.stopped {
@@ -195,7 +262,7 @@ impl<'a> Forming<'a> {
                 FormationStage::AwaitingChallenge | FormationStage::AwaitingConfirm => self.say("Waiting for the other terminal …"),
                 _ => self.say("Waiting for the other members …"),
             }
-            if let Some(step) = self.read_directory().await? {
+            if let Some(step) = self.read_messages().await? {
                 self.creator_step(step).await?;
             }
             tokio::time::sleep(TICK).await;
@@ -222,21 +289,50 @@ impl<'a> Forming<'a> {
         Ok(())
     }
 
-    async fn send_again(&mut self, id: &str) -> Result<(), Failure> {
-        let id = id.to_string();
-        let messages = self.profile.engine.call(move |mls| mls.formation_retransmit(id, now())).await?;
-        self.send(messages)
+    /// Everything that somebody who was not there may need.
+    async fn send_again(&mut self) -> Result<(), Failure> {
+        if let Some(id) = self.id.clone() {
+            let messages = self.profile.engine.call(move |mls| mls.formation_retransmit(id, now())).await?;
+            self.send(messages)?;
+        }
+        let read = |e: CircleMlsError| Failure::from(circlepost::Error::from(e));
+        let offer = self.pairing.as_ref().filter(|p| now() < p.expires_at).and_then(|p| p.offer.as_ref());
+        let announce = offer.map(|o| o.announce()).transpose().map_err(read)?;
+        let answer = self.entry.as_ref().map(|(entry, _)| entry.c1()).transpose().map_err(read)?;
+        self.send(announce.into_iter().chain(answer).chain(self.proof.clone()).collect())
     }
 
-    /// Takes the new messages from the directory. Returns what a code run
+    /// Whom to look for: the devices of the formation, and before a code run
+    /// those that know the code's nameplate.
+    fn tags(&self) -> Result<BTreeSet<String>, Failure> {
+        let mut tags: BTreeSet<_> = self.id.iter().map(|id| tag_of_formation(id)).collect();
+        if let Some(offer) = self.pairing.as_ref().and_then(|p| p.offer.as_ref()) {
+            tags.insert(tag_of_nameplate(&nameplate(&offer.code().map_err(circlepost::Error::from)?)?));
+        }
+        if let (None, Some(nameplate)) = (&self.id, &self.nameplate) {
+            tags.insert(tag_of_nameplate(nameplate));
+        }
+        Ok(tags)
+    }
+
+    /// Takes the new messages from the carrier. Returns what a code run
     /// led to, if anything; the rest of the messages comes later.
-    async fn read_directory(&mut self) -> Result<Option<CodeStep>, Failure> {
+    async fn read_messages(&mut self) -> Result<Option<CodeStep>, Failure> {
+        let tags = self.tags()?;
+        self.carrier.look_for(tags).map_err(|e| Failure::new(format!("the local network cannot be used: {e}")))?;
+        let (messages, connected) = self.carrier.receive()?;
+        if !connected.is_empty() {
+            self.send_again().await?;
+        }
+        if self.carrier.is_lonely() {
+            eprintln!("Nobody found in the local network yet. If the other device is looking too: both must be in the same network, a guest network often separates its devices, and a firewall may block the connection.");
+        }
         let mut result = None;
-        for message in self.carrier.receive()? {
-            let step = match Message::decode(&message) {
-                Ok(code) => self.code_message(code, message).await?,
+        for received in messages {
+            let step = match Message::decode(&received.message) {
+                Ok(code) => self.code_message(code, received).await?,
                 Err(_) => {
-                    self.envelope(message).await?;
+                    self.envelope(received).await?;
                     None
                 }
             };
@@ -246,7 +342,7 @@ impl<'a> Forming<'a> {
         Ok(result)
     }
 
-    async fn envelope(&mut self, message: Vec<u8>) -> Result<(), Failure> {
+    async fn envelope(&mut self, message: Received) -> Result<(), Failure> {
         if self.admit(message).await? {
             // It may be what the held messages were waiting for.
             while !self.deferred.is_empty() {
@@ -263,39 +359,53 @@ impl<'a> Forming<'a> {
     }
 
     /// Hands one envelope to the engine; whether it was new and accepted.
-    async fn admit(&mut self, message: Vec<u8>) -> Result<bool, Failure> {
-        let envelope = message.clone();
+    async fn admit(&mut self, received: Received) -> Result<bool, Failure> {
+        let envelope = received.message.clone();
         match self.profile.engine.call(move |mls| mls.formation_receive(envelope, now())).await {
             Ok(out) => {
                 self.send(out.outbound)?;
                 Ok(out.disposition == TransferDisposition::Accepted)
             }
-            // The directory is shared: most messages are for somebody else.
-            Err(circlepost::Error::Engine(CircleMlsError::InvalidInput(m))) if m.contains("no local formation key") => Ok(false),
-            Err(circlepost::Error::Engine(CircleMlsError::NotPermitted(m))) if m.contains("(deferred)") => {
-                if self.deferred.len() == MAX_DEFERRED {
-                    self.deferred.remove(0);
-                }
-                self.deferred.push(message);
+            // All share the carrier: most messages are for somebody else.
+            Err(circlepost::Error::Engine(CircleMlsError::InvalidInput(m))) if m.contains("no local formation key") => {
+                self.carrier.forward(&received)?;
                 Ok(false)
             }
-            // Whoever can write to the directory can put anything there.
+            Err(circlepost::Error::Engine(CircleMlsError::NotPermitted(m))) if m.contains("(deferred)") => {
+                if self.deferred.iter().all(|held| held.message != received.message) {
+                    if self.deferred.len() == MAX_DEFERRED {
+                        self.deferred.remove(0);
+                    }
+                    self.deferred.push(received);
+                }
+                Ok(false)
+            }
+            // Anybody can write to the directory or connect.
             Err(circlepost::Error::Engine(e @ (CircleMlsError::InvalidInput(_) | CircleMlsError::NotPermitted(_) | CircleMlsError::Formation(_)))) => {
-                eprintln!("Ignored a message in the directory: {}", visible(&e.to_string()));
+                eprintln!("Ignored a message: {}", visible(&e.to_string()));
                 Ok(false)
             }
             Err(e) => Err(e.into()),
         }
     }
 
-    async fn code_message(&mut self, code: Message, message: Vec<u8>) -> Result<Option<CodeStep>, Failure> {
+    async fn code_message(&mut self, code: Message, received: Received) -> Result<Option<CodeStep>, Failure> {
         let ours = |session: &str, own: circlepost::mls::Result<Vec<u8>>| {
             matches!(own.map(|m| Message::decode(&m)), Ok(Ok(
                 Message::Announce { code_session_id, .. } | Message::One { code_session_id, .. })) if code_session_id == session)
         };
         let offer = self.pairing.as_ref().and_then(|p| p.offer.clone());
+        let message = received.message.clone();
         let answer = match code {
             Message::Announce { nameplate, .. } => {
+                if self.typed.as_ref().is_none_or(|code| code.nameplate_text() != nameplate) {
+                    self.carrier.forward(&received)?;
+                }
+                // It comes again with every new connection.
+                self.announced.retain(|(n, _)| *n != nameplate);
+                if self.announced.len() == MAX_ANNOUNCED {
+                    self.announced.remove(0);
+                }
                 self.announced.push((nameplate, message));
                 return Ok(None);
             }
@@ -307,7 +417,10 @@ impl<'a> Forming<'a> {
                     }
                     Err(e) => Err(e.into()),
                 },
-                _ => Ok(None),
+                _ => {
+                    self.carrier.forward(&received)?;
+                    Ok(None)
+                }
             },
             Message::Two { code_session_id, .. } => match self.entry.take() {
                 Some((entry, key)) if ours(&code_session_id, entry.c1()) => {
@@ -317,6 +430,7 @@ impl<'a> Forming<'a> {
                             // The key first: with the answer the others count on it.
                             self.keep_key(&status, key).await?;
                             self.carrier.send(&c3)?;
+                            self.proof = Some(c3);
                             Ok(Some(CodeStep::Joined { status: Box::new(status), digits: sas }))
                         }
                         Ok(CodeJoin::WrongCode) => Ok(Some(CodeStep::WrongOwnCode)),
@@ -325,6 +439,7 @@ impl<'a> Forming<'a> {
                 }
                 other => {
                     self.entry = other;
+                    self.carrier.forward(&received)?;
                     Ok(None)
                 }
             },
@@ -337,13 +452,16 @@ impl<'a> Forming<'a> {
                         })
                     })
                 }
-                _ => Ok(None),
+                _ => {
+                    self.carrier.forward(&received)?;
+                    Ok(None)
+                }
             },
         };
         match answer {
             Ok(step) => Ok(step),
             Err(circlepost::Error::Engine(e @ (CircleMlsError::InvalidInput(_) | CircleMlsError::NotPermitted(_) | CircleMlsError::Formation(_)))) => {
-                eprintln!("Ignored a pairing message in the directory: {}", visible(&e.to_string()));
+                eprintln!("Ignored a pairing message: {}", visible(&e.to_string()));
                 Ok(None)
             }
             Err(e) => Err(e.into()),
@@ -384,7 +502,8 @@ impl<'a> Forming<'a> {
         let read = |e: CircleMlsError| Failure::from(circlepost::Error::from(e));
         self.carrier.send(&offer.announce().map_err(read)?)?;
         print(&format!("Code for {name}: {}", offer.code().map_err(read)?))?;
-        eprintln!("{name} types it after 'circle join --via <this directory>'. It is valid for 30 minutes and for one attempt.");
+        let join = if self.carrier.is_live() { "circle join --lan" } else { "circle join --via <this directory>" };
+        eprintln!("{name} types it after '{join}'. It is valid for 30 minutes and for one attempt.");
         self.pairing = Some(Pairing { slot_id, expires_at: offer.expires_at().map_err(read)?, offer: Some(offer) });
         Ok(())
     }
@@ -452,9 +571,10 @@ impl<'a> Forming<'a> {
 
     /// `None` after a wrong code.
     async fn join_with_code(&mut self, code: Code) -> Result<Option<FormationStatus>, Failure> {
+        self.nameplate = Some(code.nameplate_text());
         self.typed = Some(code);
         loop {
-            let step = self.read_directory().await?;
+            let step = self.read_messages().await?;
             match step {
                 Some(CodeStep::Joined { status, digits }) => {
                     self.digits = Some(digits);
@@ -474,8 +594,7 @@ impl<'a> Forming<'a> {
                     }
                     None => {
                         self.typed = Some(code);
-                        let text = format!("Nobody offers this code in {} yet. Waiting; stop with Ctrl-C to type it again.", self.carrier.directory().display());
-                        self.say(&text);
+                        self.say("Nobody offers this code yet. Waiting; stop with Ctrl-C to type it again.");
                     }
                 }
             } else {
