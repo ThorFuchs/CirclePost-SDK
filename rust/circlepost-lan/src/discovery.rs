@@ -111,42 +111,48 @@ impl Discovery for Mdns {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use tokio::net::{TcpListener, TcpStream};
-    use tokio::time::timeout;
+    use tokio::time::{sleep, timeout};
 
     use super::*;
 
     /// In the real network of this computer: discovery alone, and whether an
-    /// announced address can be reached.
+    /// announced address can be reached. Then the same service with other tags.
     #[tokio::test]
-    async fn a_service_is_found_with_an_address_that_works() {
+    async fn a_service_and_its_change_are_found_with_an_address_that_works() {
         let (mut a, mut b) = (Mdns::default(), Mdns::default());
         let listener = TcpListener::bind("0.0.0.0:0").await.unwrap();
-        let tag = format!("discovery-{}", std::process::id());
+        let port = listener.local_addr().unwrap().port();
+        let name = crate::frame::random_name().unwrap();
         let mut found = a.start("cc-00000001", 9, "other").unwrap();
-        let _b_found = b.start("cc-00000002", listener.local_addr().unwrap().port(), &tag).unwrap();
+        let begin = Instant::now();
         let mut seen = Vec::new();
-        let mut reached = false;
-        let _ = timeout(Duration::from_secs(20), async {
-            while !reached {
-                let event = found.recv().await.unwrap();
-                if let Found::Service(service) = &event {
-                    if service.announced == tag {
-                        for address in &service.addresses {
-                            let result = timeout(Duration::from_secs(2), TcpStream::connect(address)).await;
-                            reached |= matches!(result, Ok(Ok(_)));
-                            seen.push(format!("{address}: {result:?}"));
-                        }
+        for tags in ["one", "one,two"] {
+            let _b_found = b.start(&name, port, tags).unwrap();
+            let mut reached = false;
+            let _ = timeout(Duration::from_secs(20), async {
+                while !reached {
+                    let event = found.recv().await.unwrap();
+                    seen.push(format!("{:?} {event:?}", begin.elapsed()));
+                    let Found::Service(service) = event else { continue };
+                    if service.instance != name || service.announced != tags {
+                        continue;
+                    }
+                    for address in service.addresses {
+                        let result = timeout(Duration::from_secs(2), TcpStream::connect(address)).await;
+                        reached |= matches!(result, Ok(Ok(_)));
+                        seen.push(format!("{address}: {result:?}"));
                     }
                 }
-                seen.push(format!("{event:?}"));
-            }
-        })
-        .await;
-        let status = a.daemon.as_ref().unwrap().status().unwrap().recv_async().await;
-        assert!(reached, "seen: {seen:#?}, {status:#?}");
+            })
+            .await;
+            let status = a.daemon.as_ref().unwrap().status().unwrap().recv_async().await;
+            assert!(reached, "{tags} after {:?}, seen: {seen:#?}, {status:#?}", begin.elapsed());
+            // Longer than the second in which mDNS does not repeat a record.
+            sleep(Duration::from_secs(2)).await;
+        }
         a.stop().await;
         b.stop().await;
     }

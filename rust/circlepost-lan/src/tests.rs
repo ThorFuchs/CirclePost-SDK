@@ -325,6 +325,28 @@ async fn a_dropped_carrier_ends_everything() {
     assert!(!network.0.lock().unwrap().contains_key(B));
 }
 
+/// Over multicast DNS in the real network of this computer. Each side once
+/// connects because its own tags changed, and once because the other's did.
+#[tokio::test]
+async fn devices_in_a_real_network_notice_changed_tags() {
+    for a_changes in [true, false] {
+        // Random, because other computers remember names for a while.
+        let suffix = &frame::random_name().unwrap()[4..];
+        let node = |first: char| {
+            let (carrier, events) = LanCarrier::with(format!("cc-{first}{suffix}"), Box::new(Mdns::default())).unwrap();
+            Node { carrier, events }
+        };
+        let (mut a, mut b) = (node('a'), node('b'));
+        let (one, two) = (format!("1{suffix}"), format!("2{suffix}"));
+        a.tags(&[&one]);
+        b.tags(&[&two]);
+        assert!(timeout(Duration::from_secs(3), a.events.recv()).await.is_err(), "no shared attempt");
+        if a_changes { &a } else { &b }.tags(&[&one, &two]);
+        assert_eq!(a.next().await, connected(b.carrier.name()), "a changes: {a_changes}");
+        assert_eq!(b.next().await, connected(a.carrier.name()));
+    }
+}
+
 #[test]
 fn the_memory_of_envelopes_is_bounded() {
     let mut memory = EnvelopeMemory::default();
