@@ -1,0 +1,19 @@
+[package]
+name = "circlepost-lan"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Carries the envelopes of a CirclePost formation between devices in the same local network (SDK-D25)"
+
+[dependencies]
+circlepost-core = { path = "../circlepost-core" }
+getrandom = "0.2"
+# Speaks mDNS itself: no Bonjour or Avahi needed.
+mdns-sd = "0.23.1"
+sha2 = "0.10"
+socket2 = { version = "0.6", features = ["all"] }
+tokio = { version = "1.55", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+
+[dev-dependencies]
+tokio = { version = "1.55", features = ["rt-multi-thread"] }

@@ -35,5 +35,5 @@ jobs:
       - run: scripts/apple-sqlite-check.sh
       - run: swift test
       # The Rust SDK on macOS (SDK-D24), then keys in the login keychain.
-      - run: cargo test --locked -p circlepost -p circlepost-cli --manifest-path rust/Cargo.toml
+      - run: cargo test --locked -p circlepost -p circlepost-lan -p circlepost-cli --manifest-path rust/Cargo.toml
       - run: scripts/system-keys-test.sh

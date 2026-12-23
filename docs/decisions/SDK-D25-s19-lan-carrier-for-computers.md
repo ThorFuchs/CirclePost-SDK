@@ -1,6 +1,6 @@
 # SDK-D25 — S19: local network carrier for computers
 
-**Status:** PROPOSED. Nothing is implemented yet; §5 has the questions for the owner.
+**Status:** PROPOSED; §5 has the questions for the owner. S19-1 is prepared in the recommended variant (§6).
 **Date:** 2026-12-23
 **Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 to CP-E12. This record changes no wire format.
 **Implements:** step S19 of [SDK-D16](SDK-D16-rust-sdk-architecture.md) §10 for macOS, Windows and Linux. Android and iOS have their side since S17 ([SDK-D22](SDK-D22-s17-kotlin-on-the-core.md) §3.8).
@@ -72,3 +72,19 @@ A new connection makes the program send the current envelopes again, and it forw
 1. **Steps of §2.** Recommended: yes, one pull request each.
 2. **Crate and library (§3.1, §3.2).** Recommended: `circlepost-lan` with `mdns-sd`. It is a new dependency.
 3. **Unencrypted connection as on the phones (§4).** Recommended: yes, so that computers and phones understand each other without changes to the apps.
+
+## 6. S19-1: result
+
+The crate [`rust/circlepost-lan`](../../rust/circlepost-lan/README.md) has the interface and the rules of §3.1. Differences from the phones:
+
+- It tries every address of a peer, 4 seconds each, and loopback addresses last.
+- A carrier can be closed so that the program waits until the others have been told.
+- The host name in the announcement is the random device name, not the name of the computer.
+
+**Checks on Linux (2026-12-23)**
+
+- 16 tests, most of them with the cases of `LanCarrierTest.kt` over real TCP, among them a peer that stops reading, too many connections, broken frames and strangers.
+- One test with two carriers over real multicast DNS: no connection without a shared attempt, one after the tags change, and again after a pause.
+- By hand: a service announced by Avahi is found and connected.
+
+Not tested: a phone or the Kotlin and Swift carriers on the other side, two computers.
