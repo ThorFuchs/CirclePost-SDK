@@ -39,6 +39,7 @@ zbus-secret-service-keyring-store = { version = "2.0", features = ["crypto-rust"
 [dev-dependencies]
 blind-rsa-signatures = { version = "=0.19.0", default-features = false }
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
+rusqlite = "0.40.2"
 serde_json = "1"
 sha2 = "0.10"
 tempfile = "3"

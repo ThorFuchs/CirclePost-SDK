@@ -153,9 +153,13 @@ async fn the_engine_opens_in_its_own_private_directory() {
         use std::os::unix::fs::PermissionsExt;
         let mode = |path: &std::path::Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode(&directory), 0o700);
+        assert_eq!(mode(&directory.join("locks")), 0o700);
         // The write-ahead log holds the same secrets as the database.
         for entry in std::fs::read_dir(&directory).unwrap() {
             let path = entry.unwrap().path();
+            if path.is_dir() {
+                continue;
+            }
             assert_eq!(mode(&path), 0o600, "{}", path.display());
         }
     }

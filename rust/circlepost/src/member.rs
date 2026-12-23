@@ -73,14 +73,14 @@ impl CircleMember {
     }
 
     /// The turn for this member's key slots.
-    async fn key_turn(&self) -> Turn {
+    async fn key_turn(&self) -> Result<Turn, Error> {
         self.engine.turn(format!("keys/{}", self.formation_id)).await
     }
 
     /// Stores the key chosen at formation as the active key. An application
     /// normally does this on the key store as soon as the formation starts.
     pub async fn adopt(&self, formation_key: AuthorizationKey) -> Result<(), Error> {
-        let turn = self.key_turn().await;
+        let turn = self.key_turn().await?;
         self.with_keys(&turn, move |keys, id| keys.save(&formation_key, id, AuthorizationKeySlot::Active)).await
     }
 
@@ -100,7 +100,7 @@ impl CircleMember {
     /// Finishes an interrupted rotation. Call it once at startup, before
     /// [`CircleMember::session`]. Returns whether there was one.
     pub async fn recover(&self) -> Result<bool, Error> {
-        let turn = self.key_turn().await;
+        let turn = self.key_turn().await?;
         let pending = self
             .with_keys(&turn, |keys, id| {
                 let Some(pending) = keys.load(id, AuthorizationKeySlot::Pending)? else { return Ok(None) };
@@ -123,7 +123,7 @@ impl CircleMember {
     /// Rotates to a fresh key, or finishes a rotation that is pending.
     /// Returns the session that signs with the new key.
     pub async fn rotate_key(&self) -> Result<CircleSession, Error> {
-        let turn = self.key_turn().await;
+        let turn = self.key_turn().await?;
         let pending = self.with_keys(&turn, |keys, id| keys.load(id, AuthorizationKeySlot::Pending)).await?;
         self.rotate(&turn, pending.unwrap_or_else(AuthorizationKey::generate)).await
     }
@@ -164,9 +164,9 @@ impl CircleMember {
     /// Erases the MLS state as [`CircleSession::erase`] does, then deletes
     /// this Circle's keys.
     pub async fn erase(&self, abandon: bool) -> Result<(), Error> {
-        let keys_turn = self.key_turn().await;
+        let keys_turn = self.key_turn().await?;
         let circle = self.circle_id.text();
-        let turn = self.engine.turn(format!("circle/{circle}")).await;
+        let turn = self.engine.turn(format!("circle/{circle}")).await?;
         self.engine
             .call(move |mls| {
                 let _turn = turn;

@@ -1,6 +1,6 @@
 # SDK-D24 — S15c: Rust SDK `circlepost` and `circlepost-cli`
 
-**Status:** PROPOSED. The owner chose S15c as the next work on 2026-12-23; §5 still needs a decision. S15c-1 (§6) and S15c-2 (§7) are implemented along the recommendations of §5.
+**Status:** ACCEPTED. The owner accepted every recommendation of §5 on 2026-12-23. All three steps are implemented (§6 to §8).
 **Date:** 2026-12-22
 **Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 to CP-E12. This record changes no wire format.
 **Implements:** [SDK-D16](SDK-D16-rust-sdk-architecture.md) §4 and step S15c of its §10.
@@ -100,3 +100,25 @@ The crate [`rust/circlepost`](../../rust/circlepost/README.md) has the parts of 
 - The engine acknowledges by sequence, and several events can share one. An application takes the fate of its own sends from the outcome of the send or from `intent_state`.
 
 Not tested: KDE Wallet, KeePassXC, the unlock dialogs, a signed macOS application.
+
+## 8. S15c-3: result
+
+[`circlepost-cli`](../../rust/circlepost-cli/README.md) has the commands of §3.4, plus `circle resume` and `circle stop`: a formation takes several people and minutes, so a closed terminal must not end it, and an abandoned one must not leave keys behind.
+
+- **Carrier.** One file per message in the shared directory, named after its SHA-256. A repeated message is the same file, and a terminal that starts later still finds it.
+- **Pairing.** By code (CP-PC-001) with the comparison of the four digits, or with the invitation and answer texts of the QR codes, copied by hand.
+- **Output.** Codes and messages go to standard output only. Control characters and direction marks from other people are replaced before they reach the terminal.
+- **Message format.** That of the demo apps, `circle-chat/1`.
+
+**Changes to `circlepost`**
+
+- **Several processes on one database.** `watch` in one terminal and `send` in another use the same profile. `CircleStorage::open_engine` now takes a lock file per Circle, so that their commands wait for each other as they already did within a process. Without the lock the test `processes_take_turns_on_one_database` fails.
+- `CircleEngine::formation_ids` lists the formations of a database. The FFI does not export it.
+
+**Checks on Linux (2026-12-23)**
+
+- Without a server: wrong code, differing digits, a terminal closed in the middle, declined consent, a Circle for another server, three people with texts.
+- Whole chats of two and three profiles, with two Circles and parallel terminals, pass against CirclePost-Cloudflare `60bd09c` (Node) and CirclePost-Server `290c2d9`.
+- Client admission passes for `provision` against the Node server and for `provision,activation` against CirclePost-Server.
+
+Not tested: a chat between the command line and a demo app, a shared directory on a network drive, a public server.

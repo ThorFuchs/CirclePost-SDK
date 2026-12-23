@@ -27,7 +27,8 @@ pub struct SystemKeyStore {
 
 impl SystemKeyStore {
     /// `service` names the application in the system's store, for example
-    /// `org.example.chat`; two applications must not share it. Fails if the
+    /// `org.example.chat`; two applications must not share it, nor two
+    /// profiles of one application. Fails if the
     /// system has no key store.
     pub fn open(service: impl Into<String>) -> Result<Self, KeyStoreError> {
         let service = service.into();

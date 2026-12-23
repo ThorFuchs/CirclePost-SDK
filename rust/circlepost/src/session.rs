@@ -77,7 +77,7 @@ impl CircleSession {
     /// Runs one command in the core. The core session keeps nothing between
     /// commands (the engine is durable), so each command gets a fresh one.
     async fn run(&self, command: Command, next: Option<AuthorizationKey>) -> Result<Completion, Error> {
-        let turn = self.engine.turn(format!("circle/{}", self.circle_id)).await;
+        let turn = self.engine.turn(format!("circle/{}", self.circle_id)).await?;
         let mut session = Session::new(self.client.core.clone(), self.circle_id);
         let mut input = Input::Start(command);
         loop {
@@ -209,7 +209,7 @@ impl CircleSession {
     /// with `abandon`, of any Circle. Events that are not acknowledged stay.
     pub async fn erase(&self, abandon: bool) -> Result<(), Error> {
         let circle = self.circle_id.text();
-        let turn = self.engine.turn(format!("circle/{circle}")).await;
+        let turn = self.engine.turn(format!("circle/{circle}")).await?;
         self.engine
             .call(move |mls| {
                 let _turn = turn;

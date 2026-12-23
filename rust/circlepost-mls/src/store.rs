@@ -439,6 +439,12 @@ pub(crate) fn formation_exists(tx: &Transaction, formation_id: &str) -> Result<b
     Ok(circle || formation)
 }
 
+pub(crate) fn formation_ids(tx: &Transaction) -> Result<Vec<String>> {
+    let mut statement = tx.prepare("SELECT formation_id FROM formation ORDER BY rowid")?;
+    let rows = statement.query_map([], |r| r.get(0))?;
+    Ok(rows.collect::<std::result::Result<_, _>>()?)
+}
+
 pub(crate) fn insert_formation(tx: &Transaction, formation_id: &str, digest: &str, state: &str, pending_engine: Option<&[u8]>) -> Result<()> {
     tx.execute(
         "INSERT INTO formation (formation_id, recipient_key_digest, state, pending_engine) VALUES (?1, ?2, ?3, ?4)",

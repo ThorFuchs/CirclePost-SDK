@@ -481,6 +481,14 @@ pub(crate) fn random_member_id() -> String {
     encode_b64url(&random_bytes::<16>(&mut OsRng))
 }
 
+impl CircleMls {
+    /// Every formation this database knows, the oldest first. For Rust
+    /// applications; the platforms keep their own list.
+    pub fn formation_ids(&self) -> Result<Vec<String>> {
+        self.with_tx(store::formation_ids)
+    }
+}
+
 #[uniffi::export]
 impl CircleMls {
     // MARK: Asynchronous formation (CP-FP-001), pairing and binding

@@ -22,8 +22,10 @@ impl CircleStorage {
     /// Opens (or creates) the engine database in `directory`, which is
     /// created if needed. What this creates, only the user can read.
     ///
-    /// Open a database once per process and clone the [`CircleEngine`]: only
-    /// clones know of each other's running commands.
+    /// Several processes can use one directory: files in `locks` make their
+    /// commands on one Circle wait for each other. Within a process open it
+    /// once and clone the [`CircleEngine`]. The directory must be on a local
+    /// disk.
     pub async fn open_engine(directory: impl AsRef<Path>) -> Result<CircleEngine, Error> {
         let directory = directory.as_ref().to_path_buf();
         blocking(move || {
@@ -32,7 +34,9 @@ impl CircleStorage {
             files::create_private_dir(&directory).map_err(storage)?;
             files::create_private_file(&path).map_err(storage)?;
             let text = path.to_str().ok_or_else(|| CircleMlsError::InvalidInput("the path is not UTF-8".into()))?;
-            Ok(CircleEngine::new(CircleMls::open(text)?))
+            let locks = directory.join("locks");
+            files::create_private_dir(&locks).map_err(storage)?;
+            Ok(CircleEngine::with_locks(CircleMls::open(text)?, locks))
         })
         .await?
     }

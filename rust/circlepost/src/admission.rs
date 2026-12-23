@@ -209,7 +209,7 @@ impl AdmissionWallet {
     }
 
     async fn take_turn(&self) -> Turn {
-        Arc::new(self.turn.clone().lock_owned().await)
+        Arc::new((None, self.turn.clone().lock_owned().await))
     }
 
     /// Reads the file, lets `change` edit the state and writes it back.
