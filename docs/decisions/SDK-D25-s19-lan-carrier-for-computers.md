@@ -78,12 +78,13 @@ A new connection makes the program send the current envelopes again, and it forw
 The crate [`rust/circlepost-lan`](../../rust/circlepost-lan/README.md) has the interface and the rules of §3.1. Differences from the phones:
 
 - It tries every address of a peer, 4 seconds each, and loopback addresses last.
+- It gives up an address as soon as the peer no longer announces it. On Windows a connection to a closed port takes seconds to fail, so a peer that had started again was found late.
 - A carrier can be closed so that the program waits until the others have been told.
 - The host name in the announcement is the random device name, not the name of the computer.
 
 **Checks on Linux (2026-12-23)**
 
-- 16 tests, most of them with the cases of `LanCarrierTest.kt` over real TCP, among them a peer that stops reading, too many connections, broken frames and strangers.
+- 19 tests, most of them with the cases of `LanCarrierTest.kt` over real TCP, among them a peer that stops reading, too many connections, broken frames and strangers.
 - One test with two carriers over real multicast DNS: no connection without a shared attempt, one after the tags change, and again after a pause.
 - By hand: a service announced by Avahi is found and connected.
 

@@ -248,6 +248,40 @@ async fn a_lost_connection_is_dialed_again_at_every_address() {
     assert_eq!(node.next().await, connected("cc-ffffffff"));
 }
 
+/// The peer has started again somewhere else, while its old address still
+/// takes a connection and says nothing.
+#[tokio::test]
+async fn a_new_announcement_ends_the_attempts_at_the_old_address() {
+    let (old, new) = (TcpListener::bind("127.0.0.1:0").await.unwrap(), TcpListener::bind("127.0.0.1:0").await.unwrap());
+    let service = |addresses| Found::Service(Service { instance: B.into(), addresses, announced: "t".into() });
+    let old_address = old.local_addr().unwrap();
+    let (found, receiver) = mpsc::channel(4);
+    struct Later(Option<mpsc::Receiver<Found>>);
+    impl Discovery for Later {
+        fn start(&mut self, _: &str, _: u16, _: &str) -> io::Result<mpsc::Receiver<Found>> {
+            Ok(self.0.take().unwrap())
+        }
+        fn stop(&mut self) -> std::pin::Pin<Box<dyn Future<Output = ()> + Send>> {
+            Box::pin(async {})
+        }
+    }
+    let (carrier, events) = LanCarrier::with(A.into(), Box::new(Later(Some(receiver)))).unwrap();
+    let mut node = Node { carrier, events };
+    node.tags(&["t"]);
+    found.send(service(vec![old_address])).await.unwrap();
+    let (mut silent, _) = old.accept().await.unwrap();
+    frame::read_hello(&mut silent).await.unwrap();
+
+    // One more address of the same announcement does not disturb the attempt.
+    found.send(service(vec![old_address, ([127, 0, 0, 1], 1).into()])).await.unwrap();
+    assert!(timeout(Duration::from_millis(300), silent.read(&mut [0])).await.is_err());
+
+    found.send(service(vec![new.local_addr().unwrap()])).await.unwrap();
+    let (mut stream, _) = timeout(Duration::from_secs(3), new.accept()).await.expect("dialed at once").unwrap();
+    stream.write_all(&frame_of(0, "cc-bbbbbbbb\nt")).await.unwrap();
+    assert_eq!(node.next().await, connected(B));
+}
+
 /// The peer vanished without closing and is back: its new connection
 /// replaces the dead one.
 #[tokio::test]

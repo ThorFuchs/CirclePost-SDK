@@ -11,7 +11,7 @@ use sha2::{Digest, Sha256};
 use socket2::{Domain, SockRef, Socket, TcpKeepalive, Type};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::runtime::Handle;
-use tokio::sync::{mpsc, oneshot, watch, Semaphore};
+use tokio::sync::{mpsc, oneshot, watch, Notify, Semaphore};
 use tokio::task::AbortHandle;
 use tokio::time::{sleep, timeout};
 
@@ -77,7 +77,8 @@ struct Session {
     tags: BTreeSet<String>,
     /// Devices this one connects to, the oldest first, as last reported.
     services: VecDeque<(String, Service)>,
-    dialing: HashSet<String>,
+    /// The running dials by name, and what tells them that the services changed.
+    dialing: HashMap<String, Arc<Notify>>,
     search: Option<AbortHandle>,
     /// Dropped with the session, which ends all of its tasks.
     stop: watch::Sender<()>,
@@ -187,7 +188,7 @@ impl LanCarrier {
                         port,
                         tags,
                         services: VecDeque::new(),
-                        dialing: HashSet::new(),
+                        dialing: HashMap::new(),
                         search: None,
                         stop,
                     });
@@ -291,6 +292,15 @@ impl State {
     }
 }
 
+impl Session {
+    /// Where a peer may be, the latest instance first: an old one of the same
+    /// device may linger. None if it is gone or shares no attempt any more.
+    fn addresses(&self, peer: &str) -> Vec<SocketAddr> {
+        let services = self.services.iter().rev();
+        services.filter(|(name, s)| name == peer && matches(&s.announced, &self.tags)).flat_map(|(_, s)| s.addresses.clone()).collect()
+    }
+}
+
 impl Shared {
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap()
@@ -299,62 +309,83 @@ impl Shared {
     fn found(self: &Arc<Self>, session_id: u64, found: Found) {
         let mut state = self.state();
         let Some(session) = state.session(session_id) else { return };
-        let service = match found {
-            Found::Gone(instance) => return session.services.retain(|(_, s)| s.instance != instance),
-            Found::Service(service) => service,
+        let instance = match &found {
+            Found::Gone(instance) => instance,
+            Found::Service(service) => &service.instance,
         };
-        session.services.retain(|(_, s)| s.instance != service.instance);
         // Only the device with the smaller name connects.
-        let Some(peer) = frame::device_name(&service.instance).filter(|peer| *peer > self.name.as_str()).map(str::to_string) else { return };
-        if !matches(&service.announced, &session.tags) {
-            return;
-        }
-        if session.services.len() == MAX_CONNECTIONS {
-            session.services.pop_front();
-        }
-        session.services.push_back((peer.clone(), service));
-        if session.dialing.insert(peer.clone()) {
-            spawn_until(session.stop.subscribe(), self.clone().dial(session_id, peer));
-        }
-    }
-
-    /// The addresses to try; none, and the dialing has ended, when the peer
-    /// is gone or shares no attempt any more. An old instance of the same
-    /// device may linger, so all of them count, the latest first.
-    fn addresses(&self, session_id: u64, peer: &str) -> Vec<SocketAddr> {
-        let mut state = self.state();
-        let Some(session) = state.session(session_id) else { return Vec::new() };
-        let mut addresses = Vec::new();
-        for (name, service) in session.services.iter().rev() {
-            if name == peer && matches(&service.announced, &session.tags) {
-                addresses.extend(&service.addresses);
+        let Some(peer) = frame::device_name(instance).filter(|peer| *peer > self.name.as_str()).map(str::to_string) else { return };
+        session.services.retain(|(_, s)| s.instance != *instance);
+        if let Found::Service(service) = found {
+            if matches(&service.announced, &session.tags) {
+                if session.services.len() == MAX_CONNECTIONS {
+                    session.services.pop_front();
+                }
+                session.services.push_back((peer.clone(), service));
             }
         }
-        if addresses.is_empty() {
-            session.dialing.remove(peer);
+        if let Some(changed) = session.dialing.get(&peer) {
+            changed.notify_one();
+        } else if session.services.iter().any(|(name, _)| *name == peer) {
+            let changed = Arc::new(Notify::new());
+            session.dialing.insert(peer.clone(), changed.clone());
+            spawn_until(session.stop.subscribe(), self.clone().dial(session_id, peer, changed));
         }
-        addresses
     }
 
     /// Connects, and again after a lost connection: discovery does not report
-    /// an unchanged service twice.
-    async fn dial(self: Arc<Self>, session_id: u64, peer: String) {
+    /// an unchanged service twice. Ends when the peer is gone or shares no
+    /// attempt any more.
+    async fn dial(self: Arc<Self>, session_id: u64, peer: String, changed: Arc<Notify>) {
         let mut pause = RETRY;
         loop {
-            let addresses = self.addresses(session_id, &peer);
-            if addresses.is_empty() {
-                return;
-            }
+            let addresses = {
+                let mut state = self.state();
+                let Some(session) = state.session(session_id) else { return };
+                let addresses = session.addresses(&peer);
+                if addresses.is_empty() {
+                    session.dialing.remove(&peer);
+                    return;
+                }
+                addresses
+            };
             for address in addresses {
                 let Ok(_permit) = self.connections.clone().try_acquire_owned() else { break };
-                let Ok(Ok(stream)) = timeout(CONNECT_TIMEOUT, TcpStream::connect(address)).await else { continue };
-                if self.run(session_id, stream, Some(&peer)).await {
+                let greeted = tokio::select! {
+                    greeted = self.reach(session_id, address, &peer) => greeted,
+                    // A peer that has started again is somewhere else. The
+                    // old address may take long to fail, above all on Windows.
+                    _ = self.outdated(session_id, address, &peer, &changed) => break,
+                };
+                let Ok(stream) = greeted else { continue };
+                if self.talk(session_id, stream, &peer).await {
                     pause = RETRY;
                     break;
                 }
             }
-            sleep(pause).await;
-            pause = (pause * 2).min(MAX_RETRY);
+            tokio::select! {
+                _ = sleep(pause) => pause = (pause * 2).min(MAX_RETRY),
+                _ = changed.notified() => pause = RETRY,
+            }
+        }
+    }
+
+    async fn reach(&self, session_id: u64, address: SocketAddr, peer: &str) -> io::Result<TcpStream> {
+        let mut stream = timeout(CONNECT_TIMEOUT, TcpStream::connect(address)).await??;
+        self.greet(session_id, &mut stream, Some(peer)).await?;
+        Ok(stream)
+    }
+
+    /// Ends when the peer no longer announces this address.
+    async fn outdated(&self, session_id: u64, address: SocketAddr, peer: &str, changed: &Notify) {
+        loop {
+            changed.notified().await;
+            let known = self.state().session(session_id).is_some_and(|s| s.addresses(peer).contains(&address));
+            if !known {
+                // For the pause before the next attempt.
+                changed.notify_one();
+                return;
+            }
         }
     }
 
@@ -368,16 +399,18 @@ impl Shared {
             let Ok(permit) = self.connections.clone().try_acquire_owned() else { continue };
             let shared = self.clone();
             spawn_until(stopped.clone(), async move {
-                shared.run(session_id, stream, None).await;
+                let mut stream = stream;
+                if let Ok(peer) = shared.greet(session_id, &mut stream, None).await {
+                    shared.talk(session_id, stream, &peer).await;
+                }
                 drop(permit);
             });
         }
     }
 
-    /// Hello in both directions, then envelopes until the connection ends.
-    /// Returns whether the peer was connected.
-    async fn run(self: &Arc<Self>, session_id: u64, mut stream: TcpStream, expected: Option<&str>) -> bool {
-        let Ok(Ok(peer)) = timeout(HELLO_TIMEOUT, self.greet(session_id, &mut stream, expected)).await else { return false };
+    /// Envelopes until the connection ends. Returns whether the peer was connected.
+    async fn talk(self: &Arc<Self>, session_id: u64, mut stream: TcpStream, peer: &str) -> bool {
+        let peer = peer.to_string();
         let (queue, mut queued) = mpsc::channel::<Arc<[u8]>>(MAX_QUEUED);
         let (open, mut closed) = oneshot::channel();
         let id = {
@@ -420,15 +453,18 @@ impl Shared {
         true
     }
 
-    /// The name of a peer that shares an attempt.
+    /// Hello in both directions. Returns the name of a peer that shares an attempt.
     async fn greet(&self, session_id: u64, stream: &mut TcpStream, expected: Option<&str>) -> io::Result<String> {
         stream.set_nodelay(true)?;
         // A peer that left the network without a word is noticed in about 25 s.
         let keepalive = TcpKeepalive::new().with_time(Duration::from_secs(10)).with_interval(Duration::from_secs(5)).with_retries(3);
         SockRef::from(&*stream).set_tcp_keepalive(&keepalive)?;
         let announced = self.state().session(session_id).map(|s| announce(&s.tags)).ok_or(ErrorKind::NotConnected)?;
-        frame::write_hello(stream, &self.name, &announced).await?;
-        let (peer, announced) = frame::read_hello(stream).await?;
+        let (peer, announced) = timeout(HELLO_TIMEOUT, async {
+            frame::write_hello(stream, &self.name, &announced).await?;
+            frame::read_hello(stream).await
+        })
+        .await??;
         let right = expected.map_or(peer < self.name, |expected| peer == expected);
         let shared = self.state().session(session_id).is_some_and(|s| matches(&announced, &s.tags));
         if right && shared {

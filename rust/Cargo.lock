@@ -616,7 +616,6 @@ version = "0.1.0"
 dependencies = [
  "circlepost-core",
  "getrandom 0.2.17",
- "log",
  "mdns-sd",
  "sha2 0.10.9",
  "socket2",

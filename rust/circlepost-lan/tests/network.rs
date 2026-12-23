@@ -17,8 +17,10 @@ async fn next(events: &mut Receiver<LanEvent>) -> LanEvent {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn devices_find_each_other_and_notice_changed_tags() {
-    let (a, mut a_events) = LanCarrier::new().unwrap();
-    let (b, mut b_events) = LanCarrier::new().unwrap();
+    let mut devices = [LanCarrier::new().unwrap(), LanCarrier::new().unwrap()];
+    // The smaller name connects: b leaves and comes back, so a has to notice.
+    devices.sort_by(|(x, _), (y, _)| x.name().cmp(y.name()));
+    let [(a, mut a_events), (b, mut b_events)] = devices;
     let is_b = LanEvent::Connected { peer: b.name().into() };
     a.set_tags(tags(&["one"])).unwrap();
     b.set_tags(tags(&["two"])).unwrap();
