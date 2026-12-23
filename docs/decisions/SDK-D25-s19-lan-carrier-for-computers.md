@@ -1,6 +1,6 @@
 # SDK-D25 — S19: local network carrier for computers
 
-**Status:** PROPOSED; §5 has the questions for the owner. S19-1 is prepared in the recommended variant (§6).
+**Status:** ACCEPTED. The owner accepted every recommendation of §5 on 2026-12-23. S19-1 is implemented (§6).
 **Date:** 2026-12-23
 **Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 to CP-E12. This record changes no wire format.
 **Implements:** step S19 of [SDK-D16](SDK-D16-rust-sdk-architecture.md) §10 for macOS, Windows and Linux. Android and iOS have their side since S17 ([SDK-D22](SDK-D22-s17-kotlin-on-the-core.md) §3.8).

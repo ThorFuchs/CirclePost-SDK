@@ -108,3 +108,46 @@ impl Discovery for Mdns {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use tokio::net::{TcpListener, TcpStream};
+    use tokio::time::timeout;
+
+    use super::*;
+
+    /// In the real network of this computer: discovery alone, and whether an
+    /// announced address can be reached.
+    #[tokio::test]
+    async fn a_service_is_found_with_an_address_that_works() {
+        let (mut a, mut b) = (Mdns::default(), Mdns::default());
+        let listener = TcpListener::bind("0.0.0.0:0").await.unwrap();
+        let tag = format!("discovery-{}", std::process::id());
+        let mut found = a.start("cc-00000001", 9, "other").unwrap();
+        let _b_found = b.start("cc-00000002", listener.local_addr().unwrap().port(), &tag).unwrap();
+        let mut seen = Vec::new();
+        let mut reached = false;
+        let _ = timeout(Duration::from_secs(20), async {
+            while !reached {
+                let event = found.recv().await.unwrap();
+                if let Found::Service(service) = &event {
+                    if service.announced == tag {
+                        for address in &service.addresses {
+                            let result = timeout(Duration::from_secs(2), TcpStream::connect(address)).await;
+                            reached |= matches!(result, Ok(Ok(_)));
+                            seen.push(format!("{address}: {result:?}"));
+                        }
+                    }
+                }
+                seen.push(format!("{event:?}"));
+            }
+        })
+        .await;
+        let status = a.daemon.as_ref().unwrap().status().unwrap().recv_async().await;
+        assert!(reached, "seen: {seen:#?}, {status:#?}");
+        a.stop().await;
+        b.stop().await;
+    }
+}
