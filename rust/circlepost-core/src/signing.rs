@@ -61,6 +61,11 @@ impl Ed25519AuthorizationKey {
         Self::from_seed(KeyId::random(rng), &seed)
     }
 
+    /// The raw 32-octet private key, for a key store of the application.
+    pub fn seed(&self) -> zeroize::Zeroizing<[u8; 32]> {
+        zeroize::Zeroizing::new(self.key.to_bytes())
+    }
+
     pub fn verifying_key(&self) -> VerifyingKey {
         self.key.verifying_key()
     }
