@@ -16,4 +16,5 @@ socket2 = { version = "0.6", features = ["all"] }
 tokio = { version = "1.55", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
 
 [dev-dependencies]
+log = "0.4"
 tokio = { version = "1.55", features = ["rt-multi-thread"] }
