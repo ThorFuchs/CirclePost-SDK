@@ -1,0 +1,16 @@
+[package]
+name = "circlepost-chat-setup"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Command line options and start of the desktop chat examples"
+
+[dependencies]
+circlepost = { path = "../../../rust/circlepost" }
+circlepost-chat = { path = "../../../rust/circlepost-chat" }
+tokio = { version = "1.55", features = ["rt"] }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1.55", features = ["macros"] }

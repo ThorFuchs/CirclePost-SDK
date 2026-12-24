@@ -146,7 +146,8 @@ impl ChatDevice {
     }
 
     /// Ends the work in the background and sends what is queued for others.
-    pub async fn close(self) {
+    /// Nothing can be done with the device any more.
+    pub async fn close(&self) {
         loop {
             // A task may have started another one meanwhile.
             let mut tasks = std::mem::take(&mut *self.shared.tasks());
