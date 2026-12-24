@@ -1,0 +1,16 @@
+[package]
+name = "circlepost-localhost"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Serves a program's own web interface to the browser on the same computer, and to nobody else (SDK-D26)"
+
+[dependencies]
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
+circlepost-core = { path = "../circlepost-core" }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1.55", features = ["net", "rt"] }
+
+[dev-dependencies]
+tokio = { version = "1.55", features = ["io-util", "macros", "rt-multi-thread", "time"] }

@@ -2,7 +2,7 @@
 // its whole state; this page only shows it and passes on what a person does.
 
 import { copyable, h, named, replace, typed } from "./dom.js";
-import { run, watch } from "./transport.js";
+import { run, storage, watch } from "./transport.js";
 
 const FAILURES = {
   alreadyOpen: "Der Chat ist schon in einem anderen Fenster offen.",
@@ -13,6 +13,8 @@ const FAILURES = {
   notACode: "Das ist kein gültiger Code. Er hat die Form NNN-PPPP-PPPP.",
   notClosed: "Ein Circle lässt sich erst entfernen, wenn er geschlossen ist.",
   refused: "Das geht in diesem Schritt nicht.",
+  gone: "Das Programm mit dem Chat läuft nicht mehr. Starte es neu.",
+  noSession: "Diese Seite hat keinen Zugang zum Chat. Öffne sie über das Programm neu, die Adresse gilt nur einmal und für eine Minute.",
   server: "Der Server ist nicht erreichbar oder hat abgelehnt.",
   textLength: "Eine Nachricht darf höchstens 4096 Byte lang sein.",
 };
@@ -131,8 +133,8 @@ function createView() {
     if (!others.length) return fail({ message: "Trag mindestens eine andere Person ein." });
     const reply = await perform("create", { name, others, server });
     if (!reply) return;
-    localStorage.setItem("name", name);
-    localStorage.setItem("server", server);
+    storage.setItem("name", name);
+    storage.setItem("server", server);
     typed.delete("others");
     select(reply.formation);
   };
@@ -411,8 +413,12 @@ function changed(next) {
   else show();
 }
 
-for (const key of ["name", "server"]) typed.set(key, localStorage.getItem(key) ?? "");
+for (const key of ["name", "server"]) typed.set(key, storage.getItem(key) ?? "");
+// It fails when the chat cannot be opened, or in a browser when the program has
+// ended.
 watch(changed).catch((error) => {
+  state = null;
+  byId("circles").replaceChildren();
   const text = FAILURES[error?.code] ?? `Der Chat lässt sich nicht öffnen: ${error?.message ?? error}`;
   replace(byId("view"), h("div", { class: "page" }, h("h1", {}, "CirclePost Chat"), h("p", { class: "warn", role: "alert" }, text)));
 });

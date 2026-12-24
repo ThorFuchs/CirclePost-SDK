@@ -36,14 +36,19 @@ def free_port():
 class Window:
     """One start of the app."""
 
+    PROGRAM = "circlepost-chat-tauri"
+
     def __init__(self, app, name, arguments):
         self.name = name
+        options = {"binary": str(app), "args": [str(a) for a in arguments]}
+        self.drive("WebKitWebDriver", {"webkitgtk:browserOptions": options})
+
+    def drive(self, driver, options):
         port = free_port()
         environment = {**os.environ, "TAURI_WEBVIEW_AUTOMATION": "true"}
-        self.driver = subprocess.Popen(["WebKitWebDriver", f"--port={port}"], env=environment)
+        self.driver = subprocess.Popen([driver, f"--port={port}"], env=environment)
         self.url = f"http://127.0.0.1:{port}"
-        options = {"binary": str(app), "args": [str(a) for a in arguments]}
-        wanted = {"capabilities": {"alwaysMatch": {"webkitgtk:browserOptions": options}}}
+        wanted = {"capabilities": {"alwaysMatch": options}}
         for _ in range(50):
             try:
                 session = self.call("POST", "/session", wanted)
@@ -51,7 +56,7 @@ class Window:
             except urllib.error.URLError:
                 time.sleep(0.1)
         else:
-            raise RuntimeError("no WebKitWebDriver")
+            raise RuntimeError(f"no {driver}")
         self.url += f"/session/{session['sessionId']}"
 
     def call(self, method, path, body=None):
@@ -123,13 +128,26 @@ class Window:
             self.driver.terminate()
             self.driver.wait()
 
+    @classmethod
+    def confined(cls, start, anna):
+        """The page can use the chat and nothing else."""
+        equal(anna.later("window.__TAURI__.core.invoke('plugin:circlepost|run', {command: {command: 'erase'}})")[0], "failed")
+        equal(anna.later("window.__TAURI__.event.listen('x', () => {})")[0], "failed")
+        anna.script("location.href = 'http://127.0.0.1:9/'")
+
+        second = start("anna")
+        second.sees("Der Chat ist schon in einem anderen Fenster offen.")
+        second.close()
+
 
 def equal(found, wanted):
     if found != wanted:
         raise AssertionError(f"{found!r} is not {wanted!r}")
 
 
-def main():
+def main(kind):
+    if sys.platform != "linux":
+        sys.exit("this test needs Linux")
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int)
     parser.add_argument("--shots", type=pathlib.Path)
@@ -137,7 +155,7 @@ def main():
     shots = options.shots
     if shots:
         shots.mkdir(parents=True, exist_ok=True)
-    app = pathlib.Path(os.environ.get("CARGO_TARGET_DIR", HERE / "target")) / "debug" / "circlepost-chat-tauri"
+    app = pathlib.Path(os.environ.get("CARGO_TARGET_DIR", HERE / "target")) / "debug" / kind.PROGRAM
     windows = []
     with tempfile.TemporaryDirectory() as scratch:
         scratch = pathlib.Path(scratch)
@@ -145,11 +163,11 @@ def main():
 
         def start(name):
             arguments = ["--home", scratch / name, "--via", scratch / "via", "--plain-file-keys", "--loopback-port", options.port or 9]
-            windows.append(Window(app, name, arguments))
+            windows.append(kind(app, name, arguments))
             return windows[-1]
 
         try:
-            run(start, options.port, shots)
+            run(kind, start, options.port, shots)
         finally:
             for window in windows:
                 if window.driver.poll() is None:
@@ -157,19 +175,12 @@ def main():
     print("ok")
 
 
-def run(start, server, shots):
+def run(kind, start, server, shots):
     anna, eva = start("anna"), start("eva")
 
-    # The page can use the chat and nothing else.
-    equal(anna.later("window.__TAURI__.core.invoke('plugin:circlepost|run', {command: {command: 'erase'}})")[0], "failed")
-    equal(anna.later("window.__TAURI__.event.listen('x', () => {})")[0], "failed")
+    kind.confined(start, anna)
     equal(anna.later("fetch('http://127.0.0.1:9/')")[0], "failed")
-    anna.script("location.href = 'http://127.0.0.1:9/'")
     equal(anna.script("const s = document.createElement('script'); s.textContent = 'window.injected = 1'; document.body.append(s); return window.injected ?? null"), None)
-
-    second = start("anna")
-    second.sees("Der Chat ist schon in einem anderen Fenster offen.")
-    second.close()
 
     # Names are text, whatever is in them.
     strange = "Eva <b>& Co</b>"
@@ -236,6 +247,4 @@ def run(start, server, shots):
 
 
 if __name__ == "__main__":
-    if sys.platform != "linux":
-        sys.exit("this test needs Linux")
-    main()
+    main(Window)
