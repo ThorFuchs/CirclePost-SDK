@@ -1,6 +1,7 @@
 package org.circlepost.chat
 
 import java.io.File
+import java.io.InputStream
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -61,12 +62,13 @@ class CommandLineTest {
         }
     }
 
-    private class Terminal(private val process: Process) {
+    /** One stream of a terminal and how much of it the test has looked at. */
+    private class Output(private val stream: InputStream) {
         private val text = StringBuffer()
         private var at = 0
 
         init {
-            for (stream in listOf(process.inputStream, process.errorStream)) thread(isDaemon = true) {
+            thread(isDaemon = true) {
                 val buffer = CharArray(1024)
                 val reader = stream.reader()
                 while (true) {
@@ -89,6 +91,14 @@ class CommandLineTest {
             }
             return result
         }
+    }
+
+    private class Terminal(private val process: Process) {
+        /** Codes and digits. */
+        val out = Output(process.inputStream)
+
+        /** Questions and status. The order between the two is not fixed. */
+        val err = Output(process.errorStream)
 
         fun type(line: String) = process.outputStream.run {
             write("$line\n".toByteArray())
@@ -132,12 +142,12 @@ class CommandLineTest {
     @Test
     fun aPhoneJoinsACircleOfTheCommandLine() {
         val terminal = terminal("new", "Ben")
-        val code = terminal.after("Code for Ben: ", "[0-9A-Z]{3}-[0-9A-Z]{4}-[0-9A-Z]{4}(?=\\s)")
+        val code = terminal.out.after("Code for Ben: ", "[0-9A-Z]{3}-[0-9A-Z]{4}-[0-9A-Z]{4}(?=\\s)")
         val phone = Phone()
         phone.device.enterCode(code)
         phone.carrier.setTags(setOf(Rendezvous.tagOfNameplate(code.take(3))))
 
-        val digits = terminal.after("Does the other terminal show the digits ", "\\d{4}")
+        val digits = terminal.err.after("Does the other terminal show the digits ", "\\d{4}")
         // The terminal may be faster than the phone's own thread.
         eventually({ "joined, not ${phone.event}" }) { phone.event is CodeEvent.Joined }
         val joined = phone.event as CodeEvent.Joined
@@ -149,7 +159,7 @@ class CommandLineTest {
         phone.reaches(id, FormationStage.AWAITING_CONSENT)
         phone.device.hub.consent(id)
         phone.reaches(id, FormationStage.READINESS_COMPLETE)
-        terminal.after("Registering the Circle with the server")
+        terminal.err.after("Registering the Circle with the server")
     }
 
     @Test
@@ -166,13 +176,13 @@ class CommandLineTest {
         val digits = (phone.event as CodeEvent.Verified).sas
         phone.device.hub.confirmCode(slot)
         phone.carrier.setTags(setOf(Rendezvous.tagOfFormation(id)))
-        assertEquals(digits, terminal.after("Digits to compare with the other terminal: ", "\\d{4}"))
-        terminal.after("Do both terminals show the same digits")
+        assertEquals(digits, terminal.out.after("Digits to compare with the other terminal: ", "\\d{4}"))
+        terminal.err.after("Do both terminals show the same digits")
         terminal.type("y")
         phone.reaches(id, FormationStage.ALL_BOUND)
         phone.device.hub.finalizeFormation(id)
         phone.reaches(id, FormationStage.READINESS_COMPLETE)
-        terminal.after("Registering the Circle with the server")
+        terminal.err.after("Registering the Circle with the server")
     }
 }
 
