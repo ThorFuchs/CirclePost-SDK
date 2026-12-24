@@ -14,6 +14,22 @@ Circle Chat is a small demo chat on the SDK, for iOS, Android and computers. Two
 
 On macOS and Windows, CI only checks that the app builds, starts and opens the chat. A simulator and an emulator are not devices. Nobody has run the apps on a real phone yet, and an iPhone and an Android phone have not been in one Circle.
 
+## How it looks
+
+First both people compare four digits. Then they write to each other. The names and texts in the pictures are test data.
+
+| Android emulator: do both devices show the same digits? | Android emulator: the chat |
+|---|---|
+| ![Four large digits, below them the buttons for the same and for other digits](../images/circle-chat-android-digits.png) | ![A chat with one own message, marked as stored, and one answer](../images/circle-chat-android-chat.png) |
+
+The same two steps in a window on Linux:
+
+![A window with the list of Circles on the left and four digits with two buttons on the right](../images/circle-chat-linux-digits.png)
+
+![A window with the list of Circles on the left and a chat with two messages on the right](../images/circle-chat-linux-chat.png)
+
+The tests of the apps take these pictures. The workflow [`pictures.yml`](../../.github/workflows/pictures.yml) runs them.
+
 ## Run them
 
 - **iOS.** You need a Mac with Xcode and XcodeGen. The [README](../../demo/ios/README.md#run-on-two-simulators) leads through two simulators.
