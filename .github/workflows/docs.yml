@@ -47,8 +47,23 @@ jobs:
           name: tour
           path: ${{ runner.temp }}/tour.json
 
+  # The types that exist only on Apple systems, such as the Keychain store.
+  swift-types:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - run: docs/symbol-graphs.sh "$RUNNER_TEMP/graphs"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swift-types
+          path: ${{ runner.temp }}/graphs
+          if-no-files-found: error
+
   site:
-    needs: guides
+    needs: [guides, swift-types]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -57,12 +72,16 @@ jobs:
         with:
           name: tour
           path: ${{ runner.temp }}/tour
+      - uses: actions/download-artifact@v4
+        with:
+          name: swift-types
+          path: ${{ runner.temp }}/swift-types
       - name: Build and check the site
         run: |
           python3 -m venv /tmp/docs-venv
           /tmp/docs-venv/bin/pip install --require-hashes --only-binary=:all: -r docs/frame/requirements.txt
           swift_bin="$(dirname "$(realpath "$(command -v swift)")")"
-          PATH="/tmp/docs-venv/bin:$swift_bin:$PATH" docs/build.sh "$RUNNER_TEMP/site" "$RUNNER_TEMP/tour/tour.json"
+          PATH="/tmp/docs-venv/bin:$swift_bin:$PATH" docs/build.sh "$RUNNER_TEMP/site" "$RUNNER_TEMP/tour/tour.json" "$RUNNER_TEMP/swift-types"
       - name: Pack the site
         run: tar -czf "$RUNNER_TEMP/site.tar.gz" -C "$RUNNER_TEMP/site" .
       - uses: actions/upload-artifact@v4
