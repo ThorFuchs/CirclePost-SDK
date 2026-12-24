@@ -19,11 +19,14 @@ concurrency:
 
 jobs:
   ios:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 120
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
+      - run: echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
@@ -43,16 +46,26 @@ jobs:
           done
       - name: The two-device test, which takes the pictures
         run: |
-          mkdir -p "$RUNNER_TEMP/shared"
+          mkdir -p "$RUNNER_TEMP/shared" "$RUNNER_TEMP/screens"
+          # What the screens show over time, to find out why a run fails.
+          (while sleep 20; do
+            for name in ANNA BEN; do xcrun simctl io "${!name}" screenshot "$RUNNER_TEMP/screens/$name-$(date +%H%M%S).png"; done
+            screencapture -x "$RUNNER_TEMP/screens/mac-$(date +%H%M%S).png"
+          done) > /dev/null 2>&1 &
           TMPDIR="$RUNNER_TEMP/shared" CIRCLE_CHAT_DERIVED_DATA="$RUNNER_TEMP/derived" CIRCLE_CHAT_FLOWS=code \
             CIRCLE_CHAT_CLOUDFLARE="$GITHUB_WORKSPACE/provider" scripts/circle-chat-ios.sh uitest "$ANNA" "$BEN"
+      - name: What the system says about the local network
+        if: failure()
+        run: |
+          sudo log show --last 20m --style compact --predicate 'eventMessage CONTAINS "circle-lan" OR eventMessage CONTAINS "circle-chat" OR eventMessage CONTAINS[c] "local network"' | tail -n 3000 > "$RUNNER_TEMP/screens/network.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures-ios
+          name: pictures-ios-${{ matrix.os }}
           path: |
             ${{ runner.temp }}/shared/**/code/*.png
             ${{ runner.temp }}/shared/**/code/*.log
+            ${{ runner.temp }}/screens
           if-no-files-found: error
 
   android:
