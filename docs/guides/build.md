@@ -64,6 +64,7 @@ circlepost = { path = "../CirclePost-SDK/rust/circlepost" }
 | `circlepost` | Client, session, keys: everything an app needs |
 | `circlepost-chat` | The logic of a chat app without its interface |
 | `circlepost-lan` | Finds other devices in the local network during a formation |
+| `circlepost-localhost` | Serves the web interface of a program to the browser on the same computer |
 | `circlepost-core` | The protocol without input and output. The other SDKs build on it |
 
 ## Command line

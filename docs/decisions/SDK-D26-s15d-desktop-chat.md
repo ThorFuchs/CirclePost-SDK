@@ -116,3 +116,16 @@ Not tested: `ChatDevice` against a real provider (the command line covers the sa
 `tests/window.py` drives two real windows on Linux through WebKitWebDriver: a Circle with a code, messages in both directions, a new start, leaving and removing, against a local CirclePost-Cloudflare provider. It also checks that names and messages stay text, that the page can call nothing but the chat, reaches no other address and cannot be led to another page, and that a second start says that the chat is open already. CI runs it without a provider, up to the registration of the Circle.
 
 Not tested: a real phone, the system key store from the window, a screen reader. On Windows and macOS CI only checks that the app builds, starts and opens the chat; the interface there has not been looked at.
+
+## 9. S15d-3: result (2026-12-24)
+
+`rust/circlepost-localhost` is the shell, `demo/desktop/circlepost-chat-local` the program that serves the interface of `demo/desktop/web` with it. Only `web/transport.js` knows which of the two ways it uses. Differences from §3.4 and SDK-D16 §5:
+
+- **Only `127.0.0.1`**, not `::1` too. One address means one exact `Host` and `Origin`, and nothing is gained by a second one.
+- **The file that leads to the page** belongs to the temporary directory of the user and goes after a minute, or with the program. Browsers in a sandbox may not read it, so the terminal shows the address as well.
+- **Requests of other pages** are also refused by `Sec-Fetch-Site`, where the browser sends it. The one exception is opening the page itself, which holds nothing without a session.
+- Each opened page has its own session, so two tabs work. A session ends with its tab or with the program.
+
+`circlepost-localhost/tests/attacks.rs` sends raw requests: foreign, missing and doubled `Host` and `Origin`, an absolute target, requests marked as cross-site, preflights, wrong, used and missing tokens and sessions, the other addresses of the computer. `demo/desktop/tests/browser.py` drives two real browsers through the same steps as `tests/window.py`, and checks that a foreign page reads nothing, that an address works once, and that nothing of it is left after the end.
+
+Not tested: Firefox and Safari, the browser route on Windows and macOS beyond its start, a real phone.

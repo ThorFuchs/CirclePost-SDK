@@ -1,0 +1,18 @@
+[package]
+name = "circlepost-chat-local"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Example: the CirclePost chat in the browser of the same computer"
+
+[dependencies]
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
+circlepost-chat = { path = "../../../rust/circlepost-chat" }
+circlepost-chat-setup = { path = "../setup" }
+circlepost-localhost = { path = "../../../rust/circlepost-localhost" }
+futures-util = { version = "0.3", default-features = false }
+opener = "0.9"
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1.55", features = ["io-std", "io-util", "macros", "rt-multi-thread", "signal", "time"] }

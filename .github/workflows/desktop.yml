@@ -31,6 +31,7 @@ jobs:
       - run: cargo test --locked --workspace
       - run: cargo build --locked
       - run: xvfb-run -a python3 tests/window.py
+      - run: python3 tests/browser.py
 
   desktop-start:
     strategy:

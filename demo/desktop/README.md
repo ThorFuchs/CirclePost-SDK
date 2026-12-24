@@ -7,6 +7,7 @@ An example for developers ([SDK-D26](../../docs/decisions/SDK-D26-s15d-desktop-c
 | `web` | The interface: HTML, CSS and JavaScript modules, no build step |
 | `tauri-plugin-circlepost` | Gives the page the commands and the state of [`circlepost-chat`](../../rust/circlepost-chat/README.md) |
 | `circlepost-chat-tauri` | The app with a window |
+| `circlepost-chat-local` | The same interface in the normal browser, over [`circlepost-localhost`](../../rust/circlepost-localhost/src/lib.rs) |
 | `setup` | Options, directory and key store |
 
 ## Try it
@@ -27,8 +28,17 @@ cargo run -p circlepost-chat-tauri -- --home /tmp/eva --loopback-port 8787
 
 `--via DIRECTORY` forms Circles over a shared directory instead of the network. `--plain-file-keys` keeps the keys in unencrypted files.
 
+In the normal browser instead of a window, with the same options:
+
+```sh
+cargo run -p circlepost-chat-local
+```
+
+The program opens the page and prints its address. The address works once and for a minute; Enter in the terminal makes a new one. The chat runs until Ctrl-C ends the program. Some browsers may not read the small file that leads to the page, such as those installed as a Snap or Flatpak: open the printed address there. `--no-browser` only prints it.
+
 ## Good to know
 
+- In a browser its extensions can read the page, and programs that run with your rights can read the address. The app with a window has no extensions.
 - Messages arrive while the app is open. There is no push.
 - Keys are in the key store of the system. The messages and the state of the encryption are in files that only you can read, **not encrypted**. Keep the directory out of backups.
 - The page may use the chat and nothing else: no files, no programs, no other addresses. Text from others only ever becomes a text node (`web/dom.js`).
@@ -38,7 +48,8 @@ cargo run -p circlepost-chat-tauri -- --home /tmp/eva --loopback-port 8787
 ```sh
 cargo test --workspace
 cargo build && xvfb-run -a python3 tests/window.py   # Linux, needs webkit2gtk-driver
-python3 tests/start.py                               # every system: the app starts
+python3 tests/browser.py                             # Linux, needs Chrome and chromedriver
+python3 tests/start.py                               # every system: both programs start
 ```
 
-`tests/window.py --port PORT` goes on with a chat over a local server for `https://delivery.example:8443`.
+`--port PORT` lets the first two go on with a chat over a local server for `https://delivery.example:8443`.

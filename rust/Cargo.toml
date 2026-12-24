@@ -2,7 +2,7 @@
 # directory (rust/target) for every crate.
 [workspace]
 resolver = "2"
-members = ["circlepost-mls", "circlepost-core", "circlepost-ffi", "circlepost", "circlepost-lan", "circlepost-chat", "circlepost-cli"]
+members = ["circlepost-mls", "circlepost-core", "circlepost-ffi", "circlepost", "circlepost-lan", "circlepost-localhost", "circlepost-chat", "circlepost-cli"]
 
 # Proc-macro crates and build scripts are host dylibs/executables. With the
 # default release `strip = "debuginfo"`, rustc 1.94 on macOS with Xcode 27
