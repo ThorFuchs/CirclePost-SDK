@@ -10,7 +10,8 @@ import XCTest
 
 final class TwoDeviceChatUITests: XCTestCase {
     private var shared: URL!
-    private let timeout: TimeInterval = 120
+    /// The wait for one step. A slow Mac needs longer.
+    private let timeout = ProcessInfo.processInfo.environment["CIRCLE_CHAT_TIMEOUT"].flatMap(TimeInterval.init) ?? 120
 
     override func setUpWithError() throws {
         continueAfterFailure = false

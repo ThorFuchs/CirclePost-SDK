@@ -8,7 +8,9 @@
 #                                                # two-device UI test: Anna on a, Ben on b,
 #                                                # paired by QR, by code, and by
 #                                                # code over the local network alone
-#                                                # (CIRCLE_CHAT_FLOWS="qr code lan")
+#                                                # (CIRCLE_CHAT_FLOWS="qr code lan");
+#                                                # CIRCLE_CHAT_TIMEOUT is the wait for one
+#                                                # step in seconds (120)
 #
 # Needs XcodeGen and the XCFramework (scripts/build-xcframework.sh). Derived
 # data lives on the system volume: codesign rejects bundles on exFAT/FAT.
@@ -48,7 +50,8 @@ case "${1:-build}" in
   uitest)
     [ $# -eq 3 ] || { echo "usage: $0 uitest <udid-anna> <udid-ben>" >&2; exit 1; }
     generate
-    shared="$(mktemp -d)"
+    # Without a template, mktemp on a Mac does not look at TMPDIR.
+    shared="$(mktemp -d "${TMPDIR:-/tmp}/circle-chat.XXXXXX")"
     echo "shared: $shared"
     cda="${CIRCLE_CHAT_CLOUDFLARE:-$root/../CirclePost-Cloudflare}"
     stage="$("$cda/local-provider/stage.sh")"
@@ -81,6 +84,7 @@ case "${1:-build}" in
       mkdir -p "$dir"
       # xcodebuild hands TEST_RUNNER_* (prefix removed) to the test process.
       export TEST_RUNNER_CIRCLE_CHAT_SHARED="$dir"
+      export TEST_RUNNER_CIRCLE_CHAT_TIMEOUT="${CIRCLE_CHAT_TIMEOUT:-120}"
       xcodebuild test-without-building "${flags[@]}" -destination "id=$2" -only-testing:"$t/$anna_test" \
         -resultBundlePath "$dir/anna.xcresult" > "$dir/anna.log" 2>&1 &
       anna=$!

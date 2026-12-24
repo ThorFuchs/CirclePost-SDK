@@ -18,6 +18,10 @@ On macOS and Windows, CI only checks that the app builds, starts and opens the c
 
 First both people compare four digits. Then they write to each other. The names and texts in the pictures are test data.
 
+| iOS simulator: do both devices show the same digits? | iOS simulator: the chat |
+|---|---|
+| ![Four large digits, below them the buttons for the same and for other digits](../images/circle-chat-ios-digits.png) | ![A chat with one own message, marked as stored, and one answer](../images/circle-chat-ios-chat.png) |
+
 | Android emulator: do both devices show the same digits? | Android emulator: the chat |
 |---|---|
 | ![Four large digits, below them the buttons for the same and for other digits](../images/circle-chat-android-digits.png) | ![A chat with one own message, marked as stored, and one answer](../images/circle-chat-android-chat.png) |
