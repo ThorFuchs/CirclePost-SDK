@@ -1,6 +1,6 @@
 # SDK-D26 — S15d: chat for computers, as an app and in the browser
 
-**Status:** PROPOSED. The questions of §6 are for the owner.
+**Status:** ACCEPTED by the owner on 2026-12-24, with every recommendation of §6.
 **Date:** 2026-12-24
 **Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 to CP-E12. This record changes no wire format.
 **Implements:** [SDK-D16](SDK-D16-rust-sdk-architecture.md) §5, §6 and step S15d of its §10. §3.2 and §3.4 change two points of SDK-D16.
@@ -81,7 +81,7 @@ Not tried: Windows, macOS.
 - The test of a computer with real phones (S19-3) stays open, and this step needs it before desktop ↔ iPhone can be called tested.
 - Nothing is published to crates.io or elsewhere.
 
-## 6. Questions for the owner
+## 6. Questions for the owner (answered: as recommended)
 
 1. **Steps of §2**, one pull request each, the app before the browser route. Recommended: yes.
 2. **Example without installers and signature (§3.3).** Alternative: signed installers, which need certificates from Apple and for Windows. Recommended: example.
