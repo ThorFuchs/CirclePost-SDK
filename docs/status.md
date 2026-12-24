@@ -10,7 +10,7 @@ There is no supported release yet, and no conformance or security claim. This pa
 | Swift SDK | Linux, macOS, iOS simulator | a real iPhone |
 | Kotlin SDK | JVM on Linux, Android emulator | a real Android device |
 | Rust SDK and command line | Linux; without a server also Windows and macOS | |
-| Demo chats for iOS and Android | iOS simulator, Android emulator | an iPhone and an Android phone in one Circle |
+| Demo chats for iOS, Android and computers | iOS simulator, Android emulator, two windows on Linux | an iPhone and an Android phone in one Circle |
 
 The [conformance catalogue](https://github.com/ThorFuchs/CirclePost-Spec/tree/main/conformance) has 235 cases. All of them are NOT_RUN: the tests below are the project's own and do not count as a conformance run.
 

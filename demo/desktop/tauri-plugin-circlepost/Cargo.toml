@@ -1,0 +1,16 @@
+[package]
+name = "tauri-plugin-circlepost"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Gives the page of a Tauri app the commands and the state of circlepost-chat"
+links = "tauri-plugin-circlepost"
+
+[dependencies]
+circlepost-chat = { path = "../../../rust/circlepost-chat" }
+tauri = { version = "2.13", default-features = false }
+tokio = { version = "1.55", features = ["sync", "time"] }
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }
