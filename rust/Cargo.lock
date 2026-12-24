@@ -565,15 +565,28 @@ dependencies = [
 ]
 
 [[package]]
-name = "circlepost-cli"
+name = "circlepost-chat"
 version = "0.1.0"
 dependencies = [
  "circlepost",
  "circlepost-lan",
- "clap",
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "tempfile",
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
+name = "circlepost-cli"
+version = "0.1.0"
+dependencies = [
+ "circlepost",
+ "circlepost-chat",
+ "clap",
+ "serde",
+ "serde_json",
  "tempfile",
  "tokio",
 ]
