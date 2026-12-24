@@ -28,6 +28,7 @@ public enum ChatDeviceError: Error, Equatable {
     case unknownFormation(String)
 }
 
+/// Everything one chat device holds: engine, formation, messages and keys.
 public actor ChatDevice {
     public let engine: CircleMls
     public let hub: FormationHub

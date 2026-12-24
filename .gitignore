@@ -77,3 +77,4 @@ target/
 /demo/android/build/
 /demo/ios/CircleChat.xcodeproj/
 /demo/ios/CircleChat/Info.plist
+__pycache__/

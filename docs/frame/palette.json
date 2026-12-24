@@ -1,0 +1,11 @@
+{
+  "banner": {"light": ["#9E1B5B", "#DB4A8B"], "dark": ["#FFA9CC", "#F4719F"]},
+  "site": {
+    "light": {"ink": "#291a22", "muted": "#6a5561", "accent": "#9e1b5b", "accent-strong": "#7c1246", "accent-soft": "#f8e3ed",
+              "wash": "#fdf8fa", "surface": "#ffffff", "line": "#ecd5e0", "code-bg": "#faf0f5", "warn-bg": "#fff4d6", "warn-ink": "#5c4300",
+              "fail": "#a63a12", "fail-soft": "#fbe9e0"},
+    "dark": {"ink": "#f7eaf0", "muted": "#c9b3be", "accent": "#ffa9cc", "accent-strong": "#ffcfe2", "accent-soft": "#44232f",
+             "wash": "#1f161b", "surface": "#2a1e25", "line": "#4d3642", "code-bg": "#181115", "warn-bg": "#3b3218", "warn-ink": "#f6e2a6",
+             "fail": "#ffa585", "fail-soft": "#44261a"}
+  }
+}

@@ -10,6 +10,10 @@
 // the background after the first unlock.
 import Foundation
 
+/// Opens the engine database in a directory outside backups.
+///
+/// The database holds live MLS secrets. Never restore it from a backup and
+/// never copy it to another device.
 public enum CircleStorage {
     /// File name of the engine database inside its directory.
     public static let databaseName = "circle-mls.sqlite"
