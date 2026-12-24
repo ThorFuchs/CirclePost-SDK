@@ -1,4 +1,4 @@
 # A workspace of its own: the SDK in rust/ needs neither Tauri nor WebKit.
 [workspace]
 resolver = "2"
-members = ["circlepost-chat-local", "circlepost-chat-tauri", "setup", "tauri-plugin-circlepost"]
+members = ["circlepost-chat-local", "circlepost-chat-tauri", "circlepost-chat-terminal", "setup", "tauri-plugin-circlepost"]

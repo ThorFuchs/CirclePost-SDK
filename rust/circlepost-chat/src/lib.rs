@@ -16,6 +16,7 @@ mod error;
 mod history;
 mod hub;
 pub mod payload;
+mod terminal;
 
 pub use api::{Circle, CodeEntry, Command, Failure, Formation, LocalNetwork, Member, Person, Reply, SlotPairing, Stage, State};
 pub use carrier::{Carrier, Way};
@@ -23,3 +24,4 @@ pub use device::{ChatDevice, ClientFactory};
 pub use error::Error;
 pub use history::{Delivery, Message};
 pub use hub::{CodeEntryState, CodeOffer, FormationHub, HubEvent};
+pub use terminal::visible;

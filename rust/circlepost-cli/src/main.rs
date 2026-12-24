@@ -13,10 +13,10 @@ use std::time::Duration;
 
 use circlepost::mls::{FormationStage, FormationStatus};
 use circlepost::Phase;
-use circlepost_chat::Way;
+use circlepost_chat::{visible, Way};
 use clap::{Args, Parser, Subcommand};
 
-use console::{print, visible, Console};
+use console::{print, Console};
 use forming::Forming;
 use profile::{Keys, Profile, Settings};
 
