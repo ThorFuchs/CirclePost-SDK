@@ -84,6 +84,8 @@ There is no supported release yet, and no conformance or security claim. The tes
 
 ## Documentation
 
+The [website](https://thorfuchs.github.io/CirclePost-SDK/) shows these pages for the main branch, together with the references for Swift, Kotlin and Rust.
+
 - **Guides:** [Formation](docs/guides/formation.md) · [Sessions](docs/guides/sessions.md) · [Keys and storage](docs/guides/keys-and-storage.md) · [Recovery after a crash](docs/guides/recovery.md) · [The states of a message](docs/guides/message-states.md) · [Client admission](docs/guides/admission.md) · [Command line](docs/guides/command-line.md)
 - **Demo apps:** [Circle Chat](docs/guides/demos.md) for iOS, Android and computers
 - **Project:** [Work on the SDK](docs/development.md) · [Decisions](docs/decisions.md) · [How the site is built](docs/README.md)

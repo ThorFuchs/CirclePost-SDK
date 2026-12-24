@@ -1,7 +1,7 @@
 name: Documentation
 
 # The guides against a local server, the recorded tour, and the site. A pull
-# request only builds a preview: the artifact "site". Nothing is published.
+# request only builds a preview: the artifact "site".
 on:
   pull_request:
   push:
@@ -89,3 +89,39 @@ jobs:
         with:
           name: screenshots
           path: screenshots
+
+  # Only the main branch, only while the repository variable CIRCLEPOST_PAGES is
+  # "enabled", and only until the first stable release. From then on the site has
+  # to show the release, so this job fails instead of publishing main.
+  publish:
+    needs: site-in-chrome
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.CIRCLEPOST_PAGES == 'enabled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: No stable release yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          releases="$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --json tagName --jq length)"
+          [ "$releases" = 0 ] || { echo "::error::There is a stable release. Publish that one instead of main."; exit 1; }
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: packed
+      - run: mkdir -p preview/site && tar -xzf packed/site.tar.gz -C preview/site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: preview/site
+      - id: deployment
+        uses: actions/deploy-pages@v4
