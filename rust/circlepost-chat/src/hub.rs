@@ -80,9 +80,11 @@ struct Entry {
     run: Arc<FormationCodeEntry>,
 }
 
-/// The last messages of a stopped formation, one for each counterpart.
+/// The last messages of a stopped formation.
 struct Farewell {
     messages: Vec<Vec<u8>>,
+    /// How many devices have to know.
+    counterparts: usize,
     told: BTreeSet<String>,
     until: Instant,
 }
@@ -139,6 +141,16 @@ impl FormationHub {
 
     pub fn carrier(&self) -> &Carrier {
         &self.carrier
+    }
+
+    /// How many devices are connected in the local network.
+    pub fn peers(&self) -> usize {
+        self.carrier.peers().len()
+    }
+
+    /// Whether there is anybody to look for.
+    pub fn is_looking(&self) -> bool {
+        !self.tags().is_empty()
     }
 
     /// Goes on with a formation after a start of the program.
@@ -301,12 +313,17 @@ impl FormationHub {
                 Err(e) => Err(e),
             }
         };
-        let messages = self.engine.call(abort).await?;
-        self.send(&messages)?;
+        // Whoever missed something before the stop can only read the stop after it.
+        let id = formation_id.to_string();
+        let mut messages = self.engine.call(move |mls| mls.formation_retransmit(id, now())).await?;
+        let last = self.engine.call(abort).await?;
+        self.send(&last)?;
         self.discard(formation_id).await?;
-        if self.carrier.is_live() && !messages.is_empty() {
+        if self.carrier.is_live() && !last.is_empty() {
             // The engine does not keep them any more.
-            let farewell = Farewell { messages, told: self.carrier.peers(), until: Instant::now() + FAREWELL };
+            let counterparts = last.len();
+            messages.extend(last);
+            let farewell = Farewell { messages, counterparts, told: self.carrier.peers(), until: Instant::now() + FAREWELL };
             self.farewells.insert(formation_id.to_string(), farewell);
         }
         Ok(())
@@ -314,10 +331,11 @@ impl FormationHub {
 
     /// Whether fewer devices were met since a stop than there are counterparts.
     pub fn is_telling(&self) -> bool {
-        self.farewells.values().any(|f| f.told.len() < f.messages.len())
+        self.farewells.values().any(|f| f.told.len() < f.counterparts)
     }
 
-    async fn discard(&mut self, formation_id: &str) -> Result<(), Error> {
+    /// Erases the keys of a formation that has ended.
+    pub async fn discard(&mut self, formation_id: &str) -> Result<(), Error> {
         self.forget(formation_id);
         let id = formation_id.to_string();
         self.engine.call(move |mls| mls.formation_discard(id)).await?;
