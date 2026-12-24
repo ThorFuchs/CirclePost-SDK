@@ -1,0 +1,9 @@
+{
+  "parts": [
+    {"id": "home", "title": "CirclePost", "site": "https://thorfuchs.github.io/CirclePost/", "repository": "https://github.com/ThorFuchs/CirclePost", "published": false},
+    {"id": "protocol", "title": "Protocol", "site": "https://thorfuchs.github.io/CirclePost-Spec/", "repository": "https://github.com/ThorFuchs/CirclePost-Spec", "published": false},
+    {"id": "sdk", "title": "SDK", "site": "https://thorfuchs.github.io/CirclePost-SDK/", "repository": "https://github.com/ThorFuchs/CirclePost-SDK", "published": false},
+    {"id": "server", "title": "Server", "site": "https://thorfuchs.github.io/CirclePost-Server/", "repository": "https://github.com/ThorFuchs/CirclePost-Server", "published": false},
+    {"id": "cloudflare", "title": "Cloudflare", "site": "https://thorfuchs.github.io/CirclePost-Cloudflare/", "repository": "https://github.com/ThorFuchs/CirclePost-Cloudflare", "published": false}
+  ]
+}

@@ -69,6 +69,7 @@ public struct CodeOffer: Equatable, Sendable {
     public let nameplate: String
 }
 
+/// One device's side of a formation. It passes envelopes between the core and a carrier.
 public actor FormationHub {
     public let engine: CircleMls
     /// Most envelopes held for a later attempt.

@@ -1,0 +1,29 @@
+<!-- description: Circle Chat for iPhone, Android and computers, small apps on the SDK. -->
+# Circle Chat
+
+Circle Chat is a small demo chat on the SDK, for iOS, Android and computers. Two to eight people form a Circle with QR codes or a short code and then write to each other. The apps are examples for developers. They are not in a store, and their interface is German.
+
+| | iOS | Android | Computers |
+|---|---|---|---|
+| Source | [`demo/ios`](../../demo/ios) | [`demo/android`](../../demo/android) | [`demo/desktop`](../../demo/desktop) |
+| Interface | SwiftUI | Jetpack Compose | HTML in a Tauri window or in the browser |
+| Logic | `CircleChatKit` | `circlepost-chat` for Kotlin | `circlepost-chat` for Rust |
+| Finds other devices with | MultipeerConnectivity and the local network | the local network | the local network |
+| Runs on | iOS 18 or later | Android 10 or later | Linux, macOS and Windows |
+| Tested on | two iOS simulators | the Android emulator | two windows and two Chromium browsers on Linux |
+
+On macOS and Windows, CI only checks that the app builds, starts and opens the chat. A simulator and an emulator are not devices. Nobody has run the apps on a real phone yet, and an iPhone and an Android phone have not been in one Circle.
+
+## Run them
+
+- **iOS.** You need a Mac with Xcode and XcodeGen. The [README](../../demo/ios/README.md#run-on-two-simulators) leads through two simulators.
+- **Android.** You need the Android SDK, the NDK and Rust. The [README](../../demo/android/README.md#run) has the commands.
+- **Computers.** You need Rust and, on Linux, WebKitGTK. The [README](../../demo/desktop/README.md#try-it) has the commands for one window and for two people on one computer. `circlepost-chat-local` shows the same chat in your normal browser instead of a window. Other computers cannot reach it.
+
+All of them talk to a server on your computer, for example the one from the [server guide](https://github.com/ThorFuchs/CirclePost-Server/blob/main/docs/guides/quick-start.md) on port 8787.
+
+## What to look at
+
+- **Forming a Circle** is most of the work. The hub, `FormationHub`, moves the envelopes, and the screens only show its state.
+- **The history** belongs to the app. The SDK hands out each text once, see [Sessions](sessions.md#pull).
+- **The state of an own message** comes from the SDK and not from the app's memory, see [The states of a message](message-states.md).

@@ -20,6 +20,12 @@ public enum CircleMemberError: Error, Equatable {
     case noAuthorizationKey
 }
 
+/// One member of one Circle with its keys in an ``AuthorizationKeyStore``.
+///
+/// - Sessions sign with the stored active key.
+/// - A key change stores the new key first and uses it only once the server
+///   has confirmed it. ``recover()`` finishes one that was interrupted.
+/// - Erasing the Circle deletes its keys.
 public struct CircleMember: Sendable {
     public let engine: CircleMls
     public let client: CirclePostClient

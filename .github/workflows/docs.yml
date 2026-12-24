@@ -1,0 +1,91 @@
+name: Documentation
+
+# The guides against a local server, the recorded tour, and the site. A pull
+# request only builds a preview: the artifact "site". Nothing is published.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The server that the guides and the tour run against.
+  SERVER_COMMIT: 03f1f676935b921972153e8ce8641905f2578147
+
+jobs:
+  guides:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [swift, kotlin, rust, tour]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ThorFuchs/CirclePost-Server
+          ref: ${{ env.SERVER_COMMIT }}
+          path: server-checkout
+      # Next to this checkout, so that the tour sees a clean one.
+      - run: mv server-checkout "$RUNNER_TEMP/CirclePost-Server"
+      - name: Code of the guides in ${{ matrix.run }}
+        if: matrix.run != 'tour'
+        run: scripts/guide-tests.sh "$RUNNER_TEMP/CirclePost-Server" ${{ matrix.run }}
+      - name: The tour in three terminals
+        if: matrix.run == 'tour'
+        run: python3 scripts/tour.py --server-checkout "$RUNNER_TEMP/CirclePost-Server" --out "$RUNNER_TEMP/tour.json"
+      - uses: actions/upload-artifact@v4
+        if: matrix.run == 'tour'
+        with:
+          name: tour
+          path: ${{ runner.temp }}/tour.json
+
+  site:
+    needs: guides
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tour
+          path: ${{ runner.temp }}/tour
+      - name: Build and check the site
+        run: |
+          python3 -m venv /tmp/docs-venv
+          /tmp/docs-venv/bin/pip install --require-hashes --only-binary=:all: -r docs/frame/requirements.txt
+          swift_bin="$(dirname "$(realpath "$(command -v swift)")")"
+          PATH="/tmp/docs-venv/bin:$swift_bin:$PATH" docs/build.sh "$RUNNER_TEMP/site" "$RUNNER_TEMP/tour/tour.json"
+      - name: Pack the site
+        run: tar -czf "$RUNNER_TEMP/site.tar.gz" -C "$RUNNER_TEMP/site" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: ${{ runner.temp }}/site.tar.gz
+          retention-days: 30
+
+  site-in-chrome:
+    needs: site
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+      - run: |
+          mkdir site && tar -xzf site.tar.gz -C site
+          npm install --no-save --no-package-lock --ignore-scripts --prefix "$RUNNER_TEMP/browser" playwright-core@1.63.0
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" BROWSER_CHANNEL=chrome node docs/frame/browser-check.cjs site /CirclePost-SDK/ screenshots \
+            $(cd site && ls -d guides/*/)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots

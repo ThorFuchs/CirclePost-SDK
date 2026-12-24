@@ -19,6 +19,9 @@ public struct ChatState: Equatable, Sendable {
     public var historyIncomplete: Bool
 }
 
+/// The chat of one active Circle: read and store, send, leave.
+///
+/// The operations run one after the other.
 public actor CircleChat {
     public let member: CircleMember
     public let store: any ChatStore

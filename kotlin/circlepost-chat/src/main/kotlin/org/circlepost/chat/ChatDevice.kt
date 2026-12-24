@@ -47,7 +47,7 @@ public sealed class ActivationProgress {
 public class UnknownFormationException(formationId: String) : Exception("unknown formation $formationId")
 
 /**
- * [makeClient] builds the client for a Circle's provider origin; the app
+ * `makeClient` builds the client for a Circle's provider origin; the app
  * decides the transport. Calls block on storage and MLS work: use a
  * background dispatcher.
  */

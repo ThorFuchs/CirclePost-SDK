@@ -14,6 +14,9 @@ import Musl
 #endif
 import Foundation
 
+/// Keys in unencrypted files that only the user can read, for Linux and tests.
+///
+/// On Apple platforms use `KeychainAuthorizationKeyStore`.
 public final class FileAuthorizationKeyStore: AuthorizationKeyStore, @unchecked Sendable {
     public let directory: URL
     private let lock = NSLock()
