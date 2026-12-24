@@ -569,6 +569,7 @@ name = "circlepost-cli"
 version = "0.1.0"
 dependencies = [
  "circlepost",
+ "circlepost-lan",
  "clap",
  "serde",
  "serde_json",

@@ -36,6 +36,9 @@ tasks.test {
     systemProperty("jna.library.path", circlepostFfiLibDir)
     inputs.files(fileTree(circlepostFfiLibDir) { include("libcirclepost_ffi.so", "libcirclepost_ffi.dylib") })
         .withPropertyName("circlepostFfiLibrary")
+    // Built by cargo next to the library, for CommandLineTest.
+    systemProperty("circlepost.programs", circlepostFfiLibDir)
+    inputs.files(fileTree(circlepostFfiLibDir) { include("circlepost-cli", "examples/dns-sd") }).withPropertyName("circlepostPrograms")
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
