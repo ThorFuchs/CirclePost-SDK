@@ -1,0 +1,71 @@
+:root {
+  color-scheme: light dark;
+  --back: light-dark(#f4f5f7, #16181c);
+  --paper: light-dark(#fff, #202329);
+  --ink: light-dark(#1b1e24, #e9ebef);
+  --soft: light-dark(#5a6270, #a3abb8);
+  --line: light-dark(#d9dde4, #363b45);
+  --accent: light-dark(#1f5c99, #8fc1f2);
+  --on-accent: light-dark(#fff, #10202f);
+  --own: light-dark(#dcebfa, #23415e);
+  --bad: light-dark(#b3261e, #ffb4ab);
+  font: 16px/1.45 system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; height: 100vh; display: grid; grid-template: 1fr auto / minmax(200px, 270px) 1fr;
+  background: var(--back); color: var(--ink);
+}
+h1 { font-size: 1.25rem; margin: 0; overflow-wrap: anywhere; }
+h2 { font-size: 1rem; margin: 0; overflow-wrap: anywhere; }
+p, ul { margin: 0; }
+
+nav { overflow-y: auto; padding: 12px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+nav .entry { text-align: left; background: none; color: var(--ink); border-color: transparent; font-weight: 400; }
+nav .entry small { display: block; color: var(--soft); }
+nav .entry[aria-current] { background: var(--paper); border-color: var(--line); }
+nav .new { font-weight: 700; }
+nav .foot { margin-top: auto; padding-top: 12px; color: var(--soft); font-size: .85rem; }
+
+main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.page { overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.page > * { max-width: 620px; width: 100%; }
+header { padding: 14px 24px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+header > :first-child { flex: 1; min-width: 0; }
+header .card { flex: 1 0 100%; }
+
+button, input, textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+input, textarea { background: var(--paper); width: 100%; font-weight: 400; }
+textarea { resize: vertical; }
+button { background: var(--paper); color: var(--accent); font-weight: 600; cursor: pointer; }
+button.main { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+button.bad { color: var(--bad); }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+form, .stack { display: flex; flex-direction: column; gap: 12px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+summary { cursor: pointer; color: var(--soft); }
+details[open] > summary { margin-bottom: 10px; }
+.hint, small { color: var(--soft); }
+.warn { color: var(--bad); }
+.code { font: 700 2rem/1.2 ui-monospace, monospace; letter-spacing: .06em; user-select: all; }
+
+#log { flex: 1; overflow-y: auto; padding: 16px 24px; margin: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+#log li { max-width: min(75%, 560px); background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; align-self: flex-start; }
+#log li.own { align-self: flex-end; background: var(--own); }
+#log .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+#log small { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+#log small button { padding: 0 6px; }
+.compose { flex-direction: row; align-items: flex-end; padding: 12px 24px; border-top: 1px solid var(--line); }
+.compose textarea { resize: none; max-height: 40vh; field-sizing: content; }
+.notice { padding: 8px 24px; border-bottom: 1px solid var(--line); }
+
+#message { grid-column: 1 / -1; padding: 10px 24px; background: var(--bad); color: var(--back); font-weight: 600; }
+
+@media (max-width: 640px) {
+  body { grid-template: minmax(0, 34vh) minmax(0, 1fr) auto / 1fr; }
+  nav { border-right: 0; border-bottom: 1px solid var(--line); }
+}

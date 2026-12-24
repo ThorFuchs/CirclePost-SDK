@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The page may use the chat and nothing else",
+  "windows": ["main"],
+  "permissions": ["circlepost:default"]
+}

@@ -105,3 +105,14 @@ Tested on Linux:
 - The Kotlin chat module passes its tests, among them a Circle formed by the Kotlin side and the command line.
 
 Not tested: `ChatDevice` against a real provider (the command line covers the same SDK calls there), a real phone.
+
+## 8. S15d-2: result (2026-12-24)
+
+`demo/desktop` holds the app: `tauri-plugin-circlepost` (two commands: `run` for a `Command`, `watch` for the `State`), the web interface in `web`, the window in `circlepost-chat-tauri`, and `setup` with what the browser route needs as well (options, directory, key store). Differences from §3:
+
+- **The digits after a restart.** An invitee whose app was closed between the digits and the consent cannot join any more, as in the phone apps: nobody can say whether they were compared. This also affects whoever joined with an invitation text.
+- **Languages:** German only, the texts are in `web/app.js`.
+
+`tests/window.py` drives two real windows on Linux through WebKitWebDriver: a Circle with a code, messages in both directions, a new start, leaving and removing, against a local CirclePost-Cloudflare provider. It also checks that names and messages stay text, that the page can call nothing but the chat, reaches no other address and cannot be led to another page, and that a second start says that the chat is open already. CI runs it without a provider, up to the registration of the Circle.
+
+Not tested: a real phone, the system key store from the window, a screen reader. On Windows and macOS CI only checks that the app builds, starts and opens the chat; the interface there has not been looked at.
