@@ -31,6 +31,7 @@ Each record says what was decided, why, and what was tested at the time. A recor
 | [SDK-D24](decisions/SDK-D24-s15c-rust-sdk-and-cli.md) | The Rust SDK and the command line tool | Accepted |
 | [SDK-D25](decisions/SDK-D25-s19-lan-carrier-for-computers.md) | The local network for computers | Accepted |
 | [SDK-D26](decisions/SDK-D26-s15d-desktop-chat.md) | The chat for computers | Accepted |
+| [SDK-D27](decisions/SDK-D27-s18-terminal-chat.md) | The chat in the terminal | Proposed |
 
 “Accepted” is a decision of the project. It is not a review by somebody else.
 
