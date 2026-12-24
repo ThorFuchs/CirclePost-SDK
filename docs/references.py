@@ -4,8 +4,9 @@
     python3 docs/references.py graphs FROM TO      symbol graphs of Swift that name the real files
     python3 docs/references.py pages SITE KIND DIR  adds the pages of "kotlin" (Dokka) or "rust" (rustdoc)
 
-The Swift package for Linux reaches the sources through symbolic links, which
-GitHub does not follow. The pages of Dokka and rustdoc get the shared links and
+The Swift package reaches the sources through symbolic links, which GitHub does
+not follow, and the graphs may come from another computer. Graphs from Linux lack
+what exists only on Apple systems; a stub takes its place there. The pages of Dokka and rustdoc get the shared links and
 the preview note that DocC gets from docs/frame/docc.py.
 """
 import html
@@ -25,14 +26,32 @@ DOKKA_STYLE = ("<style>@media(min-width:900px){body{display:flex;flex-direction:
 TITLES = {"kotlin": "Kotlin", "rust": "Rust"}
 
 
+APPLE = [("CirclePost", "struct", "KeychainAuthorizationKeyStore", "The keys in the keychain of iOS and macOS."),
+         ("CircleChatKit", "class", "LanCarrier", "Finds other devices in the local network, on iOS and macOS.")]
+
+
+def stub(kind, name, text):
+    fragments = [{"kind": "keyword", "spelling": kind}, {"kind": "text", "spelling": " "}, {"kind": "identifier", "spelling": name}]
+    lines = [text, "", "This reference was built on Linux. Build it on a Mac to see the members of this type."]
+    return {"kind": {"identifier": f"swift.{kind}", "displayName": {"struct": "Structure", "class": "Class"}[kind]},
+            "accessLevel": "public", "pathComponents": [name], "declarationFragments": fragments,
+            "identifier": {"precise": f"apple-only:{name}", "interfaceLanguage": "swift"},
+            "names": {"title": name, "subHeading": fragments, "navigator": [{"kind": "identifier", "spelling": name}]},
+            "docComment": {"lines": [{"text": line} for line in lines]}}
+
+
 def graphs(source, target):
     target.mkdir(parents=True)
     for file in source.glob("Circle*.symbols.json"):
         graph = json.loads(file.read_text(encoding="utf-8"))
         for symbol in graph["symbols"]:
             if "location" in symbol:
-                path = Path(symbol["location"]["uri"].removeprefix("file://"))
-                symbol["location"]["uri"] = path.resolve(strict=True).as_uri()
+                path = ROOT / "Sources" / symbol["location"]["uri"].rpartition("/Sources/")[2]
+                assert path.is_file(), f"no source: {symbol['location']['uri']}"
+                symbol["location"]["uri"] = path.as_uri()
+        for module, kind, name, text in APPLE:
+            if file.name == f"{module}.symbols.json" and not any(s["pathComponents"] == [name] for s in graph["symbols"]):
+                graph["symbols"].append(stub(kind, name, text))
         (target / file.name).write_text(json.dumps(graph), encoding="utf-8")
 
 

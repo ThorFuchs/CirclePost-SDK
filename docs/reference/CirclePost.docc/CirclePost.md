@@ -8,8 +8,6 @@ Most apps need three types. ``FormationDeliveryDriver`` registers a new Circle w
 
 A shared Rust core prepares and checks every request. This module sends it, signs it with a key that the core never sees, and keeps the state on the device. The types of the core that you meet on the way, such as ``FormationStatus`` and ``CircleEvent``, are listed in <doc:Engine>.
 
-`KeychainAuthorizationKeyStore`, the key store for iOS and macOS, is missing here: this reference is built on Linux, where it does not exist.
-
 ## Topics
 
 ### Read and write a Circle
@@ -35,6 +33,7 @@ A shared Rust core prepares and checks every request. This module sends it, sign
 - ``AuthorizationKeyStore``
 - ``AuthorizationKeySlot``
 - ``AuthorizationKeyStoreError``
+- ``KeychainAuthorizationKeyStore``
 - ``FileAuthorizationKeyStore``
 - ``FileAuthorizationKeyStoreError``
 - ``InMemoryAuthorizationKeyStore``

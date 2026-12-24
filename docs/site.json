@@ -76,8 +76,7 @@
   "open": [
     "There is no release and no package to download. This site shows a commit of the main branch.",
     "All 235 conformance cases are NOT_RUN, and nobody has reviewed the security independently.",
-    "Nothing has run on a real phone yet, only on simulators and emulators.",
-    "The Swift reference is built on Linux, so it lacks the Keychain store and the carrier for the local network."
+    "Nothing has run on a real phone yet, only on simulators and emulators."
   ],
   "openShort": ["No release", "Conformance NOT_RUN", "No real phone yet"]
 }
