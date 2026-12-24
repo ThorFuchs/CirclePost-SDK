@@ -1,0 +1,83 @@
+{
+  "part": "sdk",
+  "base": "/CirclePost-SDK/",
+  "edition": "0.1.0-draft.23",
+  "title": "CirclePost SDK",
+  "eyebrow": "Swift, Kotlin, Rust and the command line",
+  "lead": "Add private, end-to-end encrypted Circles to an app. No accounts, no phone numbers, and a server that cannot read the messages.",
+  "actions": [
+    { "title": "Your first Circle", "address": "guides/first-circle/" },
+    { "title": "Build it", "address": "guides/build/" }
+  ],
+  "groups": [
+    { "title": "Start", "pages": ["docs/guides/first-circle.md", "docs/guides/build.md", "docs/guides/command-line.md"] },
+    {
+      "title": "Guides",
+      "pages": [
+        "docs/guides/formation.md",
+        "docs/guides/sessions.md",
+        "docs/guides/keys-and-storage.md",
+        "docs/guides/recovery.md",
+        "docs/guides/message-states.md",
+        "docs/guides/admission.md",
+        "docs/guides/demos.md"
+      ]
+    },
+    { "title": "Project", "pages": ["docs/status.md", "docs/roadmap.md", "docs/decisions.md", "docs/development.md"] }
+  ],
+  "references": [
+    {
+      "name": "CirclePost for Swift",
+      "address": "reference/CirclePost/documentation/circlepost/",
+      "description": "Client, session, keys and formation. Product and module CirclePost.",
+      "module": "CirclePost",
+      "catalog": "docs/reference/CirclePost.docc"
+    },
+    {
+      "name": "CircleChatKit for Swift",
+      "address": "reference/CircleChatKit/documentation/circlechatkit/",
+      "description": "The logic of a chat app. Product CirclePostChat.",
+      "module": "CircleChatKit",
+      "catalog": "docs/reference/CircleChatKit.docc"
+    },
+    {
+      "name": "CircleChatSQLite for Swift",
+      "address": "reference/CircleChatSQLite/documentation/circlechatsqlite/",
+      "description": "The history of a chat in SQLite. Product CirclePostChatSQLite.",
+      "module": "CircleChatSQLite",
+      "catalog": "docs/reference/CircleChatSQLite.docc"
+    },
+    {
+      "name": "Kotlin",
+      "address": "reference/kotlin/",
+      "description": "circlepost, circlepost-chat and circlepost-android."
+    },
+    {
+      "name": "circlepost for Rust",
+      "address": "reference/rust/circlepost/",
+      "description": "Client, session, keys and formation for applications on tokio."
+    },
+    {
+      "name": "circlepost-chat for Rust",
+      "address": "reference/rust/circlepost_chat/",
+      "description": "The logic of a chat app for computers."
+    },
+    {
+      "name": "circlepost-lan for Rust",
+      "address": "reference/rust/circlepost_lan/",
+      "description": "Finds other devices in the local network."
+    },
+    {
+      "name": "circlepost-core for Rust",
+      "address": "reference/rust/circlepost_core/",
+      "description": "The protocol without input and output."
+    }
+  ],
+  "open": [
+    "There is no release and no package to download. This site shows a commit of the main branch.",
+    "All 235 conformance cases are NOT_RUN, and nobody has reviewed the security independently.",
+    "Nothing has run on a real phone yet, only on simulators and emulators.",
+    "The Swift reference is built on Linux, so it lacks the Keychain store and the carrier for the local network."
+  ],
+  "openShort": ["No release", "Conformance NOT_RUN", "No real phone yet"]
+}

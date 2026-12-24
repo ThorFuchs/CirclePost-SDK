@@ -79,7 +79,7 @@ public sealed class TransportException(message: String) : Exception(message) {
 /**
  * Sends one prepared CirclePost request. Implementations MUST NOT follow redirects,
  * use caches or cookies, add credentials, retry, or decode content codings,
- * and MUST stop reading once [responseLimit] body octets are exceeded.
+ * and MUST stop reading once `responseLimit` body octets are exceeded.
  * They throw only [TransportException].
  */
 public fun interface CirclePostTransport {

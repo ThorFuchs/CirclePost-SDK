@@ -142,6 +142,7 @@ public enum SQLiteChatStoreError: Error, Equatable {
     case conflict
 }
 
+/// The records and messages of a chat in one SQLite database.
 public final class SQLiteChatStore: ChatStore {
     public let database: SQLiteDatabase
     /// The one store every write goes through; give it to a
