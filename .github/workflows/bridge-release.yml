@@ -2,8 +2,9 @@ name: Bridge release draft
 
 # Builds CirclePostFFI.xcframework from main and uploads it to a DRAFT release
 # bridge-vX.Y.Z (SDK-D23 §2). Started by hand. Publishing the draft, the pull
-# request with its address and checksum, and the version tag are separate
-# steps of the owner.
+# request with its version and checksum, and the version tag are separate
+# steps: docs/releasing.md. It is marked as a pre-release, because it is no
+# release of the SDK: the website stops publishing main at the first stable one.
 on:
   workflow_dispatch:
     inputs:
@@ -23,20 +24,28 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       VERSION: ${{ inputs.version }}
+      CIRCLEPOST_FFI_PATH: build/xcframework/CirclePostFFI.xcframework
     steps:
       - name: Check the version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not X.Y.Z" >&2; exit 1; }
+          releases="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')"
+          if grep -qxF "bridge-v$VERSION" <<<"$releases"; then echo "bridge-v$VERSION exists already" >&2; exit 1; fi
       - uses: actions/checkout@v4
+      - run: scripts/third-party-notices.py --check
       - run: scripts/build-xcframework.sh
       - run: scripts/apple-sqlite-check.sh
       - run: swift test
+      - run: scripts/swift-consumer-check.sh
       - name: Create the draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           zip=build/xcframework/CirclePostFFI.xcframework.zip
           checksum="$(swift package compute-checksum "$zip")"
-          gh release create "bridge-v$VERSION" "$zip" --draft --target "$GITHUB_SHA" \
-            --title "CirclePostFFI $VERSION" \
-            --notes "Binary target of the Swift package, built from $GITHUB_SHA. Checksum: \`$checksum\`"
+          gh release create "bridge-v$VERSION" "$zip" rust/circlepost-ffi/THIRD-PARTY-NOTICES.txt \
+            --draft --prerelease --target "$GITHUB_SHA" --title "CirclePostFFI $VERSION" \
+            --notes "The Rust core of the Swift package as a binary target, built from $GITHUB_SHA. An app does not load it by hand: it adds the package. THIRD-PARTY-NOTICES.txt has the licences of the crates inside. Checksum: \`$checksum\`"
+          echo "\`let bridgeRelease: (version: String, checksum: String)? = (\"$VERSION\", \"$checksum\")\`" >> "$GITHUB_STEP_SUMMARY"

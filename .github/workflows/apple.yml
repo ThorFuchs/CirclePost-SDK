@@ -14,6 +14,7 @@ on:
       - rust/**
       - scripts/build-xcframework.sh
       - scripts/apple-sqlite-check.sh
+      - scripts/swift-consumer-check.sh
       - scripts/system-keys-test.sh
 
 permissions:
@@ -24,16 +25,51 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A pull request that names another published binary (docs/releasing.md).
+  release-named:
+    runs-on: ubuntu-24.04
+    outputs:
+      changed: ${{ steps.compare.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: compare
+        run: |
+          line() { git show "$1:Package.swift" | grep '^let bridgeRelease' || true; }
+          now="$(line HEAD)"
+          [ -n "$now" ] || { echo "no bridgeRelease in Package.swift" >&2; exit 1; }
+          changed=false
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$now" != "$(line HEAD^1)" ] && [[ "$now" != *"= nil" ]]; then changed=true; fi
+          echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
+
+  # The published file, as an app gets it: SwiftPM compares its checksum.
+  published-release:
+    needs: release-named
+    if: needs.release-named.outputs.changed == 'true'
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: swift test
+      - run: scripts/swift-consumer-check.sh
+
   xcframework:
     runs-on: macos-15
     timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      CIRCLEPOST_FFI_PATH: build/xcframework/CirclePostFFI.xcframework
     steps:
       - uses: actions/checkout@v4
       - run: scripts/build-xcframework.sh
       - run: scripts/apple-sqlite-check.sh
       - run: swift test
+      - run: scripts/swift-consumer-check.sh
       # The Rust SDK on macOS (SDK-D24), then keys in the login keychain.
       - run: cargo test --locked -p circlepost -p circlepost-lan -p circlepost-localhost -p circlepost-chat -p circlepost-cli --manifest-path rust/Cargo.toml
       - run: scripts/system-keys-test.sh

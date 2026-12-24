@@ -23,7 +23,7 @@
         "docs/guides/demos.md"
       ]
     },
-    { "title": "Project", "pages": ["docs/status.md", "docs/roadmap.md", "docs/decisions.md", "docs/development.md"] }
+    { "title": "Project", "pages": ["docs/status.md", "docs/roadmap.md", "docs/decisions.md", "docs/development.md", "docs/releasing.md"] }
   ],
   "references": [
     {
