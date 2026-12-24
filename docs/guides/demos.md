@@ -6,11 +6,11 @@ Circle Chat is a small demo chat on the SDK, for iOS, Android and computers. Two
 | | iOS | Android | Computers |
 |---|---|---|---|
 | Source | [`demo/ios`](../../demo/ios) | [`demo/android`](../../demo/android) | [`demo/desktop`](../../demo/desktop) |
-| Interface | SwiftUI | Jetpack Compose | HTML in a Tauri window or in the browser |
+| Interface | SwiftUI | Jetpack Compose | HTML in a Tauri window or in the browser, or the terminal |
 | Logic | `CircleChatKit` | `circlepost-chat` for Kotlin | `circlepost-chat` for Rust |
 | Finds other devices with | MultipeerConnectivity and the local network | the local network | the local network |
 | Runs on | iOS 18 or later | Android 10 or later | Linux, macOS and Windows |
-| Tested on | two iOS simulators | the Android emulator | two windows and two Chromium browsers on Linux |
+| Tested on | two iOS simulators | the Android emulator | two windows, two Chromium browsers and two terminals on Linux |
 
 On macOS and Windows, CI only checks that the app builds, starts and opens the chat. A simulator and an emulator are not devices. Nobody has run the apps on a real phone yet, and an iPhone and an Android phone have not been in one Circle.
 
@@ -18,7 +18,7 @@ On macOS and Windows, CI only checks that the app builds, starts and opens the c
 
 - **iOS.** You need a Mac with Xcode and XcodeGen. The [README](../../demo/ios/README.md#run-on-two-simulators) leads through two simulators.
 - **Android.** You need the Android SDK, the NDK and Rust. The [README](../../demo/android/README.md#run) has the commands.
-- **Computers.** You need Rust and, on Linux, WebKitGTK. The [README](../../demo/desktop/README.md#try-it) has the commands for one window and for two people on one computer. `circlepost-chat-local` shows the same chat in your normal browser instead of a window. Other computers cannot reach it.
+- **Computers.** You need Rust and, on Linux, WebKitGTK. The [README](../../demo/desktop/README.md#try-it) has the commands for one window and for two people on one computer. `circlepost-chat-local` shows the same chat in your normal browser instead of a window. Other computers cannot reach it. `circlepost-chat-terminal` is the chat for a terminal, also over SSH.
 
 All of them talk to a server on your computer, for example the one from the [server guide](https://github.com/ThorFuchs/CirclePost-Server/blob/main/docs/guides/quick-start.md) on port 8787.
 

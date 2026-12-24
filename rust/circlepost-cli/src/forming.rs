@@ -6,9 +6,9 @@ use std::time::{Duration, Instant};
 use circlepost::core::formation::records::PAIR_WINDOW;
 use circlepost::mls::{CircleMlsError, FormationRole, FormationSlot, FormationStage, FormationStatus, SlotState};
 use circlepost::{Clock, FormationDeliveryDriver, FormationDeliveryRun, SystemClock};
-use circlepost_chat::{Carrier, CodeEntryState, CodeOffer, FormationHub, HubEvent, Way};
+use circlepost_chat::{visible, Carrier, CodeEntryState, CodeOffer, FormationHub, HubEvent, Way};
 
-use crate::console::{print, visible, Console};
+use crate::console::{print, Console};
 use crate::profile::Profile;
 use crate::Failure;
 

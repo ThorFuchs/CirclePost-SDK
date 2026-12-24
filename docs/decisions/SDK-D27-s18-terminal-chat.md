@@ -1,6 +1,6 @@
 # SDK-D27 — S18: chat in the terminal
 
-**Status:** PROPOSED
+**Status:** ACCEPTED by the owner on 2026-12-24, with every recommendation of §6.
 **Date:** 2026-12-24
 **Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 to CP-E12. This record changes no wire format.
 **Implements:** step S18 of [SDK-D16](SDK-D16-rust-sdk-architecture.md) §10. §2.1 changes one point of it.
@@ -61,7 +61,19 @@ A small program with `ratatui` 0.30.2 in `tmux` 3.4: umlauts, an emoji, a combin
 - A server without a desktop often has no key store. Then only `--plain-file-keys` works, which has to be chosen.
 - Over SSH the program finds the devices in the network of the remote computer, not in that of the person. Invitation texts work anywhere.
 
-## 6. Questions for the owner
+## 6. Questions for the owner (answered: as recommended)
 
 1. **On `circlepost-chat` instead of `circlepost-cli` (§2.1).** Recommended: yes.
 2. **Full screen (§2.2).** Alternative: line by line, simpler and better for screen readers, but messages arrive between what somebody types. Recommended: full screen.
+
+## 7. Result (2026-12-24)
+
+`demo/desktop/circlepost-chat-terminal` is the program. Keys go into `app.rs` and commands come out; it knows neither the terminal nor the device. `view.rs` draws. Differences from §2:
+
+- **A button is chosen by what it does, not by its place.** When a new state takes the chosen button away, none is chosen, and Enter does nothing until the person chooses again. So nobody confirms the digits by pressing Enter once too often.
+- **Name and server** are suggested from the Circles that exist. Nothing is stored for that.
+- **Direction marks in own texts** are left out when they are typed or pasted, because the terminal could not show them.
+
+`tests/terminal.py` drives two terminals in `tmux` on Linux: a Circle with a code, a name with an escape sequence, messages in both directions, a paste with a line break, a terminal of 40 columns, a new start, leaving and removing, against a local CirclePost-Cloudflare provider. A second Circle is formed with invitation texts, copied out of one terminal and pasted into the other. After Ctrl-C and after a `SIGTERM` the shell is usable again, and no code, message or invitation is left in its history. CI runs it without a provider, up to the registration of the Circles.
+
+Not tested: other terminals than `tmux`, a real phone, the system key store. On Windows and macOS CI builds the program and tests screens and keys without a terminal. On Windows the program cannot tell a paste from typing, so a line break in it sends the message there.
