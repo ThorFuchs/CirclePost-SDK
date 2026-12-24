@@ -4,10 +4,11 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use circlepost::mls::CircleEvent;
+use circlepost_chat::payload;
 use circlepost::{CircleMember, CircleSession, CircleWatch, EventKind, LeaveOutcome, SendOutcome, WatchUpdate};
 
 use crate::console::{print, visible};
-use crate::{payload, Failure};
+use crate::Failure;
 
 /// Attempts for one message when other members are writing too.
 const ATTEMPTS: usize = 5;

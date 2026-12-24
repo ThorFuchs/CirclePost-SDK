@@ -1,10 +1,8 @@
 //! `circlepost-cli`: a developer and test tool for CirclePost (SDK-D24).
 
-mod carrier;
 mod chat;
 mod console;
 mod forming;
-mod payload;
 mod profile;
 
 use std::fmt;
@@ -15,9 +13,9 @@ use std::time::Duration;
 
 use circlepost::mls::{FormationStage, FormationStatus};
 use circlepost::Phase;
+use circlepost_chat::Way;
 use clap::{Args, Parser, Subcommand};
 
-use carrier::Way;
 use console::{print, visible, Console};
 use forming::Forming;
 use profile::{Keys, Profile, Settings};
@@ -45,6 +43,16 @@ impl From<circlepost::Error> for Failure {
             circlepost::Error::Leaving => "you are leaving or have left this Circle; 'leave' tells which".into(),
             e => visible(&e.to_string()),
         })
+    }
+}
+
+impl From<circlepost_chat::Error> for Failure {
+    fn from(e: circlepost_chat::Error) -> Self {
+        match e {
+            circlepost_chat::Error::Sdk(e) => e.into(),
+            circlepost_chat::Error::Carrier(e) => Failure(format!("the others cannot be reached: {e}")),
+            e => Failure(e.to_string()),
+        }
     }
 }
 

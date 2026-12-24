@@ -55,7 +55,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cargo --version
-      - run: cargo test --locked -p circlepost -p circlepost-lan -p circlepost-cli --manifest-path rust/Cargo.toml
+      - run: cargo test --locked -p circlepost -p circlepost-lan -p circlepost-chat -p circlepost-cli --manifest-path rust/Cargo.toml
       - name: Keys in the Credential Manager
         shell: bash
         run: scripts/system-keys-test.sh

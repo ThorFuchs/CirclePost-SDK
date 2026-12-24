@@ -1,6 +1,6 @@
 # SDK-D26 — S15d: chat for computers, as an app and in the browser
 
-**Status:** PROPOSED. The questions of §6 are for the owner.
+**Status:** ACCEPTED by the owner on 2026-12-24, with every recommendation of §6.
 **Date:** 2026-12-24
 **Baseline:** CirclePost `0.1.0-draft.23`, F2, errata CP-E03 to CP-E12. This record changes no wire format.
 **Implements:** [SDK-D16](SDK-D16-rust-sdk-architecture.md) §5, §6 and step S15d of its §10. §3.2 and §3.4 change two points of SDK-D16.
@@ -81,8 +81,27 @@ Not tried: Windows, macOS.
 - The test of a computer with real phones (S19-3) stays open, and this step needs it before desktop ↔ iPhone can be called tested.
 - Nothing is published to crates.io or elsewhere.
 
-## 6. Questions for the owner
+## 6. Questions for the owner (answered: as recommended)
 
 1. **Steps of §2**, one pull request each, the app before the browser route. Recommended: yes.
 2. **Example without installers and signature (§3.3).** Alternative: signed installers, which need certificates from Apple and for Windows. Recommended: example.
 3. **The two changes to SDK-D16**: one set of commands with the chat format (§3.2), and a header instead of a cookie (§3.4). Recommended: yes.
+
+## 7. S15d-1: result (2026-12-24)
+
+`rust/circlepost-chat` exists and `circlepost-cli` forms its Circles with it. Differences from §3:
+
+- **The history holds only messages.** Which Circles there are, their members and their state come from the engine each time, so the two databases cannot contradict each other. The history also notes what the person removed, because the engine never forgets a formation.
+- **One state instead of many events.** The device publishes everything there is to show as one value, and only its changes. A window that was busy or opens late misses nothing. A counter per Circle says when to read its messages again.
+- **No automatic second send.** A message that was not sent stays visible as such, and the person sends it again.
+- **After a restart** the four digits of a code can no longer be shown. The state then has none, and the interface must ask whether they were compared.
+
+One fault of the command line was found and corrected on the way: whoever missed a message of a formation and then its stop could not read the stop, and waited until the formation expired. Now the missed messages are sent before it.
+
+Tested on Linux:
+
+- Two and three devices in one process with a provider in memory: pairing by code and by text, wrong codes, differing digits, declining, stopping, restarts in between, messages written at the same moment, no network, an unanswered send with a restart, leaving and removing. Once over the real network interfaces.
+- The tests of the command line are unchanged and pass, also the three with the local CirclePost-Cloudflare provider.
+- The Kotlin chat module passes its tests, among them a Circle formed by the Kotlin side and the command line.
+
+Not tested: `ChatDevice` against a real provider (the command line covers the same SDK calls there), a real phone.

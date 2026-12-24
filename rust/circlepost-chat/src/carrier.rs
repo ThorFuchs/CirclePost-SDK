@@ -34,13 +34,15 @@ pub enum Way<'a> {
     Lan,
 }
 
-pub enum Carrier {
+pub struct Carrier(Kind);
+
+enum Kind {
     Directory(Directory),
     Lan(Lan),
 }
 
 /// A message, and in the network the peer it came from.
-pub struct Received {
+pub(crate) struct Received {
     pub message: Vec<u8>,
     pub from: Option<String>,
 }
@@ -48,61 +50,69 @@ pub struct Received {
 impl Carrier {
     pub fn open(way: Way<'_>) -> io::Result<Self> {
         match way {
-            Way::Directory(path) => Directory::open(path).map(Carrier::Directory),
-            Way::Lan => Lan::open().map(Carrier::Lan),
+            Way::Directory(path) => Directory::open(path).map(|d| Carrier(Kind::Directory(d))),
+            Way::Lan => Lan::open().map(|lan| Carrier(Kind::Lan(lan))),
         }
     }
 
-    pub fn send(&mut self, message: &[u8]) -> io::Result<()> {
-        match self {
-            Carrier::Directory(directory) => directory.send(message),
-            Carrier::Lan(lan) => lan.carrier.send(message),
+    pub(crate) fn send(&mut self, message: &[u8]) -> io::Result<()> {
+        match &mut self.0 {
+            Kind::Directory(directory) => directory.send(message),
+            Kind::Lan(lan) => lan.carrier.send(message),
         }
     }
 
     /// Takes back a message that has become useless.
-    pub fn withdraw(&mut self, message: &[u8]) {
-        if let Carrier::Directory(directory) = self {
+    pub(crate) fn withdraw(&mut self, message: &[u8]) {
+        if let Kind::Directory(directory) = &mut self.0 {
             directory.withdraw(message);
         }
     }
 
     /// Passes on a message for somebody else. A directory shows it to all.
-    pub fn forward(&mut self, received: &Received) -> io::Result<()> {
-        match (self, &received.from) {
-            (Carrier::Lan(lan), Some(from)) => lan.carrier.forward(&received.message, from),
+    pub(crate) fn forward(&self, received: &Received) -> io::Result<()> {
+        match (&self.0, &received.from) {
+            (Kind::Lan(lan), Some(from)) => lan.carrier.forward(&received.message, from),
             _ => Ok(()),
         }
     }
 
     /// The messages that are new for this process, and who has connected and
     /// may have missed what was sent before.
-    pub fn receive(&mut self) -> io::Result<(Vec<Received>, Vec<String>)> {
-        match self {
-            Carrier::Directory(directory) => {
+    pub(crate) fn receive(&mut self) -> io::Result<(Vec<Received>, Vec<String>)> {
+        match &mut self.0 {
+            Kind::Directory(directory) => {
                 Ok((directory.receive()?.into_iter().map(|message| Received { message, from: None }).collect(), Vec::new()))
             }
-            Carrier::Lan(lan) => Ok(lan.receive()),
+            Kind::Lan(lan) => Ok(lan.receive()),
         }
     }
 
     /// Looks for the devices of these attempts, by their rendezvous tags.
-    pub fn look_for(&mut self, tags: BTreeSet<String>) -> io::Result<()> {
-        match self {
-            Carrier::Directory(_) => Ok(()),
-            Carrier::Lan(lan) => lan.look_for(tags),
+    pub(crate) fn look_for(&mut self, tags: BTreeSet<String>) -> io::Result<()> {
+        match &mut self.0 {
+            Kind::Directory(_) => Ok(()),
+            Kind::Lan(lan) => lan.look_for(tags),
+        }
+    }
+
+    /// The devices that are connected; none for a directory.
+    pub(crate) fn peers(&self) -> BTreeSet<String> {
+        match &self.0 {
+            Kind::Directory(_) => BTreeSet::new(),
+            Kind::Lan(lan) => lan.carrier.connected_peers(),
         }
     }
 
     /// Whether it reaches only those who are there now.
     pub fn is_live(&self) -> bool {
-        matches!(self, Carrier::Lan(_))
+        matches!(self.0, Kind::Lan(_))
     }
 
     /// Whether nobody has been found for a while. True once.
-    pub fn is_lonely(&mut self) -> bool {
-        match self {
-            Carrier::Lan(lan) if lan.alone_since.is_some_and(|since| since.elapsed() >= LONELY) => {
+    pub(crate) fn is_lonely(&mut self) -> bool {
+        match &mut self.0 {
+            Kind::Lan(lan) if lan.alone_since.is_some_and(|since| since.elapsed() >= LONELY) => {
                 lan.alone_since = None;
                 true
             }
@@ -111,14 +121,14 @@ impl Carrier {
     }
 
     /// Before the program ends: sends what is still queued.
-    pub async fn close(self) {
-        if let Carrier::Lan(lan) = self {
+    pub(crate) async fn close(self) {
+        if let Kind::Lan(lan) = self.0 {
             lan.carrier.close().await;
         }
     }
 }
 
-pub struct Lan {
+struct Lan {
     carrier: LanCarrier,
     events: mpsc::Receiver<LanEvent>,
     /// While it looks for others; None once somebody was there.
@@ -158,7 +168,7 @@ impl Lan {
     }
 }
 
-pub struct Directory {
+struct Directory {
     directory: PathBuf,
     /// Files that this process wrote or handed out.
     seen: HashSet<PathBuf>,
