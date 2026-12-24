@@ -21,6 +21,8 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 project="$root/demo/ios"
 derived="${CIRCLE_CHAT_DERIVED_DATA:-${TMPDIR:-/tmp}/circle-chat-derived}"
 [ -d "$root/build/xcframework/CirclePostFFI.xcframework" ] || { echo "build the XCFramework first (scripts/build-xcframework.sh)" >&2; exit 1; }
+# This checkout with its own core, not with the published one (Package.swift).
+export CIRCLEPOST_FFI_PATH=build/xcframework/CirclePostFFI.xcframework
 
 generate() { (cd "$project" && xcodegen generate --quiet); }
 build() {

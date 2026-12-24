@@ -10,7 +10,7 @@ The repository implements the client side and defines no protocol of its own. A 
 scripts/circlepost-ffi-swift-smoke.sh   # Linux: builds libcirclepost_ffi, runs all Swift tests
 ```
 
-On a Mac, the root package has the products `CirclePost` (one import for the Rust core over `libcirclepost_ffi`: client, session, formation, MLS), `CirclePostChat` and `CirclePostChatSQLite` (SDK-D16 owner decision 2, [SDK-D21](decisions/SDK-D21-s16b-circlepost-ffi.md)) once `scripts/build-xcframework.sh` has built `build/xcframework/CirclePostFFI.xcframework`; `swift test` then runs the same tests as the smoke package. Until then, and on Linux, the root package has no products. An app uses it as a local package (`.package(path: "../circlepost-sdk")`) until a hosted, checksummed XCFramework release exists (proposed in [SDK-D23](decisions/SDK-D23-apple-distribution-and-sqlite.md)).
+On a Mac, the root package has the products `CirclePost` (one import for the Rust core over `libcirclepost_ffi`: client, session, formation, MLS), `CirclePostChat` and `CirclePostChatSQLite` (SDK-D16 owner decision 2, [SDK-D21](decisions/SDK-D21-s16b-circlepost-ffi.md)) once `scripts/build-xcframework.sh` has built `build/xcframework/CirclePostFFI.xcframework`; `swift test` then runs the same tests as the smoke package. Until then, and on Linux, the root package has no products. An app uses it as a local package (`.package(path: "../circlepost-sdk")`) until the first release. [Release the Swift package](releasing.md) has the steps, and says how to work with your own build afterwards.
 
 <!-- run: not here, the tests, because other checks of the same commit run them -->
 ```bash
@@ -45,7 +45,7 @@ On a Mac, `scripts/build-xcframework.sh` builds `build/xcframework/CirclePostFFI
 | `demo/desktop` | The demo chat for computers, with Tauri, in the browser or in the terminal, on `rust/circlepost-chat` ([SDK-D26](decisions/SDK-D26-s15d-desktop-chat.md), [SDK-D27](decisions/SDK-D27-s18-terminal-chat.md)) |
 | `kotlin/` | Kotlin SDK for the JVM and Android (Gradle 9.9.4, Kotlin 2.5.0, JVM 17): `circlepost` (client, `CircleSession`, `CircleMember`, formation driver, over the Rust core), `circlepost-ffi` (UniFFI Kotlin bindings over JNA) and `circlepost-android` (Android library: native libraries, key store, storage) ([SDK-D22](decisions/SDK-D22-s17-kotlin-on-the-core.md), [README](../kotlin/README.md)) |
 | `rust/circlepost-ffi/bindings/kotlin` | Committed UniFFI Kotlin bindings, packages `org.circlepost.mls` and `org.circlepost.ffi` (generated; CI fails if they drift) |
-| `scripts/` | Bindings generator/check (Swift and Kotlin), Swift smoke runner, macOS XCFramework build, iOS demo chat (`circle-chat-ios.sh`), test of the system key store (`system-keys-test.sh`), S04 interop runner against a CirclePost-Cloudflare or CirclePost-Server checkout (`CIRCLE_INTEROP_PROVIDER=node\|swift\|monitor`, `CIRCLE_INTEROP_CLIENT=swift\|kotlin\|rust`) |
+| `scripts/` | Bindings generator/check (Swift and Kotlin), Swift smoke runner, macOS XCFramework build, iOS demo chat (`circle-chat-ios.sh`), a new app that uses the Swift package (`swift-consumer-check.sh`), the licences of the crates in the library (`third-party-notices.py`), test of the system key store (`system-keys-test.sh`), S04 interop runner against a CirclePost-Cloudflare or CirclePost-Server checkout (`CIRCLE_INTEROP_PROVIDER=node\|swift\|monitor`, `CIRCLE_INTEROP_CLIENT=swift\|kotlin\|rust`) |
 
 ## One protocol edition
 

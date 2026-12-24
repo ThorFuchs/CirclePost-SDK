@@ -123,7 +123,7 @@ scripts/circle-s04-interop.sh ../CirclePost-Cloudflare   # S04–S06: interop ag
 scripts/build-xcframework.sh            # macOS only: CirclePostFFI.xcframework + zip checksum
 ```
 
-The XCFramework holds static libraries for `aarch64-apple-ios`, the iOS simulator (`arm64` + `x86_64`) and macOS (`arm64` + `x86_64`). Deployment targets are iOS 17 and macOS 14, matching `Package.swift`. The first build ran on 2026-12-09 on macOS 27.3 with Xcode 27.2 and rustc 1.94.1. The 86 MB zip is not committed. The root `Package.swift` picks it up from `build/xcframework` as the binary target `CirclePostFFI` behind the `CirclePost` product. The first build of `CirclePostFFI.xcframework` (S16b-1) still has to run on a Mac. A hosted, checksummed zip replaces the local path once distribution is decided.
+The XCFramework holds static libraries for `aarch64-apple-ios`, the iOS simulator (`arm64` + `x86_64`) and macOS (`arm64` + `x86_64`). Deployment targets are iOS 18 and macOS 15, matching `Package.swift`. The first build ran on 2026-12-09 on macOS 27.3 with Xcode 27.2 and rustc 1.94.1. The 86 MB zip is not committed. The root `Package.swift` picks it up from `build/xcframework` as the binary target `CirclePostFFI` behind the `CirclePost` product. A hosted zip replaces the local path with the [first release](../../docs/releasing.md).
 
 ## Evidence
 

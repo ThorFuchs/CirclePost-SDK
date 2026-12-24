@@ -85,7 +85,15 @@ Steps:
 - `.github/workflows/bridge-release.yml`: builds the draft release of §2 step 1, started by hand on `main`. **Not run yet.**
 - `scripts/build-xcframework.sh` builds for iOS 18 and macOS 15.
 
-Not done: the manifest with the release address (§2 steps 2 and 3) and `CIRCLEPOST_FFI_PATH`. Both need the first published release.
+Prepared on 2026-12-24 for the first release, with the steps in [releasing.md](../releasing.md):
+
+- `Package.swift` has the constant `bridgeRelease`, still `nil`. With a version and a checksum it names the published file. `CIRCLEPOST_FFI_PATH` always comes first. The test for a local file stays only while there is no release.
+- `swift-linux` checks the manifest with `swift package dump-package`, without a release, with one, and with `CIRCLEPOST_FFI_PATH`.
+- `scripts/swift-consumer-check.sh` builds and runs a new app that depends on the package: by path with the local build, by Git address with the published file.
+- `apple.yml` has the job `published-release` for §2 step 3. It runs only in a pull request that changes `bridgeRelease`.
+- The draft also carries `THIRD-PARTY-NOTICES.txt`, because the library contains about 190 crates whose licences ask for it. It is marked as a pre-release: the website job stops at the first stable release.
+
+Not done: running `bridge-release.yml`, publishing, and the pull request that sets `bridgeRelease`.
 
 **Compile options.** Apple's SQLite is built with `THREADSAFE=2`, `DEFAULT_WAL_SYNCHRONOUS=1`, `DQS=3` and without extension loading. The core depends on none of the other defaults of our copy:
 
