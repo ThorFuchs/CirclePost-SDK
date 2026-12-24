@@ -74,6 +74,12 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Native libraries
         run: ANDROID_NDK_HOME="$(ls -d "$ANDROID_HOME"/ndk/29.* | tail -1)" scripts/build-android-libs.sh
+      # Gradle would download them too, but at times it does not see an image
+      # that it has just installed, and then fails.
+      - name: Emulator and system images
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install emulator \
+            "system-images;android-29;default;x86_64" "system-images;android-36;google_apis;x86_64" > /dev/null
       - name: Android library and demo app, tests on emulators
         run: |
           kotlin/gradlew --project-dir kotlin --console=plain --no-daemon \
