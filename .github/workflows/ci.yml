@@ -15,10 +15,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift --version
-      # The root package has no targets without the XCFramework (Linux): this
-      # checks the manifest only. The Swift sources and tests run in the
-      # swift-smoke step of the rust job, against the cargo-built core.
-      - run: swift build
+      # The XCFramework of the root package is for Apple platforms: this checks
+      # the manifest only, without and with a published release. The Swift
+      # sources and tests run in the swift-smoke step of the rust job, against
+      # the cargo-built core.
+      - run: swift package dump-package > /dev/null
+      - name: The manifest with a release
+        run: |
+          sed -i 's/^let bridgeRelease\(.*\) = .*/let bridgeRelease\1 = ("0.0.0", "'"$(printf '0%.0s' {1..64})"'")/' Package.swift
+          swift package dump-package | grep -q 'bridge-v0.0.0/CirclePostFFI.xcframework.zip'
+          CIRCLEPOST_FFI_PATH=build/xcframework/CirclePostFFI.xcframework swift package dump-package > local.json
+          grep -q '"path" : "build/xcframework/CirclePostFFI.xcframework"' local.json
+          ! grep -q 'bridge-v' local.json
 
   rust:
     runs-on: ubuntu-24.04
@@ -35,6 +43,8 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -qy --no-install-recommends gnome-keyring dbus-daemon
           scripts/system-keys-test.sh
+      - name: Licences of the crates in the library are current
+        run: scripts/third-party-notices.py --check
       - name: UniFFI Swift and Kotlin bindings are current
         run: scripts/circlepost-ffi-bindings.sh --check
       # Kotlin SDK (kotlin/): CirclePost client, the circlepost-ffi bindings over JNA

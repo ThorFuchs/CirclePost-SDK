@@ -9,21 +9,38 @@ var targets: [Target] = []
 // module (SDK-D21 §3.7): the committed UniFFI Swift bindings of
 // rust/circlepost-ffi (namespaces circlepost_mls and circlepost_ffi, symlinked
 // into Sources/CirclePost/FFI) plus the Swift client, formation and session
-// layers, over the CirclePostFFI.xcframework that scripts/build-xcframework.sh
-// builds on a Mac. The XCFramework is not committed: until it has been built
-// (and on Linux), the package has no products. On Linux the same sources build
-// and test in rust/circlepost-ffi/swift-smoke against the cargo-built library.
-// Consumers use this package by local path for now; a hosted, checksummed
-// release artifact replaces the path once distribution is decided.
-let xcframework = "build/xcframework/CirclePostFFI.xcframework"
-if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + xcframework) {
+// layers, over CirclePostFFI.xcframework. On Linux the same sources build and
+// test in rust/circlepost-ffi/swift-smoke against the cargo-built library.
+//
+// The XCFramework comes from (SDK-D23 §2, docs/releasing.md):
+// 1. the path in CIRCLEPOST_FFI_PATH, relative to this directory: for work on
+//    the SDK, after scripts/build-xcframework.sh;
+// 2. the published release below;
+// 3. while there is no release: the output of scripts/build-xcframework.sh.
+//    Without it the package has no products.
+let bridgeRelease: (version: String, checksum: String)? = nil
+
+let built = "build/xcframework/CirclePostFFI.xcframework"
+var core: Target?
+if let path = Context.environment["CIRCLEPOST_FFI_PATH"], !path.isEmpty {
+    core = .binaryTarget(name: "CirclePostFFI", path: path)
+} else if let release = bridgeRelease {
+    core = .binaryTarget(
+        name: "CirclePostFFI",
+        url: "https://github.com/ThorFuchs/CirclePost-SDK/releases/download/bridge-v\(release.version)/CirclePostFFI.xcframework.zip",
+        checksum: release.checksum
+    )
+} else if FileManager.default.fileExists(atPath: Context.packageDirectory + "/" + built) {
+    core = .binaryTarget(name: "CirclePostFFI", path: built)
+}
+if let core {
     // SDK-D16 owner decision 2: one product CirclePost; the chat libraries
     // stay separate (CirclePostChat, CirclePostChatSQLite).
     products.append(.library(name: "CirclePost", targets: ["CirclePost"]))
     products.append(.library(name: "CirclePostChat", targets: ["CircleChatKit"]))
     products.append(.library(name: "CirclePostChatSQLite", targets: ["CircleChatSQLite"]))
     targets += [
-        .binaryTarget(name: "CirclePostFFI", path: xcframework),
+        core,
         .target(
             name: "CirclePost",
             dependencies: ["CirclePostFFI", .product(name: "Crypto", package: "swift-crypto")],
