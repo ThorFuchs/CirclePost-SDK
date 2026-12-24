@@ -1,0 +1,107 @@
+name: Pictures
+
+# Takes the pictures of the demo apps that the documentation shows: two iOS
+# simulators, an Android emulator and two windows on Linux. They are kept as
+# artifacts. Nobody has to trust a picture that was made by hand.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/pictures.yml
+      - demo/desktop/tests/pictures.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pictures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ThorFuchs/CirclePost-Cloudflare
+          path: provider
+      - run: brew install xcodegen
+      - run: scripts/build-xcframework.sh
+      - name: Two simulators
+        run: |
+          runtime="$(xcrun simctl list runtimes --json | jq -r '[.runtimes[] | select(.isAvailable and .platform == "iOS")] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier')"
+          echo "$runtime"
+          for name in ANNA BEN; do
+            udid="$(xcrun simctl create "$name" com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$runtime")"
+            xcrun simctl bootstatus "$udid" -b
+            xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100
+            echo "$name=$udid" >> "$GITHUB_ENV"
+          done
+      - name: The two-device test, which takes the pictures
+        run: |
+          mkdir -p "$RUNNER_TEMP/shared"
+          TMPDIR="$RUNNER_TEMP/shared" CIRCLE_CHAT_DERIVED_DATA="$RUNNER_TEMP/derived" CIRCLE_CHAT_FLOWS=code \
+            CIRCLE_CHAT_CLOUDFLARE="$GITHUB_WORKSPACE/provider" scripts/circle-chat-ios.sh uitest "$ANNA" "$BEN"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-ios
+          path: |
+            ${{ runner.temp }}/shared/**/code/*.png
+            ${{ runner.temp }}/shared/**/code/*.log
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Allow KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: ANDROID_NDK_HOME="$(ls -d "$ANDROID_HOME"/ndk/29.* | tail -1)" scripts/build-android-libs.sh
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install emulator "system-images;android-29;default;x86_64" > /dev/null'
+      - name: The test on the emulator, which takes the pictures
+        run: |
+          kotlin/gradlew --project-dir kotlin --console=plain --no-daemon \
+            -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect :demo-android:api29DebugAndroidTest
+      - run: find demo/android/build/outputs -name '*.png'
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-android
+          path: demo/android/build/outputs/**/*.png
+          if-no-files-found: error
+
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ThorFuchs/CirclePost-Server
+          path: provider
+      - run: sudo apt-get update -q && sudo apt-get install -qy libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev webkit2gtk-driver xvfb
+      - run: swift build --package-path provider/server --product circle-provider
+      - run: cargo build --locked
+        working-directory: demo/desktop
+      - name: Two windows
+        run: |
+          provider/server/.build/debug/circle-provider --capabilities provider/vendor/circlepost-spec/capabilities-core.json \
+            --origin https://delivery.example:8443 --port 8787 --dir "$RUNNER_TEMP/provider" > "$RUNNER_TEMP/provider.log" 2>&1 &
+          for _ in $(seq 50); do grep -q '"listen"' "$RUNNER_TEMP/provider.log" && break; sleep 0.2; done
+          xvfb-run -a python3 demo/desktop/tests/pictures.py --port 8787 --out "$RUNNER_TEMP/pictures"
+          kill %1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pictures-desktop
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: error

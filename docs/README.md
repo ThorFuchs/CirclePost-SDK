@@ -9,7 +9,7 @@
 
 ## Look at the site
 
-You need Rust, Swift 6.4, a JDK 17 or later and Python 3.12, and a commit to build from. With an Android SDK (`ANDROID_HOME`) the Kotlin reference includes the Android library.
+You need Rust, Swift 6.4, a JDK 17 or later and Python 3.12, and a commit to build from. With an Android SDK (`ANDROID_HOME`) the Kotlin reference includes the Android library. On Linux the Swift reference only names the types that exist on Apple systems alone; CI takes them from a Mac.
 
 ```bash
 python3 -m venv /tmp/docs-venv
