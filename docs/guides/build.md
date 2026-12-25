@@ -1,7 +1,7 @@
-<!-- description: Build the SDK for Swift, Kotlin and Rust. There is no download yet. -->
+<!-- description: Build the SDK for Swift, Kotlin and Rust from a checkout. -->
 # Build it
 
-There is no release to download yet: no hosted XCFramework, no crates.io release and no Maven artifact. You build the SDK from a checkout.
+An app does not need this page: it loads a version, see [Add it to an app](install.md). Build from a checkout to change the SDK or to use a commit after the last version.
 
 <!-- run: not here, the clone, because CI has the checkout already -->
 ```bash
@@ -20,7 +20,7 @@ On a Mac with Xcode, build the XCFramework once. It holds the Rust core for iOS,
 scripts/build-xcframework.sh
 ```
 
-Then add the checkout to your app as a local package. It needs iOS 18 or macOS 15.
+Then add the checkout to your app as a local package. It needs iOS 18 or macOS 15. The package takes your build only if `CIRCLEPOST_FFI_PATH=build/xcframework/CirclePostFFI.xcframework` is set, and the published one otherwise.
 
 | Product | `import` | Content |
 |---|---|---|
@@ -28,7 +28,7 @@ Then add the checkout to your app as a local package. It needs iOS 18 or macOS 1
 | `CirclePostChat` | `CircleChatKit` | The logic of a chat app: formation over a carrier, messages, history |
 | `CirclePostChatSQLite` | `CircleChatSQLite` | The history of the chat in SQLite |
 
-The products have the newer names; the modules keep theirs for now. Without the XCFramework the package has no products. On Linux the package `rust/circlepost-ffi/swift-smoke` builds the same sources.
+The products have the newer names; the modules keep theirs for now. On Linux the package `rust/circlepost-ffi/swift-smoke` builds the same sources.
 
 ## Kotlin
 

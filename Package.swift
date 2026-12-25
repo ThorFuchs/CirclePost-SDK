@@ -18,7 +18,7 @@ var targets: [Target] = []
 // 2. the published release below;
 // 3. while there is no release: the output of scripts/build-xcframework.sh.
 //    Without it the package has no products.
-let bridgeRelease: (version: String, checksum: String)? = nil
+let bridgeRelease: (version: String, checksum: String)? = ("0.1.0", "2637bb89eb340739dff040a67bb51f04da366f84165675faa9d207d31b6cb8e2")
 
 let built = "build/xcframework/CirclePostFFI.xcframework"
 var core: Target?

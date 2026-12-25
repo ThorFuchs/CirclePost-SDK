@@ -66,4 +66,4 @@ kotlin/gradlew --project-dir kotlin :circlepost-android:api29DebugAndroidTest
 
 ## Not yet
 
-- No published artifact, and no run on a real Android device.
+- Nothing on Maven Central, and no run on a real Android device.

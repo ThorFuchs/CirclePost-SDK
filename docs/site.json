@@ -7,10 +7,10 @@
   "lead": "Add private, end-to-end encrypted Circles to an app. No accounts, no phone numbers, and a server that cannot read the messages.",
   "actions": [
     { "title": "Your first Circle", "address": "guides/first-circle/" },
-    { "title": "Build it", "address": "guides/build/" }
+    { "title": "Add it to an app", "address": "guides/install/" }
   ],
   "groups": [
-    { "title": "Start", "pages": ["docs/guides/first-circle.md", "docs/guides/build.md", "docs/guides/command-line.md"] },
+    { "title": "Start", "pages": ["docs/guides/install.md", "docs/guides/first-circle.md", "docs/guides/build.md", "docs/guides/command-line.md"] },
     {
       "title": "Guides",
       "pages": [
@@ -74,9 +74,9 @@
     }
   ],
   "open": [
-    "There is no release and no package to download. This site shows a commit of the main branch.",
+    "Version 0.1.0 is a preview without support. This site shows a commit of the main branch, which can be newer.",
     "All 235 conformance cases are NOT_RUN, and nobody has reviewed the security independently.",
     "Nothing has run on a real phone yet, only on simulators and emulators."
   ],
-  "openShort": ["No release", "Conformance NOT_RUN", "No real phone yet"]
+  "openShort": ["Preview only", "Conformance NOT_RUN", "No real phone yet"]
 }

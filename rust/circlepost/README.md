@@ -2,7 +2,7 @@
 
 The CirclePost SDK for Rust applications on tokio ([SDK-D24](../../docs/decisions/SDK-D24-s15c-rust-sdk-and-cli.md)). The protocol runs in [`circlepost-core`](../circlepost-core/README.md) and the MLS state in [`circlepost-mls`](../circlepost-mls/README.md). This crate adds the transport, the key store and the types that connect them. The names follow the Swift module `CirclePost` and the Kotlin package `org.circlepost`.
 
-It is not published to crates.io.
+It is not published to crates.io: use it from Git with the tag of a version.
 
 | Type | Content |
 |---|---|

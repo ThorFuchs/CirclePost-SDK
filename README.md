@@ -35,16 +35,16 @@ CirclePost-Spec defines what both sides must do.
 | [CirclePost-Spec](https://github.com/ThorFuchs/CirclePost-Spec) | The protocol: normative text, OpenAPI, test vectors and conformance catalogue |
 | **CirclePost-SDK** (this repository) | The client side: a Rust core with Swift and Kotlin SDKs, and a demo chat |
 | [CirclePost-Server](https://github.com/ThorFuchs/CirclePost-Server) | A self-hosted Delivery Service in Swift, and the Circle Monitor app for macOS |
-| [CirclePost-Cloudflare](https://github.com/ThorFuchs/CirclePost-Cloudflare) | A Delivery Service on Cloudflare Workers and Durable Objects, as a deployment example |
+| [CirclePost-Cloudflare](https://github.com/ThorFuchs/CirclePost-Cloudflare) | A Delivery Service on Cloudflare Workers and Durable Objects, with a setup page |
 | [CirclePost](https://github.com/ThorFuchs/CirclePost) | The start page, and the [Playground](https://thorfuchs.github.io/CirclePost/playground/): a Mac app that runs the server and several people in one window |
 
 The specification decides. A change to the protocol starts there as a numbered [erratum](https://github.com/ThorFuchs/CirclePost-Spec/blob/main/spec/errata/README.md), and the implementations follow.
 
 ## Start
 
-There is no download yet: [build it](docs/guides/build.md) from a checkout. [Your first Circle](docs/guides/first-circle.md) then shows the same path in every language: form a Circle, send, pull and leave.
+[Add it to an app](docs/guides/install.md) has the lines for each language, and [Build it](docs/guides/build.md) the way from a checkout. [Your first Circle](docs/guides/first-circle.md) then shows the same path in every language: form a Circle, send, pull and leave.
 
-**Swift**, for iOS 18 and macOS 15. On a Mac, `scripts/build-xcframework.sh` builds the core. Then add the checkout as a local package.
+**Swift**, for iOS 18 and macOS 15. Add the package `https://github.com/ThorFuchs/CirclePost-SDK.git` with the exact version 0.1.0.
 
 <!-- from: rust/circlepost-ffi/swift-smoke/Tests/CircleInteropTests/GuideTests.swift#member -->
 ```swift
@@ -53,7 +53,7 @@ try await member.recover()
 let session = try member.session()
 ```
 
-**Kotlin**, for the JVM and Android 10. `cargo build --lib -p circlepost-ffi` in `rust/` builds the core.
+**Kotlin**, for the JVM and Android 10. The release has a Maven repository as a zip file.
 
 <!-- from: kotlin/circlepost-chat/src/test/kotlin/org/circlepost/chat/GuideTest.kt#member -->
 ```kotlin
@@ -62,7 +62,7 @@ member.recover()
 val session = member.session()
 ```
 
-**Rust**, for macOS, Windows and Linux. Use the crate `rust/circlepost` by its path.
+**Rust**, for macOS, Windows and Linux. Use the crate `circlepost` from Git with the tag `0.1.0`.
 
 <!-- from: rust/circlepost-chat/tests/guide.rs#member -->
 ```rust
@@ -81,12 +81,13 @@ circlepost-cli -p anna send "Hello Eva"
 
 ## Status
 
-There is no supported release yet, and no conformance or security claim. The tests of the Swift, Kotlin and Rust SDKs run on Linux, macOS, the iOS simulator and the Android emulator, not on real phones. [Status](docs/status.md) lists what was tested where, and the [roadmap](docs/roadmap.md) what comes next.
+Version 0.1.0 is a preview for developers. There is no supported release yet, and no conformance or security claim. The tests of the Swift, Kotlin and Rust SDKs run on Linux, macOS, the iOS simulator and the Android emulator, not on real phones. [Status](docs/status.md) lists what was tested where, and the [roadmap](docs/roadmap.md) what comes next.
 
 ## Documentation
 
 The [website](https://thorfuchs.github.io/CirclePost-SDK/) shows these pages for the main branch, together with the references for Swift, Kotlin and Rust.
 
+- **Start:** [Add it to an app](docs/guides/install.md) · [Your first Circle](docs/guides/first-circle.md) · [Build it](docs/guides/build.md)
 - **Guides:** [Formation](docs/guides/formation.md) · [Sessions](docs/guides/sessions.md) · [Keys and storage](docs/guides/keys-and-storage.md) · [Recovery after a crash](docs/guides/recovery.md) · [The states of a message](docs/guides/message-states.md) · [Client admission](docs/guides/admission.md) · [Command line](docs/guides/command-line.md)
 - **Demo apps:** [Circle Chat](docs/guides/demos.md) for iOS, Android and computers
 - **Project:** [Work on the SDK](docs/development.md) · [Decisions](docs/decisions.md) · [How the site is built](docs/README.md)

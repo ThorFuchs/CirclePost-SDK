@@ -6,7 +6,7 @@
 
 ## 1. Problem
 
-The Swift package has a prepared release. Whoever uses Kotlin, Rust or the command line tool has to build from a checkout, with Rust, a JDK and for Android the NDK.
+The Swift package loads its Rust core from a release. Whoever uses Kotlin, Rust or the command line tool has to build from a checkout, with Rust, a JDK and for Android the NDK.
 
 ## 2. Choices
 

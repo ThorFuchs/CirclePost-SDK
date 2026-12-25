@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (not released yet)
+## 0.1.0 (2026-12-25)
 
 The first pre-release of the SDK: for Swift (iOS 18, macOS 15), Kotlin (JVM 17, Android 10), Rust and the command line. It is for trying things out: there is no support, and the interface can change with every version. Use an exact version.
 

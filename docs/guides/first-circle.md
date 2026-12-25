@@ -3,7 +3,7 @@
 
 Anna and Eva form a Circle, Anna writes to Eva, Eva reads it, and Anna leaves. Every language takes the same steps, because the same Rust core decides them.
 
-You need a [local server](https://github.com/ThorFuchs/CirclePost-Server/blob/main/docs/guides/quick-start.md) and the SDK [built on your computer](build.md). `server` stands for the origin the server was started with, `transport` for the connection to it and `keys` for a [key store](keys-and-storage.md).
+You need a [local server](https://github.com/ThorFuchs/CirclePost-Server/blob/main/docs/guides/quick-start.md) and the SDK, [as a download](install.md) or [built on your computer](build.md). `server` stands for the origin the server was started with, `transport` for the connection to it and `keys` for a [key store](keys-and-storage.md).
 
 <!-- tabs -->
 
