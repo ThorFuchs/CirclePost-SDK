@@ -48,4 +48,4 @@ jobs:
           gh release create "bridge-v$VERSION" "$zip" rust/circlepost-ffi/THIRD-PARTY-NOTICES.txt \
             --draft --prerelease --target "$GITHUB_SHA" --title "CirclePostFFI $VERSION" \
             --notes "The Rust core of the Swift package as a binary target, built from $GITHUB_SHA. An app does not load it by hand: it adds the package. THIRD-PARTY-NOTICES.txt has the licences of the crates inside. Checksum: \`$checksum\`"
-          echo "\`let bridgeRelease: (version: String, checksum: String)? = (\"$VERSION\", \"$checksum\")\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`let bridgeRelease: (version: String, checksum: String) = (\"$VERSION\", \"$checksum\")\`" >> "$GITHUB_STEP_SUMMARY"

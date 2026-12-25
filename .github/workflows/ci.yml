@@ -16,14 +16,13 @@ jobs:
       - uses: actions/checkout@v4
       - run: swift --version
       # The XCFramework of the root package is for Apple platforms: this checks
-      # the manifest only, without and with a published release. The Swift
+      # the manifest only, with the published core and with a local one. The Swift
       # sources and tests run in the swift-smoke step of the rust job, against
       # the cargo-built core.
-      - run: swift package dump-package > /dev/null
-      - name: The manifest with a release
+      - name: The manifest
         run: |
-          sed -i 's/^let bridgeRelease\(.*\) = .*/let bridgeRelease\1 = ("0.0.0", "'"$(printf '0%.0s' {1..64})"'")/' Package.swift
-          swift package dump-package | grep -q 'bridge-v0.0.0/CirclePostFFI.xcframework.zip'
+          swift package dump-package > published.json
+          grep -q '/bridge-v[0-9.]*/CirclePostFFI.xcframework.zip' published.json
           CIRCLEPOST_FFI_PATH=build/xcframework/CirclePostFFI.xcframework swift package dump-package > local.json
           grep -q '"path" : "build/xcframework/CirclePostFFI.xcframework"' local.json
           ! grep -q 'bridge-v' local.json

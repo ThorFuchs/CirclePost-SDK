@@ -42,9 +42,9 @@ The specification decides. A change to the protocol starts there as a numbered [
 
 ## Start
 
-There is no download yet: [build it](docs/guides/build.md) from a checkout. [Your first Circle](docs/guides/first-circle.md) then shows the same path in every language: form a Circle, send, pull and leave.
+Swift has a first pre-release. Kotlin and Rust are [built from a checkout](docs/guides/build.md). [Your first Circle](docs/guides/first-circle.md) then shows the same path in every language: form a Circle, send, pull and leave.
 
-**Swift**, for iOS 18 and macOS 15. On a Mac, `scripts/build-xcframework.sh` builds the core. Then add the checkout as a local package.
+**Swift**, for iOS 18 and macOS 15. Add the package `https://github.com/ThorFuchs/CirclePost-SDK.git` with the exact version `0.1.0` ([what is in it](CHANGELOG.md)).
 
 <!-- from: rust/circlepost-ffi/swift-smoke/Tests/CircleInteropTests/GuideTests.swift#member -->
 ```swift
@@ -81,7 +81,7 @@ circlepost-cli -p anna send "Hello Eva"
 
 ## Status
 
-There is no supported release yet, and no conformance or security claim. The tests of the Swift, Kotlin and Rust SDKs run on Linux, macOS, the iOS simulator and the Android emulator, not on real phones. [Status](docs/status.md) lists what was tested where, and the [roadmap](docs/roadmap.md) what comes next.
+There is a first pre-release for Swift but no supported release, and no conformance or security claim. The tests of the Swift, Kotlin and Rust SDKs run on Linux, macOS, the iOS simulator and the Android emulator, not on real phones. [Status](docs/status.md) lists what was tested where, and the [roadmap](docs/roadmap.md) what comes next.
 
 ## Documentation
 

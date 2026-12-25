@@ -1,7 +1,7 @@
 <!-- description: What has been tested, on which platform, and what has not. -->
 # Status
 
-There is no supported release yet, and no conformance or security claim. This page lists what ran and where. A simulator or an emulator is not a device, and nothing here has run on a real phone.
+There is a first pre-release for Swift but no supported release, and no conformance or security claim. This page lists what ran and where. A simulator or an emulator is not a device, and nothing here has run on a real phone.
 
 ## At a glance
 

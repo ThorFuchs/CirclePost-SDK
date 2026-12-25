@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (not released yet)
+## 0.1.0 (2026-12-25)
 
 The first pre-release of the Swift package, for iOS 18 and macOS 15. It is for trying things out: there is no support, and the interface can change with every version. Use an exact version.
 

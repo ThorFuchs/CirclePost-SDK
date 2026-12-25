@@ -40,7 +40,7 @@ jobs:
           now="$(line HEAD)"
           [ -n "$now" ] || { echo "no bridgeRelease in Package.swift" >&2; exit 1; }
           changed=false
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$now" != "$(line HEAD^1)" ] && [[ "$now" != *"= nil" ]]; then changed=true; fi
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$now" != "$(line HEAD^1)" ]; then changed=true; fi
           echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
 
   # The published file, as an app gets it: SwiftPM compares its checksum.

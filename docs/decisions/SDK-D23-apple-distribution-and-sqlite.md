@@ -1,6 +1,6 @@
 # SDK-D23 — Apple distribution and one SQLite
 
-**Status:** ACCEPTED — owner decision 2026-12-22 ("Ja, SQLite vom System": §2 and option A of §3). The Rust side and the workflows are implemented (§6) and checked on a Mac (§5); `bridge-release.yml` has not run yet. Releases and tags are made by the owner only.
+**Status:** ACCEPTED — owner decision 2026-12-22 ("Ja, SQLite vom System": §2 and option A of §3). The Rust side and the workflows are implemented (§6) and checked on a Mac (§5); the first release is `0.1.0` (§6). Releases and tags are made by the owner only.
 **Date:** 2026-12-22
 **Baseline:** [SDK-D21](SDK-D21-s16b-circlepost-ffi.md) (one binary target `CirclePostFFI`, one module `CirclePost`). No wire format and no public Swift API changes.
 
@@ -82,18 +82,18 @@ Steps:
 - `Package.swift`: the target `CirclePost` links `sqlite3`.
 - `scripts/system-sqlite-test.sh` (CI job `rust`): the two crates on Linux against SQLite 3.43.2 with the options in which Apple's build differs from our copy. 94 tests pass, the static library defines no SQLite function, and every SQLite function it names exists in 3.43.2.
 - `scripts/apple-sqlite-check.sh` and `.github/workflows/apple.yml`: XCFramework, symbol check of every slice, SQLite versions and `swift test` on a `macos-15` runner, which has iOS 18 simulators. Both scripts pass on a Mac.
-- `.github/workflows/bridge-release.yml`: builds the draft release of §2 step 1, started by hand on `main`. **Not run yet.**
+- `.github/workflows/bridge-release.yml`: builds the draft release of §2 step 1, started by hand on `main`.
 - `scripts/build-xcframework.sh` builds for iOS 18 and macOS 15.
 
 Prepared on 2026-12-24 for the first release, with the steps in [releasing.md](../releasing.md):
 
-- `Package.swift` has the constant `bridgeRelease`, still `nil`. With a version and a checksum it names the published file. `CIRCLEPOST_FFI_PATH` always comes first. The test for a local file stays only while there is no release.
-- `swift-linux` checks the manifest with `swift package dump-package`, without a release, with one, and with `CIRCLEPOST_FFI_PATH`.
+- `Package.swift` has the constant `bridgeRelease` with the version and checksum of the published file. `CIRCLEPOST_FFI_PATH` comes first. The test for a local file is gone.
+- `swift-linux` checks the manifest with `swift package dump-package`, without and with `CIRCLEPOST_FFI_PATH`.
 - `scripts/swift-consumer-check.sh` builds and runs a new app that depends on the package: by path with the local build, by Git address with the published file.
 - `apple.yml` has the job `published-release` for §2 step 3. It runs only in a pull request that changes `bridgeRelease`.
 - The draft also carries `THIRD-PARTY-NOTICES.txt`, because the library contains about 190 crates whose licences ask for it. It is marked as a pre-release: the website job stops at the first stable release.
 
-Not done: running `bridge-release.yml`, publishing, and the pull request that sets `bridgeRelease`.
+**First release (2026-12-25).** The owner ran `bridge-release.yml` on `23b8bc2` and got `bridge-v0.1.0`, a file of 91 MB. The pull request that names it in `Package.swift` tests the published file with the job `published-release`.
 
 **Compile options.** Apple's SQLite is built with `THREADSAFE=2`, `DEFAULT_WAL_SYNCHRONOUS=1`, `DQS=3` and without extension loading. The core depends on none of the other defaults of our copy:
 

@@ -1,7 +1,27 @@
-<!-- description: Build the SDK for Swift, Kotlin and Rust. There is no download yet. -->
+<!-- description: Add the Swift package to an app, or build the SDK from a checkout. -->
 # Build it
 
-There is no release to download yet: no hosted XCFramework, no crates.io release and no Maven artifact. You build the SDK from a checkout.
+Swift has a first pre-release that an app loads by its address. Kotlin and Rust have no download yet, neither on Maven nor on crates.io: you build them from a checkout.
+
+## Add the Swift package
+
+In Xcode, choose *File*, *Add Package Dependencies* and enter `https://github.com/ThorFuchs/CirclePost-SDK.git` with the exact version `0.1.0`. In a `Package.swift` it is this dependency:
+
+```text
+.package(url: "https://github.com/ThorFuchs/CirclePost-SDK.git", exact: "0.1.0")
+```
+
+It needs iOS 18 or macOS 15. SwiftPM downloads the Rust core as an XCFramework of about 90 MB, so you do not need Rust. Use an exact version: each one can change the interface, and the branch `main` can be ahead of the core that it names. The [changelog](../../CHANGELOG.md) says what to expect.
+
+| Product | `import` | Content |
+|---|---|---|
+| `CirclePost` | `CirclePost` | Client, session, keys, formation: everything an app needs |
+| `CirclePostChat` | `CircleChatKit` | The logic of a chat app: formation over a carrier, messages, history |
+| `CirclePostChatSQLite` | `CircleChatSQLite` | The history of the chat in SQLite |
+
+The products have the newer names; the modules keep theirs for now.
+
+## Get a checkout
 
 <!-- run: not here, the clone, because CI has the checkout already -->
 ```bash
@@ -9,9 +29,9 @@ git clone https://github.com/ThorFuchs/CirclePost-SDK.git
 cd CirclePost-SDK
 ```
 
-You need [Rust](https://rustup.rs) for every language. The first build takes a few minutes.
+You need [Rust](https://rustup.rs) for every language here. The first build takes a few minutes.
 
-## Swift
+## Swift from the checkout
 
 On a Mac with Xcode, build the XCFramework once. It holds the Rust core for iOS, the iOS simulator and macOS.
 
@@ -20,15 +40,7 @@ On a Mac with Xcode, build the XCFramework once. It holds the Rust core for iOS,
 scripts/build-xcframework.sh
 ```
 
-Then add the checkout to your app as a local package. It needs iOS 18 or macOS 15.
-
-| Product | `import` | Content |
-|---|---|---|
-| `CirclePost` | `CirclePost` | Client, session, keys, formation: everything an app needs |
-| `CirclePostChat` | `CircleChatKit` | The logic of a chat app: formation over a carrier, messages, history |
-| `CirclePostChatSQLite` | `CircleChatSQLite` | The history of the chat in SQLite |
-
-The products have the newer names; the modules keep theirs for now. Without the XCFramework the package has no products. On Linux the package `rust/circlepost-ffi/swift-smoke` builds the same sources.
+Then add the checkout to your app as a local package. It uses the published core until you set the environment variable `CIRCLEPOST_FFI_PATH` to `build/xcframework/CirclePostFFI.xcframework` for `swift` or `xcodebuild`. On Linux the package `rust/circlepost-ffi/swift-smoke` builds the same sources.
 
 ## Kotlin
 
