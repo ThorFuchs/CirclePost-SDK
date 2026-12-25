@@ -25,7 +25,14 @@ For the JVM 17 and Android 10. The packages are not on Maven Central. Load `circ
 maven(uri("circlepost-maven")) { content { includeGroup("io.github.thorfuchs.circlepost") } }
 ```
 
-An Android app needs one line. The libraries are for `arm64-v8a` and `x86_64`:
+The packages are built with Kotlin 2.5, so an app needs that version too. The Android Gradle plugin brings an older one with it. Name the version in the `plugins` block of the top `build.gradle.kts`:
+
+<!-- from: scripts/kotlin-consumer-check.sh#android-kotlin -->
+```kotlin
+kotlin("android") version "2.5.0" apply false
+```
+
+An Android app then needs one dependency. The libraries are for `arm64-v8a` and `x86_64`:
 
 <!-- from: scripts/kotlin-consumer-check.sh#android -->
 ```kotlin

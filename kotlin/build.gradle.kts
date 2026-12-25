@@ -66,10 +66,11 @@ subprojects {
             }
         }
     }
-    afterEvaluate {
-        val component = components.findByName(if (name == "circlepost-android") "release" else "java")
-        extensions.configure<PublishingExtension> {
-            publications.create<MavenPublication>("maven") { from(component) }
-        }
+    // The Android plugin adds its component late, and from(null) would publish
+    // a module without files: so when it is there.
+    val wanted = if (name == "circlepost-android") "release" else "java"
+    components.matching { it.name == wanted }.all {
+        val component = this
+        extensions.configure<PublishingExtension> { publications.create<MavenPublication>("maven") { from(component) } }
     }
 }

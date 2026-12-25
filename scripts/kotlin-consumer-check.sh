@@ -15,6 +15,7 @@ work="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$work"' EXIT
 grep -q "circlepost:circlepost:$version\")" "$0" || { echo "this script and docs/guides/install.md name another version than $version" >&2; exit 1; }
 plugin() { sed -n "s/.*\(id(\"$1\")\|kotlin(\"$1\")\) version \"\([^\"]*\)\".*/\2/p" "$root/kotlin/build.gradle.kts"; }
+grep -q "kotlin(\"android\") version \"$(plugin jvm)\" apply false" "$0" || { echo "this script and docs/guides/install.md name another Kotlin than $(plugin jvm)" >&2; exit 1; }
 
 settings() { # directory
   mkdir -p "$1"
@@ -67,7 +68,12 @@ env -u CIRCLEPOST_FFI_LIB_DIR "$root/kotlin/gradlew" --project-dir "$work/jvm" -
 [ -d "$maven/io/github/thorfuchs/circlepost/circlepost-android" ] || { echo "no Android library in $maven" >&2; exit 1; }
 settings "$work/android"
 cat > "$work/android/build.gradle.kts" <<EOF
-plugins { id("com.android.application") version "$(plugin com.android.application)" }
+plugins {
+    id("com.android.application") version "$(plugin com.android.application)"
+    // guide: android-kotlin
+    kotlin("android") version "2.5.0" apply false
+    // guide: end
+}
 android {
     namespace = "org.example.app"
     compileSdk = 37
