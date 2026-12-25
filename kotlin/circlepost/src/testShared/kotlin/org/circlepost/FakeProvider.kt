@@ -52,7 +52,10 @@ class FakeProvider : CirclePostTransport {
     /** Rotations seen for a Circle, by new keyID. */
     fun rotations(circleId: CircleId): Map<String, Boolean> = circles.getValue(circleId.text).rotations.mapValues { it.value.confirmed }
 
-    override suspend fun send(request: SignedRequest, responseLimit: Int): HttpResponse {
+    /** One request at a time: two devices in a test ask from threads of their own. */
+    override suspend fun send(request: SignedRequest, responseLimit: Int): HttpResponse = synchronized(this) { answer(request) }
+
+    private fun answer(request: SignedRequest): HttpResponse {
         val target = request.targetUri.removePrefix(FAKE_ORIGIN)
         val member = request.header("CirclePost-Member-ID") ?: ""
         val body = request.body ?: Octets.EMPTY

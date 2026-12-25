@@ -1,6 +1,8 @@
 package org.circlepost.demo.chat
 
 import android.graphics.Bitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -75,6 +77,15 @@ class TwoDeviceChatTest {
 
     private fun await(tag: String) = screen.waitUntilAtLeastOneExists(hasTestTag(tag), TIMEOUT)
 
+    /** A message that stays away is an error of the app as often as a slow emulator: the failure says what is there instead. */
+    private fun awaitText(text: String, substring: Boolean = false) = try {
+        screen.waitUntilAtLeastOneExists(hasText(text, substring = substring), TIMEOUT)
+    } catch (e: ComposeTimeoutException) {
+        val shown = screen.onAllNodes(hasText("", substring = true)).fetchSemanticsNodes()
+            .flatMap { it.config.getOrElse(SemanticsProperties.Text) { emptyList() } }.map { it.text }
+        throw AssertionError("no \"$text\" on the screen, but $shown", e)
+    }
+
     private fun tap(tag: String) {
         await(tag)
         screen.onNodeWithTag(tag).performClick()
@@ -87,7 +98,7 @@ class TwoDeviceChatTest {
 
     private fun text(tag: String): String {
         await(tag)
-        return screen.onNodeWithTag(tag).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("")
+        return screen.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("")
     }
 
     private fun shot(name: String) {
@@ -134,19 +145,19 @@ class TwoDeviceChatTest {
             val activation = CoroutineScope(Dispatchers.IO).async { ben.activateUntilSettled(id) }
             type("draft", "Hallo Ben")
             tap("send")
-            screen.waitUntilAtLeastOneExists(hasText("gespeichert"), TIMEOUT)
+            awaitText("gespeichert")
             runBlocking {
                 assertEquals(ActivationProgress.Activated, activation.await())
                 ben.chat(id).refresh()
                 assertEquals("Hallo Ben", ben.chat(id).messages().single().text)
                 ben.chat(id).send("Hallo Anna")
             }
-            screen.waitUntilAtLeastOneExists(hasText("Hallo Anna"), TIMEOUT)
+            awaitText("Hallo Anna")
             shot("4-chat")
 
             tap("leave")
             screen.onNodeWithText("Verlassen und schließen").performClick()
-            screen.waitUntilAtLeastOneExists(hasText("Dieser Circle ist geschlossen", substring = true), TIMEOUT)
+            awaitText("Dieser Circle ist geschlossen", substring = true)
             shot("5-geschlossen")
             assertTrue(runBlocking { ben.chat(id).refresh() }.closed)
         }
