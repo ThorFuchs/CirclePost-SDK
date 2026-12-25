@@ -1,0 +1,61 @@
+name: Interop
+
+# The Swift, Kotlin and Rust clients against both servers, each over loopback on
+# this runner: circle-provider (Swift), and the Cloudflare implementation in
+# workerd. Nothing is deployed, and no conformance claim follows.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/interop.yml
+      - scripts/circle-s04-interop.sh
+      - rust/**
+      - kotlin/**
+      - Sources/**
+  push:
+    branches: [main]
+  # Every Monday against the current main of both servers.
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: interop-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+env:
+  # The servers for pull requests and main, so that a change there does not
+  # break an unrelated pull request here.
+  SERVER_COMMIT: 6e79669968aeaa302ca927d464e405a2272c8d2a
+  CLOUDFLARE_COMMIT: 2eda9de0d20b7a1854491eedea1e9bd926535439
+
+jobs:
+  interop:
+    name: ${{ matrix.client }} with ${{ matrix.server }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        client: [swift, kotlin, rust]
+        server: [CirclePost-Server, CirclePost-Cloudflare]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ThorFuchs/${{ matrix.server }}
+          ref: ${{ github.event_name == 'schedule' && 'main' || (matrix.server == 'CirclePost-Server' && env.SERVER_COMMIT || env.CLOUDFLARE_COMMIT) }}
+          path: server-checkout
+      # Next to this checkout, so that this one stays clean.
+      - run: mv server-checkout "$RUNNER_TEMP/${{ matrix.server }}"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Interop tests
+        env:
+          CIRCLE_INTEROP_CLIENT: ${{ matrix.client }}
+          CIRCLE_INTEROP_PROVIDER: ${{ matrix.server == 'CirclePost-Server' && 'swift' || 'node' }}
+          CIRCLEPOST_LOCAL_RUNTIME: workerd
+        run: scripts/circle-s04-interop.sh "$RUNNER_TEMP/${{ matrix.server }}"
