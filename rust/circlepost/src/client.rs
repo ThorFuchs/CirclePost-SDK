@@ -45,6 +45,8 @@ impl CirclePostClient {
         Self::with_clock(origin, transport, SystemClock)
     }
 
+    /// `clock` dates the requests. Forming a Circle also needs the clock of
+    /// the computer: OpenMLS checks the lifetime of a KeyPackage against it.
     pub fn with_clock(origin: DeliveryOrigin, transport: impl Transport + 'static, clock: impl Clock + 'static) -> Self {
         CirclePostClient { core: CoreClient::new(origin), transport: Arc::new(transport), clock: Arc::new(clock) }
     }

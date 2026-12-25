@@ -41,6 +41,34 @@ final class FormationHubTests: XCTestCase {
         }
     }
 
+    /// The scan does not know the origin yet, so activation must not use the
+    /// record as the scan left it.
+    func testAnInvitedDeviceActivatesWithoutAskingForTheStatusFirst() async throws {
+        struct Asked: Error, Equatable { let origin: String }
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let mesh = try await ChatMesh(count: 2, directory: dir, makeClient: { throw Asked(origin: $0) })
+        let (creator, invitee) = (mesh.devices[0], mesh.devices[1])
+        let created = try await creator.createCircle(ownLabel: "Anna", otherLabels: ["Ben"], deliveryOrigin: "https://provider.circle.test")
+        let id = created.formationID
+        let slots = try await creator.hub.status(formationID: id).slots
+        let slot = try XCTUnwrap(slots.first { !$0.own })
+        let q1 = try await creator.hub.pairingQR(formationID: id, slotID: slot.slotId)
+        let (_, q2) = try await invitee.scanInvitation(q1)
+        try await creator.hub.scanResponse(formationID: id, qrText: q2)
+        try await mesh.pump()
+        try await invitee.hub.consent(formationID: id)
+        try await mesh.pump()
+        try await creator.hub.finalize(formationID: id)
+        try await mesh.pump()
+        do {
+            _ = try await invitee.activate(id)
+            XCTFail("the client throws")
+        } catch let error as Asked {
+            XCTAssertEqual(error, Asked(origin: "https://provider.circle.test"))
+        }
+    }
+
     func testAnEnvelopeForNoDeviceAndGarbageChangeNothing() async throws {
         let dir = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }

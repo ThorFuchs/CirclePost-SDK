@@ -14,5 +14,6 @@ The first pre-release of the Swift package, for iOS 18 and macOS 15. It is for t
 
 - Nothing has run on a real iPhone yet, only on macOS and in the iOS simulator.
 - Nobody has reviewed the security independently, and no conformance case has been run.
+- Forming a Circle needs the clock of the computer. A `clock` of your own that is far from it works only for Circles that exist already.
 - You need a Delivery Service, such as [CirclePost-Server](https://github.com/ThorFuchs/CirclePost-Server). There is no public one.
 - The Kotlin and Rust SDKs have no download. Build them from a checkout.

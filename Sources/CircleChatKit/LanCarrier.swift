@@ -194,7 +194,8 @@ public final class LanCarrier: @unchecked Sendable {
 
     // MARK: Connections
 
-    private final class Link {
+    /// Used only on the carrier's queue.
+    private final class Link: @unchecked Sendable {
         let connection: NWConnection
         /// The dialed peer; nil for an accepted connection.
         let expected: String?
@@ -275,7 +276,7 @@ public final class LanCarrier: @unchecked Sendable {
     }
 
     /// Exactly `count` octets, or the connection ends.
-    private func receive(_ count: Int, on link: Link, then: @escaping (Link, Data) throws -> Void) {
+    private func receive(_ count: Int, on link: Link, then: @escaping @Sendable (Link, Data) throws -> Void) {
         let id = ObjectIdentifier(link)
         link.connection.receive(minimumIncompleteLength: count, maximumLength: count) { [weak self] data, _, _, _ in
             guard let self, let link = links[id] else { return }
@@ -327,7 +328,7 @@ final class BonjourDiscovery: LanDiscovery, @unchecked Sendable {
         }
         browser.stateUpdateHandler = { [weak self, weak browser] state in
             guard case .failed = state else { return }
-            queue.asyncAfter(deadline: .now() + 1) {
+            queue.asyncAfter(deadline: .now() + 1) { [weak self, weak browser] in
                 guard let self, let browser, self.browser === browser else { return }
                 self.browse(queue, found)
             }

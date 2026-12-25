@@ -90,6 +90,26 @@ class CircleChatTest {
     }
 
     @Test
+    fun sendingAgainKeepsOneMessage() = runBlocking {
+        provider.holdAppends = 2
+        anna.send("eins")
+        assertThrows<CircleSessionException.PendingRecord> { runBlocking { anna.send("zwei") } }
+        val (first, second) = anna.messages()
+        // An attempt that may still succeed is left alone.
+        anna.sendAgain(first.id)
+        assertEquals(Delivery.SENDING, anna.messages().first().delivery)
+        anna.refresh()
+        anna.sendAgain(second.id)
+        anna.sendAgain(second.id)
+        assertEquals(listOf(first.id, second.id), anna.messages().map { it.id })
+        assertEquals(listOf(Delivery.STORED, Delivery.STORED), anna.messages().map { it.delivery })
+        eva.refresh()
+        assertEquals(listOf("eins", "zwei"), eva.messages().map { it.text })
+        assertThrows<UnknownMessageException> { runBlocking { anna.sendAgain("never") } }
+        Unit
+    }
+
+    @Test
     fun leavingClosesTheChatForBothAndItStaysReadable() = runBlocking {
         anna.send("Tschüss")
         eva.refresh()

@@ -71,7 +71,26 @@ public actor CircleChat {
         let intent = UUID().uuidString.lowercased()
         try await store.apply([.append(ChatMessage(id: intent, sequence: nil, sender: member.memberID.text, own: true, kind: .text,
                                                    text: text, delivery: .notSent, epoch: nil))], circleID: circleID)
+        try await deliver(payload, intent: intent, session: try member.session())
+    }
+
+    /// Sends an own message again for which no attempt succeeded
+    /// (`notSent`, `failed`). It stays the same message. Does nothing while an
+    /// attempt may still succeed, or after one has.
+    public func sendAgain(_ id: String) async throws {
+        await acquire()
+        defer { release() }
         let session = try member.session()
+        try await archiveEvents(session)
+        guard let message = try await store.messages(circleID: circleID).first(where: { $0.id == id && $0.own })
+        else { throw ChatDeviceError.unknownMessage(id) }
+        switch message.delivery {
+        case .sending, .stored: return
+        case .notSent, .failed: try await deliver(try ChatPayload.encode(message.text), intent: id, session: session)
+        }
+    }
+
+    private func deliver(_ payload: Data, intent: String, session: CircleSession) async throws {
         do {
             try await resumeIfDue(session, force: true)
             try await sendAttempts(payload, intent: intent, session: session)

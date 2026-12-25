@@ -26,6 +26,8 @@ public enum ActivationProgress: Equatable, Sendable {
 public enum ChatDeviceError: Error, Equatable {
     /// No record (or, for a chat, no activated record) for this FormationID.
     case unknownFormation(String)
+    /// The chat has no own message with this ID.
+    case unknownMessage(String)
 }
 
 /// Everything one chat device holds: engine, formation, messages and keys.
@@ -45,6 +47,10 @@ public actor ChatDevice {
     /// `directory/chat`. `makeClient` builds the CirclePost client for a Circle's
     /// provider origin (the app decides the transport, e.g. loopback in
     /// development).
+    ///
+    /// `clock` also dates the formation, but the MLS engine checks the lifetime
+    /// of a KeyPackage against the clock of the computer. A `clock` that is
+    /// far from it can go on with existing Circles, not form a new one.
     public init(
         directory: URL, keys: any AuthorizationKeyStore, store: (any ChatStore)? = nil,
         makeClient: @escaping @Sendable (String) throws -> CirclePostClient,
@@ -153,8 +159,10 @@ public actor ChatDevice {
     /// Runs the core's provider requests once (CP-FP-001 §6), waiting at most
     /// `maxWait` seconds for a scheduled request.
     public func activate(_ formationID: String, maxWait: UInt64 = 10) async throws -> ActivationProgress {
-        guard let record = try await store.record(formationID: formationID) else { throw ChatDeviceError.unknownFormation(formationID) }
+        // First the status: it completes the record, which has no origin yet
+        // right after a scan.
         let current = try await status(formationID)
+        guard let record = try await store.record(formationID: formationID) else { throw ChatDeviceError.unknownFormation(formationID) }
         if current.stage == .activated { return .activated }
         if let stopped = current.stopped { return .stopped(stopped) }
         guard current.stage == .readinessComplete else { return .waiting(reason: "readiness", notBefore: nil) }

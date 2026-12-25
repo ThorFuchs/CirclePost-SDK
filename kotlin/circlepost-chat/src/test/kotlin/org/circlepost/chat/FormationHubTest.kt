@@ -1,6 +1,7 @@
 package org.circlepost.chat
 
 import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.circlepost.mls.CircleMlsException
 import org.circlepost.mls.FormationStage
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -143,5 +144,27 @@ class FormationHubTest {
         assertThrows<CodePairingStoppedException> { creator.hub.offerCode(created.formationId, slot) }
         creator.hub.continueCodePairing(created.formationId, slot)
         creator.hub.offerCode(created.formationId, slot)
+    }
+
+    /**
+     * The scan does not know the origin yet, so activation must not use the
+     * record as the scan left it.
+     */
+    @Test
+    fun anInvitedDeviceActivatesWithoutAskingForTheStatusFirst() {
+        class Asked(val origin: String) : Exception()
+        val mesh = ChatMesh(2, dir) { throw Asked(it) }
+        val (creator, invitee) = mesh.devices
+        val id = creator.createCircle("Anna", listOf("Ben"), "https://provider.circle.test").formationId
+        val slot = creator.hub.status(id).slots.single { !it.own }.slotId
+        val (_, q2) = invitee.scanInvitation(creator.hub.pairingQr(id, slot))
+        creator.hub.scanResponse(id, q2)
+        mesh.pump()
+        invitee.hub.consent(id)
+        mesh.pump()
+        creator.hub.finalizeFormation(id)
+        mesh.pump()
+        val asked = assertThrows<Asked> { runBlocking { invitee.activate(id) } }
+        assertEquals("https://provider.circle.test", asked.origin)
     }
 }
