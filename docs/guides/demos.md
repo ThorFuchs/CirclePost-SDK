@@ -42,6 +42,8 @@ The tests of the apps take these pictures. The workflow [`pictures.yml`](../../.
 
 All of them talk to a server on your computer, for example the one from the [server guide](https://github.com/ThorFuchs/CirclePost-Server/blob/main/docs/guides/quick-start.md) on port 8787.
 
+On a Mac, the [Playground](https://thorfuchs.github.io/CirclePost/playground/) shows several people and the server in one window. It uses the same `CircleChatKit` as the iOS app.
+
 ## What to look at
 
 - **Forming a Circle** is most of the work. The hub, `FormationHub`, moves the envelopes, and the screens only show its state.

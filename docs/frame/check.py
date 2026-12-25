@@ -32,6 +32,7 @@ class Page(HTMLParser):
         if "id" in attrs:
             self.ids.append(attrs["id"])
         self.links += [attrs[a] for a in ("href", "src") if a in attrs]
+        self.links += [entry.split()[0] for entry in attrs.get("srcset", "").split(",") if entry.strip()]
 
 
 def luminance(colour):

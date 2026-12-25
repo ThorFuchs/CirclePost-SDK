@@ -172,6 +172,18 @@ figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; }
 .steps > li > p { max-width: 74ch; }
 .panel .who { color: var(--accent); }
 
+.shot { margin: 28px 0 0; }
+.shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+.said { list-style: none; counter-reset: said; padding: 0; margin: 0; }
+.said > li { counter-increment: said; position: relative; padding: 16px 0 16px 48px; border-top: 1px solid var(--line); }
+.said > li:first-child { border-top: 0; }
+.said > li::before { content: counter(said); position: absolute; left: 0; top: 16px; width: 30px; height: 30px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 650; font-size: 15px; display: grid; place-items: center; }
+.said p { margin: 0 0 6px; }
+.sealed { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 10px 0 6px; font-size: 15px; }
+.sealed dt { color: var(--muted); }
+.sealed dd { margin: 0; overflow-wrap: anywhere; }
+.logged { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+
 /* Footer */
 .foot { padding: 36px 0 48px; font-size: 14px; color: var(--muted); }
 .foot-grid { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; }
