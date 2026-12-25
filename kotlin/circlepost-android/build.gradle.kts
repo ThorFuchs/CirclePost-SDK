@@ -31,6 +31,10 @@ android {
         }
     }
 
+    publishing {
+        singleVariant("release") { withSourcesJar() }
+    }
+
     packaging {
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/versions/9/OSGI-INF/MANIFEST.MF")
     }

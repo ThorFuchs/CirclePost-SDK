@@ -32,7 +32,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "circlepost-kotlin"
-include("circlepost-ffi", "circlepost", "circlepost-chat")
+include("circlepost-ffi", "circlepost", "circlepost-chat", "circlepost-natives")
 
 // The Android library and the demo app need an Android SDK. Without one the JVM modules build
 // and test as before.

@@ -8,6 +8,7 @@ The Kotlin SDK for the JVM and Android, over the Rust core ([SDK-D22](../docs/de
 | `circlepost-ffi` | `org.circlepost.mls`, `org.circlepost.ffi` | UniFFI Kotlin bindings of `libcirclepost_ffi` (generated in `rust/circlepost-ffi/bindings/kotlin`), loaded over JNA |
 | `circlepost-chat` | `org.circlepost.chat` | Demo chat logic, the counterpart of `Sources/CircleChatKit`: formation with QR and code pairing, a carrier for the local network (DNS-SD and TCP), message store in files, chat. Pure JVM |
 | `circlepost-android` | `org.circlepost.android` | Android library (Android 10 and later, arm64-v8a and x86_64): the native libraries, `AndroidKeystoreAuthorizationKeyStore`, `AndroidCircleStorage`. Part of the build only with an Android SDK (`ANDROID_HOME`) |
+| `circlepost-natives` | | `libcirclepost_ffi` for Linux, macOS and Windows in a jar, for apps on a computer. The workflow *Packages* fills it ([SDK-D28](../docs/decisions/SDK-D28-kotlin-rust-and-command-line-downloads.md)) |
 
 The core prepares and checks every request and answer and decides what a session does next. Kotlin sends each prepared request once and signs with a key that never enters Rust memory.
 
@@ -59,6 +60,10 @@ kotlin/gradlew --project-dir kotlin :circlepost-android:api29DebugAndroidTest
 - Engine calls block on storage and MLS work. Call them from a background dispatcher.
 - State and keys are under `noBackupFilesDir`. Do not move them into a backup.
 
+## Packages
+
+`publishAllPublicationsToReleaseRepository` writes a Maven repository to `build/maven`, and `scripts/kotlin-consumer-check.sh build/maven` tries it in new apps. `circlepost-natives` takes the libraries from `build/natives`, one directory for each system as JNA names it, such as `linux-x86-64`.
+
 ## Not yet
 
-- No published artifact, and no run on a real Android device.
+- Nothing on Maven Central, and no run on a real Android device.
