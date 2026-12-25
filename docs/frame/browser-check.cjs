@@ -11,7 +11,7 @@ let playwright;
 try { playwright = require('playwright-core'); } catch { playwright = require('playwright'); }
 
 const [site, base, shots, ...pages] = process.argv.slice(2);
-const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp' };
 const server = http.createServer((request, response) => {
   const url = new URL(request.url, 'http://x').pathname;
   let file = url.startsWith(base) ? path.join(site, path.normalize('/' + url.slice(base.length))) : '';
@@ -53,7 +53,7 @@ const server = http.createServer((request, response) => {
         await toggle.focus();
         assert.notEqual(await toggle.evaluate(node => getComputedStyle(node).outlineStyle), 'none', 'no visible focus');
         await page.keyboard.press('Enter');
-        assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Protocol');
+        assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Playground');
         await page.keyboard.press('Escape');
         assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
       }

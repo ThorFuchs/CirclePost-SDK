@@ -13,6 +13,8 @@ HERE = Path(__file__).resolve().parent
 H = html.escape
 PARTS = json.loads((HERE / "links.json").read_text(encoding="utf-8"))["parts"]
 BY_ID = {part["id"]: part for part in PARTS}
+# Pages of the start page's own site.
+HOME = ("home", "playground", "status")
 
 
 def href(part_id):
@@ -25,20 +27,25 @@ def status_href():
     return BY_ID["home"]["site"] + "status/" if BY_ID["home"]["published"] else BY_ID["sdk"]["repository"] + "#status"
 
 
+def playground_href():
+    return BY_ID["home"]["site"] + "playground/"
+
+
 def links(current, root):
     """Title, address and whether it is the current one. `root` leads from the
     page to the start page of its own site."""
+    yield "Playground", root + "playground/" if current in HOME else playground_href(), current == "playground"
     for part in PARTS[1:]:
         yield part["title"], root if part["id"] == current else href(part["id"]), part["id"] == current
-    yield "Status", root + "status/" if current in ("home", "status") else status_href(), current == "status"
-    yield "GitHub", BY_ID["home" if current == "status" else current]["repository"], False
+    yield "Status", root + "status/" if current in HOME else status_href(), current == "status"
+    yield "GitHub", BY_ID["home" if current in HOME else current]["repository"], False
 
 
 def header(current, root="./"):
-    """`current` is the ID of a part, or "status"."""
+    """`current` is the ID of a part, "playground" or "status"."""
     mark = {True: ' aria-current="page"', False: ""}
     items = "\n".join(f'      <a href="{H(a)}"{mark[now]}>{H(title)}</a>' for title, a, now in links(current, root))
-    home = root if current in ("home", "status") else href("home")
+    home = root if current in HOME else href("home")
     return f'''<a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="wrap top-row">
