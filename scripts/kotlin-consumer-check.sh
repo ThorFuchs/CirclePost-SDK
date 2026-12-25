@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# New apps that take the SDK from the Maven repository of a release, outside of
+# this checkout. The one for the JVM runs: it loads the native library from its
+# jar and opens the engine. With ANDROID_HOME an Android app is built too, and
+# has to contain the libraries.
+#
+#   scripts/kotlin-consumer-check.sh build/maven
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+maven="$(cd "${1:?usage: scripts/kotlin-consumer-check.sh <Maven repository>}" && pwd)"
+version="$("$root/scripts/release-version.sh")"
+work="$(cd "$(mktemp -d)" && pwd -P)"
+trap 'rm -rf "$work"' EXIT
+# Gradle on Windows needs C:/… instead of /c/….
+if command -v cygpath >/dev/null; then maven="$(cygpath -m "$maven")"; fi
+plugin() { sed -n "s/.*\(id(\"$1\")\|kotlin(\"$1\")\) version \"\([^\"]*\)\".*/\2/p" "$root/kotlin/build.gradle.kts"; }
+
+settings() { # directory, further repository
+  mkdir -p "$1"
+  cat > "$1/settings.gradle.kts" <<EOF
+pluginManagement { repositories { google(); maven("https://maven-central.storage-download.googleapis.com/maven2/"); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement {
+    repositories {
+        exclusiveContent {
+            forRepository { maven(uri("file:///${maven#/}")) }
+            filter { includeGroup("io.github.thorfuchs.circlepost") }
+        }
+        google()
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
+        mavenCentral()
+    }
+}
+rootProject.name = "app"
+EOF
+}
+
+settings "$work/jvm"
+cat > "$work/jvm/build.gradle.kts" <<EOF
+plugins {
+    kotlin("jvm") version "$(plugin jvm)"
+    application
+}
+dependencies {
+    implementation("io.github.thorfuchs.circlepost:circlepost-chat:$version")
+    runtimeOnly("io.github.thorfuchs.circlepost:circlepost-natives:$version")
+}
+application { mainClass = "AppKt" }
+EOF
+mkdir -p "$work/jvm/src/main/kotlin"
+cat > "$work/jvm/src/main/kotlin/App.kt" <<'EOF'
+import java.io.File
+import org.circlepost.AuthorizationKey
+import org.circlepost.CircleStorage
+
+fun main(arguments: Array<String>) {
+    CircleStorage.openEngine(File(arguments[0])).use { println("PASS an app on ${System.getProperty("os.name")} with key ${AuthorizationKey.generate().keyId}") }
+}
+EOF
+# No path to a library built here: it has to come from the jar.
+env -u CIRCLEPOST_FFI_LIB_DIR "$root/kotlin/gradlew" --project-dir "$work/jvm" --console=plain --no-daemon -q run --args=data
+
+[ -n "${ANDROID_HOME:-}" ] || { echo "no ANDROID_HOME: no Android app"; exit; }
+[ -d "$maven/io/github/thorfuchs/circlepost/circlepost-android" ] || { echo "no Android library in $maven" >&2; exit 1; }
+settings "$work/android"
+cat > "$work/android/build.gradle.kts" <<EOF
+plugins { id("com.android.application") version "$(plugin com.android.application)" }
+android {
+    namespace = "org.example.app"
+    compileSdk = 37
+    defaultConfig { minSdk = 29 }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+dependencies { implementation("io.github.thorfuchs.circlepost:circlepost-android:$version") }
+EOF
+echo "org.gradle.jvmargs=-Xmx2g" > "$work/android/gradle.properties"
+mkdir -p "$work/android/src/main/kotlin"
+echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application /></manifest>' > "$work/android/src/main/AndroidManifest.xml"
+cat > "$work/android/src/main/kotlin/App.kt" <<'EOF'
+import android.content.Context
+import org.circlepost.android.AndroidCircleStorage
+
+val storage: Any = AndroidCircleStorage
+fun directory(context: Context) = context.noBackupFilesDir
+EOF
+"$root/kotlin/gradlew" --project-dir "$work/android" --console=plain --no-daemon -q assembleDebug
+apk="$(find "$work/android/build/outputs/apk" -name '*.apk')"
+for abi in arm64-v8a x86_64; do
+  for library in libcirclepost_ffi.so libjnidispatch.so; do
+    unzip -l "$apk" | grep -q " lib/$abi/$library$" || { echo "the app has no lib/$abi/$library" >&2; exit 1; }
+  done
+done
+echo "PASS an Android app with the libraries"

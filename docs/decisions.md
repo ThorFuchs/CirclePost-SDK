@@ -32,6 +32,7 @@ Each record says what was decided, why, and what was tested at the time. A recor
 | [SDK-D25](decisions/SDK-D25-s19-lan-carrier-for-computers.md) | The local network for computers | Accepted |
 | [SDK-D26](decisions/SDK-D26-s15d-desktop-chat.md) | The chat for computers | Accepted |
 | [SDK-D27](decisions/SDK-D27-s18-terminal-chat.md) | The chat in the terminal | Accepted |
+| [SDK-D28](decisions/SDK-D28-kotlin-rust-and-command-line-downloads.md) | Downloads for Kotlin, Rust and the command line | Proposed |
 
 “Accepted” is a decision of the project. It is not a review by somebody else.
 

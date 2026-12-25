@@ -36,3 +36,40 @@ subprojects {
         }
     }
 }
+
+// The Maven artifacts (SDK-D28): publishAllPublicationsToReleaseRepository writes
+// them to build/maven. circlepost-android configures its own component.
+val published = setOf("circlepost-ffi", "circlepost", "circlepost-chat", "circlepost-natives", "circlepost-android")
+subprojects {
+    if (name !in published) return@subprojects
+    group = "io.github.thorfuchs.circlepost"
+    version = providers.gradleProperty("circlepostVersion").get()
+    apply(plugin = "maven-publish")
+    plugins.withId("java-base") {
+        // Two modules read sources from outside their directory, so the jar takes the source sets.
+        if (name != "circlepost-android") extensions.configure<JavaPluginExtension> { withSourcesJar() }
+    }
+    extensions.configure<PublishingExtension> {
+        repositories.maven(rootDir.resolve("../build/maven")) { name = "release" }
+        publications.withType<MavenPublication>().configureEach {
+            pom {
+                name = artifactId
+                description = "CirclePost SDK for Kotlin, a developer preview"
+                url = "https://github.com/ThorFuchs/CirclePost-SDK"
+                licenses {
+                    license {
+                        name = "Apache-2.0"
+                        url = "https://www.apache.org/licenses/LICENSE-2.0.txt"
+                    }
+                }
+                scm { url = "https://github.com/ThorFuchs/CirclePost-SDK" }
+            }
+        }
+    }
+    afterEvaluate {
+        val component = components.findByName(if (name == "circlepost-android") "release" else "java")
+        extensions.configure<PublishingExtension> {
+            publications.create<MavenPublication>("maven") { from(component) }
+        }
+    }
+}

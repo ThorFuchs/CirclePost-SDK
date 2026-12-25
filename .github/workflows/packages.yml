@@ -1,0 +1,204 @@
+name: Packages
+
+# What a release X.Y.Z offers besides the Swift package (SDK-D28): a Maven
+# repository for Kotlin as a zip, and the command line tool. A pull request
+# builds and tries all of it. Only a tag of the owner publishes, as a
+# pre-release: docs/releasing.md.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/packages.yml
+      - kotlin/**
+      - rust/**
+      - scripts/build-android-libs.sh
+      - scripts/release-version.sh
+      - scripts/*-consumer-check.sh
+  push:
+    tags: ['[0-9]+.[0-9]+.[0-9]+', '[0-9]+.[0-9]+.[0-9]+-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: scripts/release-version.sh
+      - name: The tag is on main and names this version
+        if: github.ref_type == 'tag'
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          scripts/release-version.sh "$GITHUB_REF_NAME"
+
+  # Ubuntu 22.04 for its older C library: the files run on newer systems, not the
+  # other way round.
+  linux:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, system: linux-x86-64 }
+          - { runner: ubuntu-24.04-arm, system: linux-aarch64 }
+    runs-on: ${{ matrix.runner }}
+    container: ubuntu:22.04
+    timeout-minutes: 45
+    steps:
+      - run: |
+          apt-get update -q
+          apt-get install -qy --no-install-recommends build-essential ca-certificates curl git
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@v4
+      - run: cargo build --locked --release -p circlepost-ffi -p circlepost-cli --manifest-path rust/Cargo.toml
+      - run: |
+          mkdir -p "out/natives/${{ matrix.system }}" out/cli
+          strip --strip-unneeded -o "out/natives/${{ matrix.system }}/libcirclepost_ffi.so" rust/target/release/libcirclepost_ffi.so
+          strip -o circlepost-cli rust/target/release/circlepost-cli
+          ./circlepost-cli --version
+          tar -czf "out/cli/circlepost-cli-${{ matrix.system }}.tar.gz" circlepost-cli LICENSE -C rust/circlepost-ffi THIRD-PARTY-NOTICES.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: system-${{ matrix.system }}
+          path: out/
+
+  windows:
+    needs: version
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      # No separate C runtime to install.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --locked --release -p circlepost-ffi -p circlepost-cli --manifest-path rust/Cargo.toml
+      - run: |
+          mkdir -p out/natives/win32-x86-64 out/cli package
+          cp rust/target/release/circlepost_ffi.dll out/natives/win32-x86-64/
+          cp rust/target/release/circlepost-cli.exe LICENSE rust/circlepost-ffi/THIRD-PARTY-NOTICES.txt package/
+          package/circlepost-cli.exe --version
+          (cd package && 7z a -bso0 ../out/cli/circlepost-cli-windows-x86-64.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: system-windows
+          path: out/
+
+  macos:
+    needs: version
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '15.0'
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p out/cli
+          for pair in aarch64-apple-darwin:darwin-aarch64 x86_64-apple-darwin:darwin-x86-64; do
+            target="${pair%%:*}" system="${pair##*:}"
+            rustup target add "$target"
+            cargo build --locked --release -p circlepost-ffi -p circlepost-cli --manifest-path rust/Cargo.toml --target "$target"
+            mkdir -p "out/natives/$system"
+            cp "rust/target/$target/release/libcirclepost_ffi.dylib" "out/natives/$system/"
+            strip -x "out/natives/$system/libcirclepost_ffi.dylib"
+            codesign --force --sign - "out/natives/$system/libcirclepost_ffi.dylib"
+          done
+          lipo -create -output circlepost-cli rust/target/{aarch64,x86_64}-apple-darwin/release/circlepost-cli
+          codesign --force --sign - circlepost-cli
+          ./circlepost-cli --version
+          tar -czf out/cli/circlepost-cli-macos.tar.gz circlepost-cli LICENSE -C rust/circlepost-ffi THIRD-PARTY-NOTICES.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: system-macos
+          path: out/
+
+  kotlin:
+    needs: [linux, windows, macos]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: system-*
+          merge-multiple: true
+          path: build
+      - run: ANDROID_NDK_HOME="$(ls -d "$ANDROID_HOME"/ndk/29.* | tail -1)" scripts/build-android-libs.sh
+      - run: |
+          test "$(ls build/natives | wc -l)" = 5
+          kotlin/gradlew --project-dir kotlin --console=plain --no-daemon publishAllPublicationsToReleaseRepository
+          scripts/kotlin-consumer-check.sh build/maven
+          cp LICENSE rust/circlepost-ffi/THIRD-PARTY-NOTICES.txt build/maven/
+          (cd build/maven && zip -qr ../circlepost-kotlin-maven.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kotlin
+          path: build/circlepost-kotlin-maven.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli
+          path: build/cli/
+
+  # An app on each system, from the files that a release has.
+  try:
+    needs: kotlin
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04-arm, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@v4
+        with:
+          name: kotlin
+      - run: |
+          unzip -q circlepost-kotlin-maven.zip -d maven
+          ANDROID_HOME= scripts/kotlin-consumer-check.sh maven
+
+  rust:
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/rust-consumer-check.sh
+
+  release:
+    needs: [try, rust]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '{kotlin,cli}'
+          merge-multiple: true
+          path: files
+      - name: Create the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The section of this version, without its heading.
+          awk -v start="## $GITHUB_REF_NAME " 'index($0, start) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          (cd files && sha256sum * > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --prerelease --title "CirclePost SDK $GITHUB_REF_NAME" --notes-file notes.md
