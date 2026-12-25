@@ -90,6 +90,8 @@ public actor FormationHub {
     /// Invitee: the latest announce per nameplate, oldest first.
     private var announces: [(nameplate: String, message: Data)] = []
 
+    /// `clock` must be close to the clock of the computer: the MLS engine
+    /// checks the lifetime of a KeyPackage against that one.
     public init(engine: CircleMls, clock: @escaping @Sendable () -> UInt64 = { UInt64(Date().timeIntervalSince1970) }) {
         self.engine = engine
         self.clock = clock

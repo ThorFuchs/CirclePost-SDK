@@ -46,10 +46,17 @@ public sealed class ActivationProgress {
 /** No record (or, for a chat, no activated record) for this FormationID. */
 public class UnknownFormationException(formationId: String) : Exception("unknown formation $formationId")
 
+/** The chat has no own message with this ID. */
+public class UnknownMessageException(id: String) : Exception("unknown message $id")
+
 /**
  * `makeClient` builds the client for a Circle's provider origin; the app
  * decides the transport. Calls block on storage and MLS work: use a
  * background dispatcher.
+ *
+ * `clock` also dates the formation, but the MLS engine checks the lifetime of
+ * a KeyPackage against the clock of the computer. A `clock` that is far from
+ * it can go on with existing Circles, not form a new one.
  */
 public class ChatDevice(
     public val engine: CircleMls,
@@ -149,8 +156,10 @@ public class ChatDevice(
      * [maxWait] seconds for a scheduled request.
      */
     public suspend fun activate(formationId: String, maxWait: ULong = 10uL): ActivationProgress {
-        val record = store.record(formationId) ?: throw UnknownFormationException(formationId)
+        // First the status: it completes the record, which has no origin yet
+        // right after a scan.
         val current = status(formationId)
+        val record = store.record(formationId) ?: throw UnknownFormationException(formationId)
         settled(current)?.let { return it }
         if (current.stage != FormationStage.READINESS_COMPLETE) return ActivationProgress.Waiting("readiness", null)
         val run = FormationDeliveryDriver(engine, makeClient(record.deliveryOrigin), credential(record), maxWait, clock = clock)

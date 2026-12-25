@@ -97,6 +97,9 @@ public data class CodeOffer(
 /**
  * Thread-safe; every call blocks on the engine. The outbound function runs
  * inside a call: it must only queue the envelopes and return.
+ *
+ * `clock` must be close to the clock of the computer: the MLS engine checks
+ * the lifetime of a KeyPackage against that one.
  */
 public class FormationHub(
     public val engine: CircleMls,

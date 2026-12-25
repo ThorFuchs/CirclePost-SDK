@@ -67,13 +67,32 @@ public class CircleChat(
             val intent = UUID.randomUUID().toString()
             val message = ChatMessage(intent, null, member.memberId.text, true, text, ChatMessage.Delivery.NOT_SENT, null)
             store.apply(listOf(ChatStoreChange.Append(message)), circleId)
-            val session = member.session()
-            archivingAfter(session) {
-                resumeIfDue(session, force = true)
-                sendAttempts(payload, intent, session)
-            }
+            deliver(payload, intent, member.session())
         }
     }
+
+    /**
+     * Sends an own message again for which no attempt succeeded
+     * ([ChatMessage.Delivery.NOT_SENT], [ChatMessage.Delivery.FAILED]). It
+     * stays the same message. Does nothing while an attempt may still succeed,
+     * or after one has.
+     */
+    public suspend fun sendAgain(id: String): Unit = mutex.withLock {
+        val session = member.session()
+        archiveEvents(session)
+        val message = messages().firstOrNull { it.id == id && it.own } ?: throw UnknownMessageException(id)
+        when (message.delivery) {
+            ChatMessage.Delivery.SENDING, ChatMessage.Delivery.STORED -> Unit
+            ChatMessage.Delivery.NOT_SENT, ChatMessage.Delivery.FAILED ->
+                deliver(ChatPayload.encode(checkNotNull(message.text)), id, session)
+        }
+    }
+
+    private suspend fun deliver(payload: ByteArray, intent: String, session: CircleSession) =
+        archivingAfter(session) {
+            resumeIfDue(session, force = true)
+            sendAttempts(payload, intent, session)
+        }
 
     private suspend fun sendAttempts(payload: ByteArray, intent: String, session: CircleSession) {
         repeat(MAX_ATTEMPTS) {

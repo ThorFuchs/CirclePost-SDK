@@ -45,6 +45,56 @@ extension FormationDeliveryDriverTests {
         }
     }
 
+    func testSendingAgainKeepsOneMessage() async throws {
+        let (sa, sb, a, _, provider) = try await activated()
+        try await withDirectory { dir in
+            let chat = try chat(sa, a, dir)
+            provider.offline = true
+            do {
+                try await chat.send("eins")
+                XCTFail("send without network")
+            } catch {}
+            var messages = try await chat.messages()
+            let id = try XCTUnwrap(messages.first?.id)
+            // Still offline: the message stays as it was.
+            do {
+                try await chat.sendAgain(id)
+                XCTFail("send without network")
+            } catch {}
+            messages = try await chat.messages()
+            XCTAssertEqual(messages.map(\.delivery), [.notSent])
+
+            provider.offline = false
+            try await chat.sendAgain(id)
+            // Once it is in the log, nothing is sent any more.
+            try await chat.sendAgain(id)
+            messages = try await chat.messages()
+            XCTAssertEqual(messages.map(\.id), [id])
+            XCTAssertEqual(messages.map(\.delivery), [.stored])
+
+            // Proven not accepted: B took the slot.
+            provider.holdAppends = 1
+            try await chat.send("zwei")
+            guard case .accepted(_, 2) = try await sb.send(Data("B".utf8)) else { return XCTFail("B sends") }
+            try await chat.refresh()
+            messages = try await chat.messages()
+            let failed = try XCTUnwrap(messages.first { $0.text == "zwei" })
+            XCTAssertEqual(failed.delivery, .failed)
+            try await chat.sendAgain(failed.id)
+            let now = try await deliveries(chat)
+            XCTAssertEqual(now, ["eins": .stored, "zwei": .stored])
+            messages = try await chat.messages()
+            XCTAssertEqual(messages.filter(\.own).count, 2)
+
+            do {
+                try await chat.sendAgain("never")
+                XCTFail("no such message")
+            } catch let error as ChatDeviceError {
+                XCTAssertEqual(error, .unknownMessage("never"))
+            }
+        }
+    }
+
     func testAnUnresolvedMessageIsSettledByTheLog() async throws {
         let (sa, sb, a, _, provider) = try await activated()
         try await withDirectory { dir in
