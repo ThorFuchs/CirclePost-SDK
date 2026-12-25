@@ -150,7 +150,7 @@ jobs:
 
   # An app on each system, from the files that a release has.
   try:
-    permissions: { actions: read, contents: read }
+    needs: kotlin
     strategy:
       fail-fast: false
       matrix:
@@ -169,8 +169,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: kotlin
-          run-id: 51824359396
-          github-token: ${{ github.token }}
       - run: |
           # jar comes with the JDK; the runner for Windows has no unzip.
           mkdir maven && (cd maven && jar xf ../circlepost-kotlin-maven.zip)
