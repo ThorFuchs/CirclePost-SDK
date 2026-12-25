@@ -7,9 +7,8 @@ Version 0.1.0 is a preview for developers. There is no support, and the interfac
 
 For iOS 18 and macOS 15. SwiftPM loads the Rust core as a finished library, so you need no Rust.
 
-```swift
-.package(url: "https://github.com/ThorFuchs/CirclePost-SDK.git", exact: "0.1.0")
-```
+- In Xcode, add the package `https://github.com/ThorFuchs/CirclePost-SDK.git` with the rule *Exact Version* 0.1.0.
+- In a `Package.swift`, add `.package(url: "https://github.com/ThorFuchs/CirclePost-SDK.git", exact: "0.1.0")`.
 
 | Product | `import` | Content |
 |---|---|---|
@@ -19,26 +18,23 @@ For iOS 18 and macOS 15. SwiftPM loads the Rust core as a finished library, so y
 
 ## Kotlin and Android
 
-For the JVM 17 and Android 10. The packages are not on Maven Central. Load `circlepost-kotlin-maven.zip` from the [release](https://github.com/ThorFuchs/CirclePost-SDK/releases), unpack it next to your project, and name the directory in `settings.gradle.kts`:
+For the JVM 17 and Android 10. The packages are not on Maven Central. Load `circlepost-kotlin-maven.zip` from the [release](https://github.com/ThorFuchs/CirclePost-SDK/releases), unpack it into the directory `circlepost-maven` of your project, and add that to the repositories in `settings.gradle.kts`:
 
+<!-- from: scripts/kotlin-consumer-check.sh#repository -->
 ```kotlin
-dependencyResolutionManagement {
-    repositories {
-        maven(uri("circlepost-maven")) { content { includeGroup("io.github.thorfuchs.circlepost") } }
-        google()
-        mavenCentral()
-    }
-}
+maven(uri("circlepost-maven")) { content { includeGroup("io.github.thorfuchs.circlepost") } }
 ```
 
 An Android app needs one line. The libraries are for `arm64-v8a` and `x86_64`:
 
+<!-- from: scripts/kotlin-consumer-check.sh#android -->
 ```kotlin
 implementation("io.github.thorfuchs.circlepost:circlepost-android:0.1.0")
 ```
 
 An app for computers takes the library for Linux, macOS and Windows beside it. Linux needs glibc 2.35 or later:
 
+<!-- from: scripts/kotlin-consumer-check.sh#jvm -->
 ```kotlin
 implementation("io.github.thorfuchs.circlepost:circlepost:0.1.0")
 runtimeOnly("io.github.thorfuchs.circlepost:circlepost-natives:0.1.0")

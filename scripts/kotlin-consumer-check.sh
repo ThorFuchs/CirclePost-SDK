@@ -5,26 +5,27 @@
 # has to contain the libraries.
 #
 #   scripts/kotlin-consumer-check.sh build/maven
+#
+# docs/guides/install.md shows the parts between "guide:" lines.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 maven="$(cd "${1:?usage: scripts/kotlin-consumer-check.sh <Maven repository>}" && pwd)"
 version="$("$root/scripts/release-version.sh")"
 work="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$work"' EXIT
-# Gradle on Windows needs C:/… instead of /c/….
-if command -v cygpath >/dev/null; then maven="$(cygpath -m "$maven")"; fi
+grep -q "circlepost:circlepost:$version\")" "$0" || { echo "this script and docs/guides/install.md name another version than $version" >&2; exit 1; }
 plugin() { sed -n "s/.*\(id(\"$1\")\|kotlin(\"$1\")\) version \"\([^\"]*\)\".*/\2/p" "$root/kotlin/build.gradle.kts"; }
 
-settings() { # directory, further repository
+settings() { # directory
   mkdir -p "$1"
+  cp -R "$maven" "$1/circlepost-maven"
   cat > "$1/settings.gradle.kts" <<EOF
 pluginManagement { repositories { google(); maven("https://maven-central.storage-download.googleapis.com/maven2/"); mavenCentral(); gradlePluginPortal() } }
 dependencyResolutionManagement {
     repositories {
-        exclusiveContent {
-            forRepository { maven(uri("file:///${maven#/}")) }
-            filter { includeGroup("io.github.thorfuchs.circlepost") }
-        }
+        // guide: repository
+        maven(uri("circlepost-maven")) { content { includeGroup("io.github.thorfuchs.circlepost") } }
+        // guide: end
         google()
         maven("https://maven-central.storage-download.googleapis.com/maven2/")
         mavenCentral()
@@ -41,8 +42,11 @@ plugins {
     application
 }
 dependencies {
+    // guide: jvm
+    implementation("io.github.thorfuchs.circlepost:circlepost:0.1.0")
+    runtimeOnly("io.github.thorfuchs.circlepost:circlepost-natives:0.1.0")
+    // guide: end
     implementation("io.github.thorfuchs.circlepost:circlepost-chat:$version")
-    runtimeOnly("io.github.thorfuchs.circlepost:circlepost-natives:$version")
 }
 application { mainClass = "AppKt" }
 EOF
@@ -73,7 +77,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
-dependencies { implementation("io.github.thorfuchs.circlepost:circlepost-android:$version") }
+dependencies {
+    // guide: android
+    implementation("io.github.thorfuchs.circlepost:circlepost-android:0.1.0")
+    // guide: end
+}
 EOF
 echo "org.gradle.jvmargs=-Xmx2g" > "$work/android/gradle.properties"
 mkdir -p "$work/android/src/main/kotlin"
