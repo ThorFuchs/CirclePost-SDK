@@ -14,7 +14,7 @@ kotlin/gradlew --project-dir kotlin :demo-android:installDebug
 adb reverse tcp:8787 tcp:8787
 ```
 
-The app sends every provider request to `127.0.0.1:8787` on the device. `adb reverse` forwards it to a provider on the computer, for example `circle-provider`.
+The app sends every provider request to `127.0.0.1:8787` on the device. `adb reverse` forwards it to a provider on the computer, for example `circle-provider`. With the switch in the settings off, the requests go to the origin over HTTPS instead, see [Try it on real phones](../../docs/guides/devices.md). A debug build also trusts certificate authorities that you installed on the phone.
 
 ## Test
 
