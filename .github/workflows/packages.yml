@@ -170,7 +170,8 @@ jobs:
         with:
           name: kotlin
       - run: |
-          unzip -q circlepost-kotlin-maven.zip -d maven
+          # jar comes with the JDK; the runner for Windows has no unzip.
+          mkdir maven && (cd maven && jar xf ../circlepost-kotlin-maven.zip)
           ANDROID_HOME= scripts/kotlin-consumer-check.sh maven
 
   rust:

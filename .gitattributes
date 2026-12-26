@@ -1,0 +1,3 @@
+# The scripts read these files on Windows too.
+* text=auto eol=lf
+*.bat -text

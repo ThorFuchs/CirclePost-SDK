@@ -1,6 +1,6 @@
 # SDK-D28 — Downloads for Kotlin, Rust and the command line
 
-**Status:** PROPOSED on 2026-12-25. The owner has approved the wave that asks for these packages; merging the pull request with this record accepts the choices of §2.
+**Status:** ACCEPTED on 2026-12-25, with the merge of [pull request 40](https://github.com/ThorFuchs/CirclePost-SDK/pull/40) by the owner.
 **Date:** 2026-12-25
 **Baseline:** [SDK-D23](SDK-D23-apple-distribution-and-sqlite.md), which covers the Swift package. No wire format and no public interface changes.
 

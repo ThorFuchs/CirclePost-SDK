@@ -12,9 +12,10 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 maven="$(cd "${1:?usage: scripts/kotlin-consumer-check.sh <Maven repository>}" && pwd)"
 version="$("$root/scripts/release-version.sh")"
 work="$(cd "$(mktemp -d)" && pwd -P)"
-trap 'rm -rf "$work"' EXIT
+# On Windows the Kotlin compiler can still hold a jar open.
+trap 'rm -rf "$work" || true' EXIT
 grep -q "circlepost:circlepost:$version\")" "$0" || { echo "this script and docs/guides/install.md name another version than $version" >&2; exit 1; }
-plugin() { sed -n "s/.*\(id(\"$1\")\|kotlin(\"$1\")\) version \"\([^\"]*\)\".*/\2/p" "$root/kotlin/build.gradle.kts"; }
+plugin() { sed -nE "s/.*(id|kotlin)\(\"$1\"\) version \"([^\"]*)\".*/\2/p" "$root/kotlin/build.gradle.kts"; }
 grep -q "kotlin(\"android\") version \"$(plugin jvm)\" apply false" "$0" || { echo "this script and docs/guides/install.md name another Kotlin than $(plugin jvm)" >&2; exit 1; }
 
 settings() { # directory
