@@ -40,7 +40,7 @@ The tests of the apps take these pictures. The workflow [`pictures.yml`](../../.
 - **Android.** You need the Android SDK, the NDK and Rust. The [README](../../demo/android/README.md#run) has the commands.
 - **Computers.** You need Rust and, on Linux, WebKitGTK. The [README](../../demo/desktop/README.md#try-it) has the commands for one window and for two people on one computer. `circlepost-chat-local` shows the same chat in your normal browser instead of a window. Other computers cannot reach it. `circlepost-chat-terminal` is the chat for a terminal, also over SSH.
 
-All of them talk to a server on your computer, for example the one from the [server guide](https://github.com/ThorFuchs/CirclePost-Server/blob/main/docs/guides/quick-start.md) on port 8787.
+All of them talk to a server on your computer, for example the one from the [server guide](https://github.com/ThorFuchs/CirclePost-Server/blob/main/docs/guides/quick-start.md) on port 8787. For real phones, [Try it on real phones](devices.md) has the steps.
 
 On a Mac, the [Playground](https://thorfuchs.github.io/CirclePost/playground/) shows several people and the server in one window. It uses the same `CircleChatKit` as the iOS app.
 

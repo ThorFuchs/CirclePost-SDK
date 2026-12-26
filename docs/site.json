@@ -20,7 +20,8 @@
         "docs/guides/recovery.md",
         "docs/guides/message-states.md",
         "docs/guides/admission.md",
-        "docs/guides/demos.md"
+        "docs/guides/demos.md",
+        "docs/guides/devices.md"
       ]
     },
     { "title": "Project", "pages": ["docs/status.md", "docs/roadmap.md", "docs/decisions.md", "docs/development.md", "docs/releasing.md"] }

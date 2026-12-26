@@ -1,0 +1,34 @@
+name: Demo for iOS
+
+# Builds the iOS demo for a real iPhone the way docs/guides/devices.md says it,
+# with the published core and without a signature. pictures.yml runs the app.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/demo-ios.yml
+      - demo/ios/**
+      - Package.swift
+      - Sources/CircleChatKit/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+        working-directory: demo/ios
+      - run: >
+          xcodebuild build -project demo/ios/CircleChat.xcodeproj -scheme CircleChat
+          -destination "generic/platform=iOS" -derivedDataPath "$RUNNER_TEMP/derived" -quiet CODE_SIGNING_ALLOWED=NO

@@ -3,6 +3,7 @@ package org.circlepost.demo.chat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,6 +15,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -21,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
@@ -83,21 +86,27 @@ fun NewCircleScreen(model: AppModel, back: () -> Unit) = Screen("Neuer Circle", 
 fun SettingsScreen(model: AppModel, back: () -> Unit) = Screen("Einstellungen", back) {
     var origin by remember { mutableStateOf(model.deliveryOrigin) }
     var port by remember { mutableStateOf(model.loopbackPort.toString()) }
+    var loopback by remember { mutableStateOf(model.usesLoopback) }
     val number = port.toIntOrNull()?.takeIf { it in 1..65535 }
     Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(origin, { origin = it }, Modifier.fillMaxWidth(), label = { Text("HTTPS-Origin") }, singleLine = true)
-        OutlinedTextField(
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Server über das USB-Kabel (adb)", Modifier.weight(1f))
+            Switch(loopback, { loopback = it }, Modifier.testTag("loopback"))
+        }
+        if (loopback) OutlinedTextField(
             port, { port = it }, Modifier.fillMaxWidth(), label = { Text("Loopback-Port") }, singleLine = true, isError = number == null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
         Text(
-            "Nur für die lokale Entwicklung: Neue Circles pinnen diese Origin. Die Anfragen gehen an 127.0.0.1 auf diesem Gerät; `adb reverse tcp:8787 tcp:8787` leitet sie an den Anbieter auf dem Rechner. Ein neuer Port gilt nach dem Neustart der App.",
+            "Nur für die lokale Entwicklung: Neue Circles pinnen diese Origin. Mit dem Kabel gehen die Anfragen an 127.0.0.1 auf diesem Gerät, und `adb reverse tcp:8787 tcp:8787` leitet sie an den Anbieter auf dem Rechner. Sonst gehen sie über HTTPS an die Origin. Beides gilt nach dem Neustart der App.",
             style = MaterialTheme.typography.bodySmall,
         )
         Button({
             model.deliveryOrigin = origin.trim()
-            model.loopbackPort = number!!
+            model.usesLoopback = loopback
+            number?.let { model.loopbackPort = it }
             back()
-        }, enabled = number != null) { Text("Speichern") }
+        }, enabled = number != null || !loopback) { Text("Speichern") }
     }
 }

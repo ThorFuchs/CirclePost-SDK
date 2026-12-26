@@ -45,8 +45,10 @@ import org.circlepost.mls.FormationStatus
 
 /** Holds the transport for all provider requests; a test sets its own before the activity starts. */
 class CircleChatApplication : Application() {
-    /** Development: every request goes to 127.0.0.1 on this device, signed for the pinned HTTPS origin. */
-    var transport: (port: Int) -> CirclePostTransport = { port -> requireNotNull(OkHttpTransport.loopback(port)) { "Port $port" } }
+    /** With a port, every request goes to 127.0.0.1 on this device, signed for the pinned HTTPS origin; without, to the origin. */
+    var transport: (port: Int?) -> CirclePostTransport = { port ->
+        if (port == null) OkHttpTransport() else requireNotNull(OkHttpTransport.loopback(port)) { "Port $port" }
+    }
 }
 
 /** Creator: where the code run of one slot stands. In memory only (CP-PC-001 PC-3). */
@@ -97,6 +99,10 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     var deliveryOrigin: String
         get() = settings.getString("deliveryOrigin", null) ?: "https://delivery.example:8443"
         set(value) = settings.edit { putString("deliveryOrigin", value) }
+    /** The provider is reached through `adb reverse`; off, the requests go to the origin over HTTPS. */
+    var usesLoopback: Boolean
+        get() = settings.getBoolean("usesLoopback", true)
+        set(value) = settings.edit { putBoolean("usesLoopback", value) }
     var loopbackPort: Int
         get() = settings.getInt("loopbackPort", 8787)
         set(value) = settings.edit { putInt("loopbackPort", value) }
@@ -117,7 +123,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun open() {
-        val transport = (app as CircleChatApplication).transport(loopbackPort)
+        val transport = (app as CircleChatApplication).transport(loopbackPort.takeIf { usesLoopback })
         val opened = ChatDevice(
             AndroidCircleStorage.openEngine(app), FileChatStore(File(AndroidCircleStorage.directory(app), "chat")),
             AndroidKeystoreAuthorizationKeyStore(app), { origin -> CirclePostClient(DeliveryOrigin(origin), transport) },

@@ -48,6 +48,10 @@ Both flows also run automated on two simulators, with their own Node provider on
 scripts/circle-chat-ios.sh uitest <udid-anna> <udid-ben>
 ```
 
+## Run on an iPhone
+
+An iPhone cannot reach the loopback of the Mac. Switch off **Server auf diesem Mac** in the settings, and the requests go to the origin over HTTPS. [Try it on real phones](../../docs/guides/devices.md) has all steps.
+
 ## How the devices reach each other
 
 While a Circle forms, the devices exchange the formation envelopes directly. The app uses two links at the same time:

@@ -19,6 +19,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var sas: [String: String] = [:]
     @Published var error: String?
     @AppStorage("deliveryOrigin") var deliveryOrigin = "https://delivery.example:8443"
+    /// The provider runs on this Mac (simulator) and answers over plain HTTP.
+    /// Off on a real iPhone: the requests go to the origin over HTTPS.
+    @AppStorage("usesLoopback") var usesLoopback = true
     @AppStorage("loopbackPort") var loopbackPort = 8787
 
     let carrier = DeviceCarrier()
@@ -37,12 +40,13 @@ final class AppModel: ObservableObject {
                 try? FileManager.default.removeItem(at: directory)
             }
             #endif
-            let port = UInt16(clamping: loopbackPort)
+            let port = usesLoopback ? UInt16(clamping: loopbackPort) : nil
             let device = try ChatDevice(
                 directory: directory, keys: KeychainAuthorizationKeyStore(service: "org.circle.demo.chat.authorization-key"),
                 makeClient: { origin in
-                    // Development: every request goes to the local provider on
-                    // this Mac's loopback, signed for the pinned HTTPS origin.
+                    guard let port else { return CirclePostClient(origin: try DeliveryOrigin(origin)) }
+                    // Every request goes to the local provider on this Mac's
+                    // loopback, signed for the pinned HTTPS origin.
                     guard let transport = URLSessionTransport(loopbackPort: port) else { throw URLError(.badURL) }
                     return CirclePostClient(origin: try DeliveryOrigin(origin), transport: transport)
                 })

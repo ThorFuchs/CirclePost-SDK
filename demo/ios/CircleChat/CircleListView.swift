@@ -116,9 +116,12 @@ struct SettingsView: View {
                 Section {
                     TextField("HTTPS-Origin", text: $model.deliveryOrigin)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Stepper("Loopback-Port \(model.loopbackPort)", value: $model.loopbackPort, in: 1...65535)
+                    Toggle("Server auf diesem Mac", isOn: $model.usesLoopback)
+                    if model.usesLoopback {
+                        Stepper("Loopback-Port \(model.loopbackPort)", value: $model.loopbackPort, in: 1...65535)
+                    }
                 } header: { Text("Anbieter (lokale Entwicklung)") } footer: {
-                    Text("Neue Circles pinnen diese Origin. Die Anfragen gehen an 127.0.0.1 auf diesem Mac (Simulator), etwa an den Circle Monitor oder `circle-provider`. Änderungen am Port gelten nach dem Neustart der App.")
+                    Text("Neue Circles pinnen diese Origin. Im Simulator können die Anfragen an 127.0.0.1 auf diesem Mac gehen, etwa an den Circle Monitor oder `circle-provider`. Auf einem iPhone schalte das aus, dann gehen sie über HTTPS an die Origin. Beides gilt nach dem Neustart der App.")
                 }
             }
             .navigationTitle("Einstellungen")
