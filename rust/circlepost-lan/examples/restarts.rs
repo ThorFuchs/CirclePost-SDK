@@ -28,6 +28,7 @@ async fn round(pair: usize, i: usize) {
     let first = timeout(Duration::from_secs(60), be.recv()).await;
     let first_time = t.elapsed();
     if first.is_err() { dump(false, "first"); println!("FAIL first {pair}/{i} a={} b={}", a.name(), b.name()); return }
+    let old = b.name().to_string();
     log::debug!("CLOSE b");
     b.close().await;
     log::debug!("CLOSED b");
@@ -36,7 +37,7 @@ async fn round(pair: usize, i: usize) {
     let t = Instant::now();
     let r = timeout(Duration::from_secs(30), ce.recv()).await;
     let ok = matches!(r, Ok(Some(LanEvent::Connected { .. })));
-    dump(ok, &format!("stayed={} restarted={} before={}", a.name(), c.name(), b.name()));
+    dump(ok, &format!("stayed={} restarted={} before={}", a.name(), c.name(), old));
     println!("{} {pair}/{i} first {first_time:?} again {:?} dialer={}", if ok {"ok"} else {"FAIL"}, t.elapsed(), if a.name() < c.name() {"stayed"} else {"restarted"});
     while let Ok(e) = ae.try_recv() { if !ok { println!("   a: {e:?}") } }
     c.close().await; a.close().await;
