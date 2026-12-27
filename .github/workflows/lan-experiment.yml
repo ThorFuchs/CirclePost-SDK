@@ -1,0 +1,22 @@
+# Temporary: looks for the cause of a failure on Windows. Removed again before review.
+name: LAN experiment
+on:
+  push:
+    branches: [claude/project-thread-is30kw]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo build -p circlepost-lan --example restarts --manifest-path rust/Cargo.toml
+      - run: ipconfig /all
+      - run: rust/target/debug/examples/restarts.exe 80 1

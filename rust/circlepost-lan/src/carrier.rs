@@ -316,6 +316,7 @@ impl Shared {
     }
 
     fn found(self: &Arc<Self>, session_id: u64, found: Found) {
+        log::debug!("LAN {} found {found:?}", self.name);
         let mut state = self.state();
         let Some(session) = state.session(session_id) else { return };
         let instance = match &found {
@@ -366,6 +367,7 @@ impl Shared {
                     // old address may take long to fail, above all on Windows.
                     _ = self.outdated(session_id, address, &peer, &changed) => break,
                 };
+                log::debug!("LAN {} reach {address} {peer}: {greeted:?}", self.name);
                 let Ok(stream) = greeted else { continue };
                 if self.talk(session_id, stream, &peer).await {
                     pause = RETRY;
@@ -407,9 +409,12 @@ impl Shared {
             };
             let Ok(permit) = self.connections.clone().try_acquire_owned() else { continue };
             let shared = self.clone();
+            log::debug!("LAN {} accepted {:?}", self.name, stream.peer_addr());
             spawn_until(stopped.clone(), async move {
                 let mut stream = stream;
-                if let Ok(peer) = shared.greet(session_id, &mut stream, None).await {
+                let greeted = shared.greet(session_id, &mut stream, None).await;
+                log::debug!("LAN {} greeted {greeted:?}", shared.name);
+                if let Ok(peer) = greeted {
                     shared.talk(session_id, stream, &peer).await;
                 }
                 drop(permit);
