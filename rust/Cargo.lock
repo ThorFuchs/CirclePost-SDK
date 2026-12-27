@@ -618,6 +618,7 @@ version = "0.1.0"
 dependencies = [
  "circlepost",
  "circlepost-lan",
+ "log",
  "rusqlite",
  "serde",
  "serde_json",
