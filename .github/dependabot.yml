@@ -1,0 +1,31 @@
+# One pull request for each kind of dependency: actions every week, the rest every month.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: cargo
+    directory: /rust
+    schedule:
+      interval: monthly
+    groups:
+      cargo:
+        patterns: ["*"]
+  - package-ecosystem: cargo
+    directory: /demo/desktop
+    schedule:
+      interval: monthly
+    groups:
+      cargo:
+        patterns: ["*"]
+  - package-ecosystem: gradle
+    directory: /kotlin
+    schedule:
+      interval: monthly
+    groups:
+      gradle:
+        patterns: ["*"]

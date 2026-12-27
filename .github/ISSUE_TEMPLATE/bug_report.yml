@@ -1,0 +1,37 @@
+name: Problem
+description: Something is wrong or does not work as documented.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps or code
+      description: "The smallest code or list of commands that shows the problem."
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part
+      options: [Swift SDK, Kotlin SDK, Rust SDK, circlepost-cli, Demo app, Documentation or website]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and tools (optional)
+      placeholder: "macOS 27.3, Swift 6.4.4"

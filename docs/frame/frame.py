@@ -41,6 +41,27 @@ def links(current, root):
     yield "GitHub", BY_ID["home" if current in HOME else current]["repository"], False
 
 
+def head(part_id, address, title, description):
+    """Title, description and what a chat or a social network shows for a link.
+    `address` is the page below the site of the part, or None for the 404 page,
+    which has no address of its own. The start page publishes the picture."""
+    tags = f'<title>{H(title)}</title>\n<meta name="description" content="{H(description)}">\n'
+    if address is None:
+        return tags + '<meta name="robots" content="noindex">'
+    url = H(BY_ID[part_id]["site"] + address)
+    return tags + f'''<link rel="canonical" href="{url}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CirclePost">
+<meta property="og:url" content="{url}">
+<meta property="og:title" content="{H(title)}">
+<meta property="og:description" content="{H(description)}">
+<meta property="og:image" content="{H(BY_ID["home"]["site"])}social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="CirclePost: encrypted group messages for two to eight people, without accounts">
+<meta name="twitter:card" content="summary_large_image">'''
+
+
 def header(current, root="./"):
     """`current` is the ID of a part, "playground" or "status"."""
     mark = {True: ' aria-current="page"', False: ""}
@@ -61,8 +82,8 @@ def header(current, root="./"):
 def preview(part_id, commit, notice=""):
     """Stands on every page until the part has a stable release."""
     tree = f'{BY_ID[part_id]["repository"]}/tree/{commit}'
-    return (f'<div class="preview" role="note"><div class="wrap"><strong>Development preview.</strong> {H(notice) + " " if notice else ""}No supported release, '
-            f'no conformance or security claim. Built from commit <a href="{H(tree)}"><code>{H(commit[:12])}</code></a>.</div></div>')
+    return (f'<aside class="preview" aria-label="Development preview"><div class="wrap"><strong>Development preview.</strong> {H(notice) + " " if notice else ""}No supported release, '
+            f'no conformance or security claim. Built from commit <a href="{H(tree)}"><code>{H(commit[:12])}</code></a>.</div></aside>')
 
 
 def footer(part_id, commit):

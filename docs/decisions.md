@@ -1,4 +1,4 @@
-<!-- description: Why the SDK is built the way it is: 26 records with their status. -->
+<!-- description: Why the SDK is built the way it is: 28 records with their status. -->
 # Decisions
 
 Each record says what was decided, why, and what was tested at the time. A record is not rewritten later, so older ones use earlier names: CDA for CirclePost, provider for Delivery Service, `circle-mls` for `circlepost-mls`.

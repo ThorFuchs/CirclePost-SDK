@@ -28,11 +28,13 @@ jobs:
   # A pull request that names another published binary (docs/releasing.md).
   release-named:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     outputs:
       changed: ${{ steps.compare.outputs.changed }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 2
       - id: compare
         run: |
@@ -52,8 +54,9 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - run: swift test
       - run: scripts/swift-consumer-check.sh
@@ -65,7 +68,9 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       CIRCLEPOST_FFI_PATH: build/xcframework/CirclePostFFI.xcframework
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: scripts/build-xcframework.sh
       - run: scripts/apple-sqlite-check.sh
       - run: swift test

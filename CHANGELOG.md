@@ -1,5 +1,17 @@
 # Changelog
 
+All notable changes of the SDK. A version is a tag of this repository, and every version so far is a pre-release.
+
+## Unreleased
+
+**Security**
+
+- `zbus` 6.9.0, which the key store on Linux uses. With the older version another program of the same user could cut the app off from its key store ([RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724)).
+
+**Changed**
+
+- The demo chats for iOS and Android reach a server over HTTPS, and a new guide explains how to [try them on real phones](docs/guides/devices.md). Nobody has done that yet.
+
 ## 0.1.0 (2026-12-25)
 
 The first pre-release of the SDK: for Swift (iOS 18, macOS 15), Kotlin (JVM 17, Android 10), Rust and the command line. It is for trying things out: there is no support, and the interface can change with every version. Use an exact version.

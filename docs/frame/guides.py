@@ -175,14 +175,13 @@ class Site:
             parts.append("<h2>Reference</h2><ul>" + "".join(f'<li><a href="{up}{H(r["address"])}">{H(r["name"])}</a></li>' for r in self.config["references"]) + "</ul>")
         return "".join(parts)
 
-    def page(self, title, description, root, body):
+    def page(self, title, description, root, body, address):
         return f'''<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{H(title)}</title>
-<meta name="description" content="{H(description)}">
+{frame.head(self.part, address, title, description)}
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="{root}icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{root}site.css">
@@ -224,7 +223,7 @@ class Site:
         config, base = self.config, self.config["base"]
         self.out.mkdir(parents=True)
         if not self.single:
-            (self.out / "index.html").write_text(self.page(config["title"], config["lead"], "./", self.start()), encoding="utf-8")
+            (self.out / "index.html").write_text(self.page(config["title"], config["lead"], "./", self.start(), ""), encoding="utf-8")
         for guide in self.by_path.values():
             up = "./" if self.single else "../../"
             body, sections = self.render(guide, up)
@@ -237,10 +236,10 @@ class Site:
             target.write_text(self.page(guide.title if self.single else f'{guide.title} · {config["title"]}', guide.description, up,
                                         f'<div class="wrap guide{" single" if self.single else ""}"><article>{body[:split]}{contents}{body[split:]}{self.note(guide)}'
                                         f'<p class="note"><a href="{H(self.repository)}/blob/{self.commit}/{H(guide.path)}">Source of this page</a></p></article>'
-                                        + ("" if self.single else f'<nav class="side" aria-label="Pages">{self.navigation(guide, up)}</nav>') + "</div>"), encoding="utf-8")
+                                        + ("" if self.single else f'<nav class="side" aria-label="Pages">{self.navigation(guide, up)}</nav>') + "</div>", guide.address), encoding="utf-8")
         # GitHub Pages shows this page at any depth, so its addresses are absolute.
         (self.out / "404.html").write_text(self.page("Page not found", "Page not found", base,
-                                                     f'<div class="wrap page"><h1>Page not found</h1><div class="actions"><a class="button primary" href="{base}">Start page</a></div></div>'), encoding="utf-8")
+                                                     f'<div class="wrap page"><h1>Page not found</h1><div class="actions"><a class="button primary" href="{base}">Start page</a></div></div>', None), encoding="utf-8")
         for name in ("site.css", "site.js", "icon.svg"):
             shutil.copy(HERE / name, self.out / name)
         (self.out / "build-info.json").write_text(json.dumps({"part": self.part, "edition": config["edition"], "commit": self.commit,

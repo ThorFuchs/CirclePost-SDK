@@ -91,9 +91,9 @@ Engine work (KeyPackage, group creation, Welcome, exporter) runs in the same SQL
 
 Every call is one IMMEDIATE transaction: state, replay facts (envelope ID, digest, semantic key, cached response) and prepared envelopes are durable before the call returns. The app passes a trusted UTC `now`; a regressing clock fails closed.
 
-`tests/pairing.rs` and `tests/finalization.rs` run real devices end to end (2, 3 and 8 members up to G03); `src/formation_api_tests.rs` sends authentic but deviating transfers signed with real device keys. The tests in `circlepost-core/tests/formation.rs` (moved there in S15b, [SDK-D18](../../docs/decisions/SDK-D18-s15b-session-formation-pairing.md)) port the draft.23 F02A and F02B recipes and compare every vector value, the two-member formation and provision fixtures byte for byte, and the Q1/Q2 texts and QR-mode Q of the CP-PC-001 vectors. The code-pairing derivations of CP-PC-001 (CPace, SAS, tags) follow in S15b-2. The copied vectors are in `circlepost-core/tests/fixtures/formation`.
+`tests/pairing.rs` and `tests/finalization.rs` run real devices end to end (2, 3 and 8 members up to G03); `src/formation_api_tests.rs` sends authentic but deviating transfers signed with real device keys. The tests in `circlepost-core/tests/formation.rs` (moved there in S15b, [SDK-D18](../../docs/decisions/SDK-D18-s15b-session-formation-pairing.md)) port the draft.23 F02A and F02B recipes and compare every vector value, the two-member formation and provision fixtures byte for byte, and the Q1/Q2 texts and QR-mode Q of the CP-PC-001 vectors. The tests of code pairing (CP-PC-001) are in the core too. The copied vectors are in `circlepost-core/tests/fixtures/formation`.
 
-Since S15b the formation module lives in `circlepost-core` and is re-exported here as `circlepost_mls::formation`; this crate implements the core's `MlsEngine` and `SessionEngine` (`session_engine.rs`) and keeps the UniFFI functions unchanged until S16/S17.
+Since S15b the formation module lives in `circlepost-core` and is re-exported here as `circlepost_mls::formation`; this crate implements the core's `MlsEngine` and `SessionEngine` (`session_engine.rs`) and holds the UniFFI functions of the namespace `circlepost_mls`.
 
 ## Swift bindings
 

@@ -4,9 +4,9 @@ The sans-I/O CirclePost V1 client core ([SDK-D16](../../docs/decisions/SDK-D16-r
 
 - no network: it prepares requests and interprets responses;
 - no clock: every call takes `now` (UTC Unix seconds);
-- no own randomness: nonces, identifiers and keys come through the `Rng` trait (`OsRng` for production, `CountingRng` for tests). Exception until S15b-2: the formation module (moved from `circlepost-mls`) still draws its keys and IDs from the OS source directly (`formation::keys::random_bytes`).
+- no own randomness: nonces, identifiers and keys come through the `Rng` trait (`OsRng` for production, `CountingRng` for tests).
 
-Edition: CirclePost `0.1.0-draft.23`, frozen baseline F2. Discovery of any other edition is incompatible.
+Edition: CirclePost `0.1.0-draft.23`, frozen baseline F3. Discovery of any other edition is incompatible.
 
 ## Modules
 
@@ -45,4 +45,4 @@ let (_, reply) = exchanges.complete(id, transport_result).expect("in flight");
 cargo test --manifest-path rust/Cargo.toml -p circlepost-core
 ```
 
-The fixtures in `tests/fixtures` are byte-exact copies from CirclePost-Spec at tag `cp-f2`; `tests/encoding.rs` checks their digests.
+The fixtures in `tests/fixtures` are byte-exact copies from CirclePost-Spec at tag `cp-f3`; `tests/encoding.rs` checks their digests.
