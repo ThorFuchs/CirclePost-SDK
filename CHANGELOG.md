@@ -12,6 +12,10 @@ All notable changes of the SDK. A version is a tag of this repository, and every
 
 - The demo chats for iOS and Android reach a server over HTTPS, and a new guide explains how to [try them on real phones](docs/guides/devices.md). Nobody has done that yet.
 
+**Fixed**
+
+- On a computer, a device that started right after another one had announced itself could stay without a connection in the local network. It now also asks devices whose tags it does not know yet.
+
 ## 0.1.0 (2026-12-25)
 
 The first pre-release of the SDK: for Swift (iOS 18, macOS 15), Kotlin (JVM 17, Android 10), Rust and the command line. It is for trying things out: there is no support, and the interface can change with every version. Use an exact version.

@@ -36,6 +36,14 @@ pub(crate) fn matches(announced: &str, tags: &BTreeSet<String>) -> bool {
     announced.split(',').any(|tag| tags.contains(tag))
 }
 
+/// Whether to connect to a device with this announced value. Without a value
+/// nobody knows its tags yet: mDNS does not send a record again within a
+/// second, so a device that has just started may miss it, and the crate
+/// `mdns-sd` does not ask for it. The hello has the tags too and decides.
+pub(crate) fn may_match(announced: &str, tags: &BTreeSet<String>) -> bool {
+    announced.is_empty() || matches(announced, tags)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -55,5 +63,8 @@ mod tests {
         assert!(matches("a,b", &set(&["b"])));
         assert!(!matches("a", &set(&["b"])));
         assert!(!matches("", &set(&["b"])));
+        assert!(may_match("", &set(&["b"])));
+        assert!(may_match("a,b", &set(&["b"])));
+        assert!(!may_match("a", &set(&["b"])));
     }
 }

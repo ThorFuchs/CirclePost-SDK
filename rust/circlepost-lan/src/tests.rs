@@ -172,6 +172,25 @@ async fn devices_connect_when_their_tags_change() {
     assert_eq!(a.next().await, connected(B));
 }
 
+/// What a device sees that starts within a second after the others announced
+/// themselves: they are there, but their tags are not.
+#[tokio::test]
+async fn a_device_with_unknown_tags_is_asked_for_them() {
+    let network = Network::default();
+    let (mut b, c) = (Node::new(&network, B), Node::new(&network, C));
+    b.tags(&["one"]);
+    c.tags(&["two"]);
+    let services = network.0.lock().unwrap().values().map(|(s, _)| Service { announced: String::new(), ..s.clone() }).collect();
+    let (mut a, _) = Node::fixed(A, services);
+    a.tags(&["one"]);
+    assert_eq!(a.next().await, connected(B));
+    assert_eq!(b.next().await, connected(A));
+    // The other one is asked too, and refused.
+    sleep(Duration::from_millis(300)).await;
+    a.peers(&[B]).await;
+    c.peers(&[]).await;
+}
+
 #[tokio::test]
 async fn an_envelope_is_forwarded_once_and_not_back() {
     let network = Network::default();
