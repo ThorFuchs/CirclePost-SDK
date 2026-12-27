@@ -76,19 +76,6 @@ impl World {
     }
 }
 
-struct Log(std::sync::Mutex<Vec<String>>, std::sync::OnceLock<std::time::Instant>);
-static LOG: Log = Log(std::sync::Mutex::new(Vec::new()), std::sync::OnceLock::new());
-impl log::Log for Log {
-    fn enabled(&self, _: &log::Metadata) -> bool {
-        true
-    }
-    fn log(&self, r: &log::Record) {
-        let t = LOG.1.get_or_init(std::time::Instant::now).elapsed().as_millis();
-        self.0.lock().unwrap().push(format!("{t} {:?} {}: {}", std::thread::current().id(), r.target(), r.args()));
-    }
-    fn flush(&self) {}
-}
-
 async fn open(home: &Path, via: Option<&Path>, keys: Arc<InMemoryKeyStore>, network: Network) -> Result<ChatDevice, Error> {
     let carrier = Carrier::open(via.map_or(Way::Lan, Way::Directory)).unwrap();
     let keys: Arc<dyn AuthorizationKeyStore> = keys;
@@ -135,10 +122,7 @@ impl Person {
             });
             match wait.await {
                 Ok(found) => found,
-                Err(_) => {
-                    LOG.0.lock().unwrap().iter().for_each(|l| println!("LOG {l}"));
-                    panic!("not seen: {what}\n{:#?}", states.borrow())
-                }
+                Err(_) => panic!("not seen: {what}\n{:#?}", states.borrow()),
             }
         }
     }
@@ -429,8 +413,6 @@ async fn a_directory_has_one_program() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn devices_in_the_local_network() {
-    let _ = log::set_logger(&LOG);
-    log::set_max_level(log::LevelFilter::Debug);
     let w = World::new(true);
     let people = w.people(["anna", "eva", "jan"]).await;
     form(&people, &["Anna", "Eva", "Jan"]).await;
@@ -439,17 +421,12 @@ async fn devices_in_the_local_network() {
 
     // Eva's program is closed while Anna stops the next formation, and gets
     // to know it later.
-    LOG.0.lock().unwrap().clear();
     let mut people = w.people(["anna2", "eva2"]).await;
     let formation = people[0].create("Anna", &["Eva", "Jan"]).await;
     pair(&people[0], &people[1], &formation, "Eva").await;
-    log::debug!("TEST close");
     people[1].device.take().unwrap().close().await;
-    log::debug!("TEST stop");
     people[0].run(Command::Stop { formation: formation.id }).await;
-    log::debug!("TEST start");
     people[1].start().await;
-    log::debug!("TEST started");
     people[1].sees("the end", |s| s.formations.first().and_then(|f| f.stopped.clone())).await;
 }
 

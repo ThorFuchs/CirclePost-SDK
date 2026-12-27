@@ -9,7 +9,6 @@ description = "Carries the envelopes of a CirclePost formation between devices i
 [dependencies]
 circlepost-core = { path = "../circlepost-core" }
 getrandom = "0.2"
-log = "0.4"
 # Speaks mDNS itself: no Bonjour or Avahi needed.
 mdns-sd = "0.23.1"
 sha2 = "0.10"
