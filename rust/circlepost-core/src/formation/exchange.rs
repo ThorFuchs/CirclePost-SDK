@@ -3,10 +3,9 @@
 //! [`super::delivery`] decides which request is due ([`Step::Send`]) and how
 //! a correlated [`Outcome`] changes the attempt. This module connects it to
 //! the sans-I/O CirclePost client: it turns a due step into a fully signed
-//! [`PreparedCall`] and the completed call into an [`Outcome`]. It replaces
-//! the request building and the outcome mapping of the Swift
-//! `FormationDeliveryDriver` and its Kotlin counterpart, which keep only the
-//! transport and the admission wallet (CP-CA-001) until S16/S17.
+//! [`PreparedCall`] and the completed call into an [`Outcome`]. The
+//! Swift `FormationDeliveryDriver` and its Kotlin counterpart keep only the
+//! transport and the admission wallet (CP-CA-001).
 //!
 //! No CircleID is pinned in the call: the delivery machine compares every
 //! status with its own pin and halts on a different CircleID itself (sticky

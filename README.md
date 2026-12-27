@@ -33,7 +33,7 @@ CirclePost-Spec defines what both sides must do.
 | Repository | Role |
 |---|---|
 | [CirclePost-Spec](https://github.com/ThorFuchs/CirclePost-Spec) | The protocol: normative text, OpenAPI, test vectors and conformance catalogue |
-| **CirclePost-SDK** (this repository) | The client side: a Rust core with Swift and Kotlin SDKs, and a demo chat |
+| **CirclePost-SDK** (this repository) | The client side: a Rust core with SDKs for Swift, Kotlin and Rust, a command line tool and demo chats |
 | [CirclePost-Server](https://github.com/ThorFuchs/CirclePost-Server) | A self-hosted Delivery Service in Swift, and the Circle Monitor app for macOS |
 | [CirclePost-Cloudflare](https://github.com/ThorFuchs/CirclePost-Cloudflare) | A Delivery Service on Cloudflare Workers and Durable Objects, with a setup page |
 | [CirclePost](https://github.com/ThorFuchs/CirclePost) | The start page, and the [Playground](https://thorfuchs.github.io/CirclePost/playground/): a Mac app that runs the server and several people in one window |
@@ -91,3 +91,7 @@ The [website](https://thorfuchs.github.io/CirclePost-SDK/) shows these pages for
 - **Guides:** [Formation](docs/guides/formation.md) · [Sessions](docs/guides/sessions.md) · [Keys and storage](docs/guides/keys-and-storage.md) · [Recovery after a crash](docs/guides/recovery.md) · [The states of a message](docs/guides/message-states.md) · [Client admission](docs/guides/admission.md) · [Command line](docs/guides/command-line.md)
 - **Demo apps:** [Circle Chat](docs/guides/demos.md) for iOS, Android and computers
 - **Project:** [Work on the SDK](docs/development.md) · [Decisions](docs/decisions.md) · [How the site is built](docs/README.md)
+
+## Contribute
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to report something and which checks a change needs, the [changelog](CHANGELOG.md) what has changed. Weaknesses in security are [reported privately](SECURITY.md).

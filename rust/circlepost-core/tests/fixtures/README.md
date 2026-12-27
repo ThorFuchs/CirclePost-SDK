@@ -1,6 +1,6 @@
 # Specification fixtures
 
-Byte-exact copies from ThorFuchs/CirclePost-Spec `test-vectors/fixtures/`, edition 0.1.0-draft.23, frozen baseline F2 (tag `cp-f2`), source commit `8485e615e7e43f81e1795ee23f6714762dc179ef`. `../../contract/wire-contract.json` is the copy of `conformance/wire-contract.json` from the same commit (SHA-256 `ed5fa647e95739d7aab523a49805f464be9bea68eeb63a182ed026440e6f6a45`). Do not edit here; update upstream and re-copy. `tests/encoding.rs` checks every digest below.
+Byte-exact copies from ThorFuchs/CirclePost-Spec `test-vectors/fixtures/`, edition 0.1.0-draft.23, frozen baseline F3 (tag `cp-f3`), source commit `a4deb22f261c5860eccccaa31ab984202b7f6c5d`. `../../contract/wire-contract.json` is the copy of `conformance/wire-contract.json` from the same commit (SHA-256 `ed5fa647e95739d7aab523a49805f464be9bea68eeb63a182ed026440e6f6a45`). Do not edit here; update upstream and re-copy. `tests/encoding.rs` checks every digest below.
 
 ```
 ba554da7206e7b78054db527b14b66735878231e54b101cdc7cc27cf8ce3b412  append-receipt.json
@@ -19,7 +19,3 @@ b81524994f6535cb202adf95aaa18339f19bdfb6b4d1bc28e123ba0200e77d65  log-head-close
 f978189fd5387fe5daed5b989641ad7bf47e4d3a72a6c718ab99b52e12644e3a  message-page.json
 326787d11f385e66b39c11a78cf66f5f418f9a42456a914dd95b3a253afe3504  wire-boundaries.json
 ```
-
-`wire-boundaries.json` (CP-E09) is newer than F2: source commit `229942ed5d2042d47dc80352eaed74abed01a74c` of CirclePost-Spec, edition still 0.1.0-draft.23.
-
-`http-request-cases.json` (CP-E10 to CP-E12) comes from source commit `27137784085fbbda2428df307286e86fc2145335`, same edition.

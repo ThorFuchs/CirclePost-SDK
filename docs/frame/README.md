@@ -2,7 +2,7 @@
 
 Every CirclePost site has the same header, footer, preview note and colours. The other repositories keep a copy of this directory, so that no build loads anything from another repository.
 
-- `frame.py`: the header, the preview note and the footer as HTML, and a strip with the same links for generated references.
+- `frame.py`: the header, the preview note and the footer as HTML, the tags that describe a page to search engines and chats, and a strip with the same links for generated references.
 - `site.css`, `site.js`, `icon.svg`: used by every page. The pages work without the script.
 - `check.py`, `browser-check.cjs`: check a built site: links, anchors, leaks and contrast, then the pages in Chromium.
 - `guides.py`: builds a site from Markdown guides that also read well on GitHub. `docs/site.json` in each repository names the pages. It needs `markdown-it-py` as pinned in `requirements.txt`.

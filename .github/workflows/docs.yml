@@ -27,9 +27,12 @@ jobs:
       matrix:
         run: [swift, kotlin, rust, tour]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
           repository: ThorFuchs/CirclePost-Server
           ref: ${{ env.SERVER_COMMIT }}
           path: server-checkout
@@ -41,7 +44,7 @@ jobs:
       - name: The tour in three terminals
         if: matrix.run == 'tour'
         run: python3 scripts/tour.py --server-checkout "$RUNNER_TEMP/CirclePost-Server" --out "$RUNNER_TEMP/tour.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.run == 'tour'
         with:
           name: tour
@@ -54,9 +57,11 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: docs/symbol-graphs.sh "$RUNNER_TEMP/graphs"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: swift-types
           path: ${{ runner.temp }}/graphs
@@ -67,12 +72,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: tour
           path: ${{ runner.temp }}/tour
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: swift-types
           path: ${{ runner.temp }}/swift-types
@@ -84,7 +91,7 @@ jobs:
           PATH="/tmp/docs-venv/bin:$swift_bin:$PATH" docs/build.sh "$RUNNER_TEMP/site" "$RUNNER_TEMP/tour/tour.json" "$RUNNER_TEMP/swift-types"
       - name: Pack the site
         run: tar -czf "$RUNNER_TEMP/site.tar.gz" -C "$RUNNER_TEMP/site" .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: site
           path: ${{ runner.temp }}/site.tar.gz
@@ -93,9 +100,12 @@ jobs:
   site-in-chrome:
     needs: site
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: site
       - run: |
@@ -103,7 +113,7 @@ jobs:
           npm install --no-save --no-package-lock --ignore-scripts --prefix "$RUNNER_TEMP/browser" playwright-core@1.63.0
           NODE_PATH="$RUNNER_TEMP/browser/node_modules" BROWSER_CHANNEL=chrome node docs/frame/browser-check.cjs site /CirclePost-SDK/ screenshots \
             $(cd site && ls -d guides/*/)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: screenshots
@@ -134,13 +144,13 @@ jobs:
         run: |
           releases="$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --json tagName --jq length)"
           [ "$releases" = 0 ] || { echo "::error::There is a stable release. Publish that one instead of main."; exit 1; }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: site
           path: packed
       - run: mkdir -p preview/site && tar -xzf packed/site.tar.gz -C preview/site
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: preview/site
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,4 +1,4 @@
-name: CircleSDK
+name: CI
 
 on:
   pull_request:
@@ -11,9 +11,12 @@ permissions:
 jobs:
   swift-linux:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     container: swift:6.4-noble
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: swift --version
       # The XCFramework of the root package is for Apple platforms: this checks
       # the manifest only, without and with a published release. The Swift
@@ -30,8 +33,11 @@ jobs:
 
   rust:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: cargo --version
       - run: cargo clippy --locked --workspace --all-targets --manifest-path rust/Cargo.toml -- -D warnings
       - run: cargo test --locked --workspace --manifest-path rust/Cargo.toml
@@ -63,7 +69,9 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: cargo --version
       - run: cargo test --locked -p circlepost -p circlepost-lan -p circlepost-localhost -p circlepost-chat -p circlepost-cli --manifest-path rust/Cargo.toml
       - name: Keys in the Credential Manager
@@ -76,7 +84,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Allow KVM for the emulators
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

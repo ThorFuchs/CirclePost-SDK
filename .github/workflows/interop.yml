@@ -42,15 +42,18 @@ jobs:
         client: [swift, kotlin, rust]
         server: [CirclePost-Server, CirclePost-Cloudflare]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
           repository: ThorFuchs/${{ matrix.server }}
           ref: ${{ github.event_name == 'schedule' && 'main' || (matrix.server == 'CirclePost-Server' && env.SERVER_COMMIT || env.CLOUDFLARE_COMMIT) }}
           path: server-checkout
       # Next to this checkout, so that this one stays clean.
       - run: mv server-checkout "$RUNNER_TEMP/${{ matrix.server }}"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22.16.0'
       - name: Interop tests

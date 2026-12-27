@@ -1,6 +1,6 @@
 # Specification fixtures
 
-Byte-exact copies from ThorFuchs/CirclePost-Spec `test-vectors/fixtures/` (and `wire-contract.json` from `conformance/`), edition 0.1.0-draft.23 (CirclePost, erratum CP-E01), source commit `41b70abc44c789606f658dee58a8a2e88dd57202`. Do not edit here; update upstream and re-copy. SHA-256:
+Byte-exact copies from ThorFuchs/CirclePost-Spec `test-vectors/fixtures/` (and `wire-contract.json` from `conformance/`), edition 0.1.0-draft.23, frozen baseline F3 (tag `cp-f3`), source commit `a4deb22f261c5860eccccaa31ab984202b7f6c5d`. Do not edit here; update upstream and re-copy. SHA-256:
 
 ```
 ba554da7206e7b78054db527b14b66735878231e54b101cdc7cc27cf8ce3b412  append-receipt.json
@@ -19,5 +19,3 @@ ed5fa647e95739d7aab523a49805f464be9bea68eeb63a182ed026440e6f6a45  wire-contract.
 ```
 
 Shared by the Swift `CirclePostClientTests` (rust/circlepost-ffi/swift-smoke) and the Kotlin `circlepost` tests. Neither client has a wire table of its own (SDK-D21 §3.7, SDK-D22 §3.2): the Rust core embeds its own copy (`rust/circlepost-core/contract/wire-contract.json`).
-
-`wire-boundaries.json` (CP-E09) is newer than F2: source commit `229942ed5d2042d47dc80352eaed74abed01a74c` of CirclePost-Spec, edition still 0.1.0-draft.23.
