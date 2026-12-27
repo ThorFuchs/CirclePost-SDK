@@ -1,0 +1,18 @@
+# What `cargo deny check advisories sources` accepts, for rust/ and demo/desktop/.
+# Every exception names the reason. Remove it when the reason is gone.
+
+[graph]
+all-features = true
+
+[advisories]
+# A crate without a maintainer is a warning in our own dependencies only.
+unmaintained = "workspace"
+ignore = [
+    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5 comes only with P-256 and P-384 of hpke-rs and OpenMLS. CP-MLS-001 uses suite 0x0001 (X25519, Ed25519), so this code does not run" },
+    { id = "RUSTSEC-2026-0620", reason = "Only the AVX-512 backend of curve25519-dalek 4, which needs a nightly compiler. The SDK builds with stable" },
+    { id = "RUSTSEC-2026-0459", reason = "Needs a database file that an attacker has written. rusqlite stays at 0.40 because of the SQLite of iOS 18 and macOS 15 (SDK-D23); open point in docs/roadmap.md" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

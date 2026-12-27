@@ -1,0 +1,38 @@
+# Compares the Rust dependencies with the RustSec advisories: when they change, and every Monday,
+# because an advisory can appear without a change here. deny.toml names the exceptions.
+name: Dependencies
+
+on:
+  push:
+    branches: [main]
+    paths: ['**/Cargo.lock', 'deny.toml', '.github/workflows/dependencies.yml']
+  pull_request:
+    paths: ['**/Cargo.lock', 'deny.toml', '.github/workflows/dependencies.yml']
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  advisories:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        workspace: [rust, demo/desktop]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          manifest-path: ${{ matrix.workspace }}/Cargo.toml
+          command: check
+          command-arguments: advisories sources
