@@ -18,6 +18,7 @@ pub struct Service {
     pub instance: String,
     /// Where it may be reached, the most likely first.
     pub addresses: Vec<SocketAddr>,
+    /// Its tags. Empty if they are not known yet.
     pub announced: String,
 }
 

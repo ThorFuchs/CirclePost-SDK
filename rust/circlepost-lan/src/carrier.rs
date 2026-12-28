@@ -18,7 +18,7 @@ use tokio::time::{sleep, timeout};
 
 use crate::discovery::{Discovery, Found, Mdns, Service};
 use crate::frame;
-use crate::rendezvous::{announce, matches};
+use crate::rendezvous::{announce, matches, may_match};
 
 /// Connections at a time, also before their hello.
 const MAX_CONNECTIONS: usize = 16;
@@ -306,7 +306,7 @@ impl Session {
     /// device may linger. None if it is gone or shares no attempt any more.
     fn addresses(&self, peer: &str) -> Vec<SocketAddr> {
         let services = self.services.iter().rev();
-        services.filter(|(name, s)| name == peer && matches(&s.announced, &self.tags)).flat_map(|(_, s)| s.addresses.clone()).collect()
+        services.filter(|(name, s)| name == peer && may_match(&s.announced, &self.tags)).flat_map(|(_, s)| s.addresses.clone()).collect()
     }
 }
 
@@ -326,7 +326,7 @@ impl Shared {
         let Some(peer) = frame::device_name(instance).filter(|peer| *peer > self.name.as_str()).map(str::to_string) else { return };
         session.services.retain(|(_, s)| s.instance != *instance);
         if let Found::Service(service) = found {
-            if matches(&service.announced, &session.tags) {
+            if may_match(&service.announced, &session.tags) {
                 if session.services.len() == MAX_CONNECTIONS {
                     session.services.pop_front();
                 }
