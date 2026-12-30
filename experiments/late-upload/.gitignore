@@ -1,0 +1,7 @@
+/data/
+/ios/LateUpload.xcodeproj/
+/ios/LateUpload/Info.plist
+/android/build/
+/android/.gradle/
+/android/.kotlin/
+/android/local.properties
