@@ -179,13 +179,18 @@ public class ChatDevice(
     /**
      * Runs activation until the Circle is active or stopped: waits until each
      * scheduled request is due and asks every [poll] seconds while the core
-     * waits for others. Cancel the coroutine to give up; a later run continues.
+     * waits for others. Cancel the coroutine to give up; a later run continues,
+     * also after the core used up its attempts for one run or paused.
      */
     public suspend fun activateUntilSettled(
         formationId: String,
         poll: ULong = 3uL,
         sleep: suspend (ULong) -> Unit = { delay(it.toLong() * 1000) },
     ): ActivationProgress {
+        val current = status(formationId)
+        if (current.stage == FormationStage.READINESS_COMPLETE && current.stopped == null) {
+            engine.formationDeliveryResume(formationId, clock())
+        }
         while (true) {
             val progress = activate(formationId, maxWait = 15uL)
             if (progress !is ActivationProgress.Waiting) return progress

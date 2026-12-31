@@ -69,6 +69,45 @@ final class FormationHubTests: XCTestCase {
         }
     }
 
+    /// The server was out of reach until the attempts of one run were used up.
+    func testALaterRunAsksTheServerAgain() async throws {
+        final class Unreachable: CirclePostTransport, @unchecked Sendable {
+            private let lock = NSLock()
+            private var sent = 0
+            var requests: Int { lock.withLock { sent } }
+            func send(_ request: SignedRequest, responseLimit: Int) async throws -> HTTPResponse {
+                lock.withLock { sent += 1 }
+                throw URLError(.cannotConnectToHost)
+            }
+        }
+        final class Clock: @unchecked Sendable {
+            private let lock = NSLock()
+            private var time = UInt64(Date().timeIntervalSince1970) - 6000
+            /// Every look is ten seconds later, so the core's waits are over at once.
+            func now() -> UInt64 { lock.withLock { time += 10; return time } }
+            func advance(_ seconds: UInt64) { lock.withLock { time += seconds } }
+        }
+        struct Enough: Error {}
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let (server, clock) = (Unreachable(), Clock())
+        let mesh = try await ChatMesh(count: 2, directory: dir, makeClient: {
+            CirclePostClient(origin: try DeliveryOrigin($0), transport: server)
+        }, clock: { clock.now() })
+        let id = try await mesh.form(labels: ["Anna", "Ben"], origin: "https://provider.circle.test")[0].formationID
+        for _ in 0..<40 {
+            _ = try await mesh.devices[1].activate(id, maxWait: 0)
+            clock.advance(60)
+        }
+        let before = server.requests
+        XCTAssertEqual(before, 12)
+        do {
+            _ = try await mesh.devices[1].activateUntilSettled(id, sleep: { _ in throw Enough() })
+            XCTFail("the server never answers")
+        } catch is Enough {}
+        XCTAssertGreaterThan(server.requests, before)
+    }
+
     func testAnEnvelopeForNoDeviceAndGarbageChangeNothing() async throws {
         let dir = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
