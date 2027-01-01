@@ -181,11 +181,16 @@ public actor ChatDevice {
     /// Runs activation until the Circle is active or stopped: sleeps until
     /// each scheduled request is due and polls every `poll` seconds while the
     /// core waits for others (readiness, the other members' confirmations).
-    /// Cancel the task to give up; nothing is lost, a later run continues.
+    /// Cancel the task to give up; nothing is lost, a later run continues,
+    /// also after the core used up its attempts for one run or paused.
     public func activateUntilSettled(
         _ formationID: String, poll: UInt64 = 3,
         sleep: @Sendable (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0 * 1_000_000_000) }
     ) async throws -> ActivationProgress {
+        let current = try await status(formationID)
+        if current.stage == .readinessComplete, current.stopped == nil {
+            _ = try engine.formationDeliveryResume(formationId: formationID, now: clock())
+        }
         while true {
             try Task.checkCancellation()
             let progress = try await activate(formationID, maxWait: 15)

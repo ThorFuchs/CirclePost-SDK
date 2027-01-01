@@ -14,6 +14,7 @@ All notable changes of the SDK. A version is a tag of this repository, and every
 
 **Fixed**
 
+- Swift and Kotlin: a device that asked the server twelve times in vain while a Circle was forming never asked again, also after a restart of the app. `activateUntilSettled` now starts a new round each time it is called. The chat for computers already did.
 - On a computer, a device that started right after another one had announced itself could stay without a connection in the local network. It now also asks devices whose tags it does not know yet.
 
 ## 0.1.0 (2026-12-25)
